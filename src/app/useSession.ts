@@ -969,10 +969,20 @@ function createFacade(): SessionFacade {
      * The dashboard calls it on every profile swap and every history change, so an
      * answered trial can never be persisted under the patient who just came on
      * screen. The driver is reused — only the machine is forced back to idle.
+     *
+     * The sheet can be opened from a paused session (`#btn-stats` stays enabled while
+     * paused) and `resetSessionState` clears the flag. Preserve it exactly like
+     * `setMode` does: otherwise the flag says "running" while the runtime stays
+     * paused, the trigger looks active and every dispatch is swallowed.
      */
     function resetSessionProgress(): void {
+        const wasPaused = paused.value;
         driver?.abort();
         resetSessionState();
+        if (wasPaused) {
+            paused.value = true;
+            driver?.pause();
+        }
         renderIdle();
     }
 

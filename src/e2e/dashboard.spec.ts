@@ -554,6 +554,46 @@ test.describe('reactive shell: legacy patient dashboard', () => {
         await expect(page.locator('#leaderboard-list .leaderboard-item')).toHaveCount(1);
     });
 
+    test('keeps the paused shell coherent when the dashboard resets the block', async ({ page }) => {
+        const patientA = { id: 'usr_a', name: 'Пациент А' };
+        const patientB = { id: 'usr_b', name: 'Пациент Б' };
+        await seedProfiles(page, [patientA, patientB], patientA.id);
+        await page.goto('/');
+
+        // A live session, paused by the clinician before the sheet is opened.
+        await clickStart(page);
+        await expect(page.locator('#btn-start')).toHaveText(REFLASH, { timeout: 4000 });
+        await page.keyboard.press('p');
+        await expect(page.locator('#container')).toHaveAttribute('data-paused', 'true');
+        await expect(page.locator('#btn-start')).toBeDisabled();
+
+        // The reset happens while the shell is paused: the stats trigger stays live
+        // in that state, and `wasPausedBeforeOverlay` remembers the pause.
+        await page.click('#btn-stats');
+        await page.selectOption('#select-active-profile', patientB.id);
+        await page.click('#btn-close-stats');
+
+        // Flag and runtime must agree. Before f6bda44's follow-up the flag said
+        // "running" while the runtime stayed paused: the trigger looked active and
+        // swallowed every click.
+        await expect(page.locator('#container')).toHaveAttribute('data-paused', 'true');
+        await expect(page.locator('#pause-watermark')).toHaveClass(/active/);
+        await expect(page.locator('#btn-start')).toBeDisabled();
+        await expect(page.locator('#btn-left')).toBeDisabled();
+
+        // One resume click brings the shell back to life...
+        await page.click('#btn-pause');
+        await expect(page.locator('#container')).toHaveAttribute('data-paused', 'false');
+        await expect(page.locator('#pause-watermark')).not.toHaveClass(/active/);
+        await expect(page.locator('#btn-start')).toBeEnabled();
+
+        // ...and one Start click runs a real trial instead of being dead.
+        await clickStart(page);
+        await expect(page.locator('#btn-start')).toHaveText(REFLASH, { timeout: 4000 });
+        await page.click('#btn-left');
+        await expect(page.locator('#score-text')).toContainText(totals(1));
+    });
+
     test('keeps the Gabor preset through export and import', async ({ page }) => {
         await seed(page, [gabor('g1', 1, 55, 6), { ...gabor('g2', 2, 45, 8), protocol: 'blitz' }]);
         await openDashboard(page);
