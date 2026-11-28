@@ -23,7 +23,7 @@ test.describe('reactive shell: settings and alignment test', () => {
         });
 
     test('changes language and anaglyph live, then persists them', async ({ page }) => {
-        await page.goto('/?shell=next');
+        await page.goto('/');
         const root = page.locator('#shell-root');
 
         await page.click('#shell-settings');
@@ -47,7 +47,7 @@ test.describe('reactive shell: settings and alignment test', () => {
     });
 
     test('applies clinical preset templates to dependent toggles', async ({ page }) => {
-        await page.goto('/?shell=next');
+        await page.goto('/');
         await page.click('#shell-settings');
 
         await page.click('[data-preset="flicker"]');
@@ -62,7 +62,7 @@ test.describe('reactive shell: settings and alignment test', () => {
         const errors: string[] = [];
         page.on('pageerror', (error) => errors.push(error.message));
 
-        await page.goto('/?shell=next');
+        await page.goto('/');
         const root = page.locator('#shell-root');
 
         await page.click('#shell-settings');
@@ -81,8 +81,22 @@ test.describe('reactive shell: settings and alignment test', () => {
         expect(errors).toEqual([]);
     });
 
+    test('persists the selected modality across reloads', async ({ page }) => {
+        await page.goto('/');
+        const root = page.locator('#shell-root');
+
+        await page.click('#shell-settings');
+        await page.click('[data-tab="rds"]');
+        await page.click('#settings-ok');
+        await expect(root).toHaveAttribute('data-mode', 'rds');
+
+        await page.reload();
+        await expect(root).toHaveAttribute('data-mode', 'rds');
+        await expect(page.locator('#shell-primary')).toHaveText(/Stereogram/);
+    });
+
     test('switches modality from the tabs and forces anaglyph for stereopsis', async ({ page }) => {
-        await page.goto('/?shell=next');
+        await page.goto('/');
         const root = page.locator('#shell-root');
 
         await page.click('#shell-settings');
@@ -100,3 +114,4 @@ test.describe('reactive shell: settings and alignment test', () => {
         await expect(page.locator('#shell-primary')).toHaveText(/Start Alignment/);
     });
 });
+

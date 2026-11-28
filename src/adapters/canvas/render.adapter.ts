@@ -14,7 +14,7 @@ import { renderGabor, drawFusionLockFrame } from '../../engine/gabor-render';
 import { drawRandomDotStereogram } from '../../engine/rds-render';
 import { drawSynoptophoreTargets } from '../../engine/synop-render';
 import { drawFusionTestPattern } from '../../engine/calibration-render';
-import { drawIdleState } from '../../ui/screen';
+import { drawIdleState } from './idle';
 import type { AppMode } from '../../core/types/clinical';
 import type { SettingsV2 } from '../../core/settings/schema';
 import type { GaborFrame, RdsFrame, RenderPort, SynopFrame } from '../../ports/render.port';
@@ -63,7 +63,7 @@ export function createRenderAdapter(options: RenderAdapterOptions): RenderPort {
     return {
         idle(mode: AppMode, fusionLock: boolean): void {
             if (!gaborCanvas || !overlayCanvas || !overlayCtx) return;
-            drawIdleState(gaborCanvas, null, overlayCanvas, overlayCtx, fusionLock);
+            drawIdleState(gaborCanvas, overlayCanvas, overlayCtx, fusionLock);
             void mode;
         },
 
@@ -129,3 +129,4 @@ export function createRenderAdapter(options: RenderAdapterOptions): RenderPort {
         },
     };
 }
+

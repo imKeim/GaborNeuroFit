@@ -53,6 +53,7 @@ export function migrateLegacy(read: Reader, fallbackLang: Language = 'en'): Sett
     const raw = {
         version: 2,
         system: {
+            mode: read('gabor_app_mode') === 'rds' ? 'rds' : read('gabor_app_mode') === 'synoptophore' ? 'synoptophore' : 'gabor',
             lang: storedLang === 'ru' || storedLang === 'en' ? storedLang : fallbackLang,
             muted: disabledByDefault(read('gabor_muted')),
             monoAudio: disabledByDefault(read('gabor_mono_audio')),
@@ -125,3 +126,4 @@ export function migrateLegacy(read: Reader, fallbackLang: Language = 'en'): Sett
 
     return normalizeSettings(parseSettings(raw));
 }
+

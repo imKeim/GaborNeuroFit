@@ -26,6 +26,7 @@ describe('legacy settings migration', () => {
             })
         );
 
+        expect(settings.system.mode).toBe('rds');
         expect(settings.hardware).toMatchObject({
             redEyeSide: 'right',
             lazyEyeSide: 'right',
@@ -141,3 +142,4 @@ describe('settings repository', () => {
         expect(() => createLocalStorageAdapter().set('probe', 'x')).not.toThrow();
     });
 });
+

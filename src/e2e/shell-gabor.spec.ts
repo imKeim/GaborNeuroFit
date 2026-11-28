@@ -11,7 +11,7 @@ test.describe('reactive Gabor shell', () => {
         const errors: string[] = [];
         page.on('pageerror', (error) => errors.push(error.message));
 
-        await page.goto('/?shell=next');
+        await page.goto('/');
 
         const root = page.locator('#shell-root');
         await expect(root).toHaveAttribute('data-phase', 'idle');
@@ -38,7 +38,7 @@ test.describe('reactive Gabor shell', () => {
     });
 
     test('re-flashes the same trial without changing the score', async ({ page }) => {
-        await page.goto('/?shell=next');
+        await page.goto('/');
         const root = page.locator('#shell-root');
 
         await page.click('#shell-primary');
@@ -50,7 +50,7 @@ test.describe('reactive Gabor shell', () => {
     });
 
     test('pauses and resumes while awaiting an answer', async ({ page }) => {
-        await page.goto('/?shell=next');
+        await page.goto('/');
         const root = page.locator('#shell-root');
 
         await page.click('#shell-primary');
@@ -65,3 +65,4 @@ test.describe('reactive Gabor shell', () => {
         await expect(page.locator('#shell-left')).toBeEnabled();
     });
 });
+

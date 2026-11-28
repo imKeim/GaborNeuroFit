@@ -40,6 +40,7 @@ const flankerDistanceValue = (fallback: 2 | 4) =>
 const DEFAULTS = {
     version: 2 as const,
     system: {
+        mode: 'gabor' as 'gabor' | 'rds' | 'synoptophore',
         lang: 'en' as 'en' | 'ru',
         muted: false,
         monoAudio: false,
@@ -104,6 +105,7 @@ const DEFAULTS = {
 
 const systemSchema = z
     .object({
+        mode: choice(['gabor', 'rds', 'synoptophore'] as const, DEFAULTS.system.mode),
         lang: choice(['en', 'ru'] as const, DEFAULTS.system.lang),
         muted: flag(DEFAULTS.system.muted),
         monoAudio: flag(DEFAULTS.system.monoAudio),
@@ -222,4 +224,5 @@ export function parseSettings(raw: unknown): SettingsV2 {
     const result = settingsSchema.safeParse(raw);
     return result.success ? result.data : createDefaultSettings();
 }
+
 

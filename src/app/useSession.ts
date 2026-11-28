@@ -90,10 +90,10 @@ export function useSession(): SessionFacade {
     return facade;
 }
 
-function readInitialMode(): AppMode {
+function readInitialMode(settings: SettingsV2): AppMode {
     const requested = new URLSearchParams(globalThis.location?.search ?? '').get('mode');
-    if (requested === 'rds' || requested === 'synoptophore') return requested;
-    return 'gabor';
+    if (requested === 'rds' || requested === 'synoptophore' || requested === 'gabor') return requested;
+    return settings.system.mode;
 }
 
 function createFacade(): SessionFacade {
@@ -104,9 +104,11 @@ function createFacade(): SessionFacade {
 
     const audio = createAudioAdapter(() => settings.value);
     const repository = createRepositoryAdapter();
+    repository.init({ defaultPatientName: 'Default Patient' });
+    repository.migrateLegacyDatabase();
     const arena = shallowRef<ArenaElements | null>(null);
 
-    const mode = ref<AppMode>(readInitialMode());
+    const mode = ref<AppMode>(readInitialMode(settings.value));
     const paused = ref(false);
     const completed = ref(false);
     const hintKey = ref<string | null>(null);
@@ -952,8 +954,12 @@ function createFacade(): SessionFacade {
         driver?.dispose();
         stopLoop();
 
-        if (next === 'rds' && !settings.value.hardware.anaglyph) {
-            updateSettings({ ...settings.value, hardware: { ...settings.value.hardware, anaglyph: true } });
+        if (settings.value.system.mode !== next || (next === 'rds' && !settings.value.hardware.anaglyph)) {
+            updateSettings({
+                ...settings.value,
+                system: { ...settings.value.system, mode: next },
+                hardware: next === 'rds' ? { ...settings.value.hardware, anaglyph: true } : settings.value.hardware,
+            });
         }
 
         mode.value = next;
@@ -1022,5 +1028,6 @@ function createFacade(): SessionFacade {
         resize: () => renderPort().resize(),
     };
 }
+
 
 

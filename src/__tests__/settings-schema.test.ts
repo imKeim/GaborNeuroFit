@@ -50,6 +50,12 @@ describe('settings schema', () => {
         expect(parseSettings(DEFAULT_SETTINGS)).toEqual(DEFAULT_SETTINGS);
     });
 
+    it('defaults the training mode to gabor and rejects unknown modes', () => {
+        expect(parseSettings({}).system.mode).toBe('gabor');
+        expect(parseSettings({ system: { mode: 'rds' } }).system.mode).toBe('rds');
+        expect(parseSettings({ system: { mode: 'telepathy' } }).system.mode).toBe('gabor');
+    });
+
     it('stamps version 2 even when the stored version is stale', () => {
         expect(parseSettings({ version: 1 }).version).toBe(SETTINGS_VERSION);
     });
@@ -59,3 +65,4 @@ describe('settings schema', () => {
         expect([settings.rds.density, settings.rds.dotSize]).toEqual([0.5, 4]);
     });
 });
+

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted } from 'vue'
+import { onBeforeUnmount } from 'vue'
 import TopBar from './TopBar.vue'
 import Arena from './Arena.vue'
 import ScoreBoard from './ScoreBoard.vue'
@@ -22,9 +22,7 @@ useHotkeys({
   isOverlayOpen: () => overlay.value !== null,
 })
 
-onMounted(() => document.body.classList.add('shell-next'))
 onBeforeUnmount(() => {
-  document.body.classList.remove('shell-next')
   session.detachArena()
 })
 </script>
@@ -63,13 +61,6 @@ onBeforeUnmount(() => {
     </div>
   </div>
 </template>
-
-<style>
-body.shell-next #app-wrapper,
-body.shell-next #modal-layer {
-  display: none !important;
-}
-</style>
 
 <style scoped>
 .shell {
@@ -151,4 +142,6 @@ body.shell-next #modal-layer {
   cursor: pointer;
 }
 </style>
+
+
 

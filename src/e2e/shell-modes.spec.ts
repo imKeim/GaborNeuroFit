@@ -27,7 +27,7 @@ test.describe('reactive shell: stereopsis and vergence', () => {
         const errors: string[] = [];
         page.on('pageerror', (error) => errors.push(error.message));
 
-        await page.goto('/?shell=next&mode=rds');
+        await page.goto('/?mode=rds');
         const root = page.locator('#shell-root');
 
         await expect(root).toHaveAttribute('data-mode', 'rds');
@@ -51,7 +51,7 @@ test.describe('reactive shell: stereopsis and vergence', () => {
         const errors: string[] = [];
         page.on('pageerror', (error) => errors.push(error.message));
 
-        await page.goto('/?shell=next&mode=synoptophore');
+        await page.goto('/?mode=synoptophore');
         const root = page.locator('#shell-root');
 
         await expect(root).toHaveAttribute('data-mode', 'synoptophore');
@@ -81,3 +81,4 @@ test.describe('reactive shell: stereopsis and vergence', () => {
         expect(errors).toEqual([]);
     });
 });
+

@@ -40,7 +40,7 @@ test.describe('reactive shell: dashboard and handbook', () => {
 
     test('charts sessions, switches tabs and manages profiles', async ({ page }) => {
         await seed(page);
-        await page.goto('/?shell=next');
+        await page.goto('/');
 
         await page.click('#shell-stats');
         await expect(page.locator('#shell-stats-modal')).toBeVisible();
@@ -60,7 +60,7 @@ test.describe('reactive shell: dashboard and handbook', () => {
 
     test('exports and re-imports a CSV report', async ({ page }) => {
         await seed(page);
-        await page.goto('/?shell=next');
+        await page.goto('/');
         await page.click('#shell-stats');
 
         const downloadPromise = page.waitForEvent('download');
@@ -73,7 +73,7 @@ test.describe('reactive shell: dashboard and handbook', () => {
     });
 
     test('opens the clinical handbook', async ({ page }) => {
-        await page.goto('/?shell=next');
+        await page.goto('/');
         await page.click('#shell-info');
 
         await expect(page.locator('#shell-info-modal')).toBeVisible();
@@ -84,5 +84,6 @@ test.describe('reactive shell: dashboard and handbook', () => {
         await expect(page.locator('#shell-info-modal')).toHaveCount(0);
     });
 });
+
 
 
