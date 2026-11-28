@@ -156,6 +156,11 @@ function setGabor(patch: Partial<SettingsV2['gabor']>, trigger: SettingTrigger =
   update(withGaborChange(patch, trigger))
 }
 
+/** The crowding block is a nested object, so its pills patch one field at a time. */
+function setCrowding(patch: Partial<SettingsV2['gabor']['crowding']>, trigger: SettingTrigger = null): void {
+  setGabor({ crowding: { ...settings.value.gabor.crowding, ...patch } }, trigger)
+}
+
 function setRds(patch: Partial<SettingsV2['rds']>, trigger: SettingTrigger = null): void {
   update(resolveConflicts({ ...settings.value, rds: { ...settings.value.rds, ...patch } }, trigger))
 }
@@ -410,6 +415,125 @@ function setRds(patch: Partial<SettingsV2['rds']>, trigger: SettingTrigger = nul
                                 </div>
                             </div>
                             <span class="settings-help" data-i18n-html="helpFlicker" v-html="t('helpFlicker')"></span>
+                        </div>
+                    </div>
+
+                    <!-- Sub-section: Spatial Configuration -->
+                    <div class="accordion-header" id="accordion-header-3" tabindex="0" data-visible-in="gabor" v-show="visibleIn('gabor')" role="button" :aria-expanded="String(isAccordionOpen(3))" aria-controls="accordion-content-3" @click="toggleAccordion(3)" @keydown="onAccordionKey($event, 3)">
+                        <span data-i18n="lblSettingGroup3">{{ t('lblSettingGroup3') }}</span>
+                        <span class="accordion-arrow" :class="{ active: isAccordionOpen(3) }" id="accordion-arrow-3" aria-hidden="true">›</span>
+                    </div>
+                    <div class="accordion-content" :class="{ open: isAccordionOpen(3) }" id="accordion-content-3" data-visible-in="gabor" v-show="visibleIn('gabor')" role="region" aria-labelledby="accordion-header-3">
+                        <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px;">
+                            <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
+                                <span class="settings-label" data-i18n="lblSettingPermanentCross">{{ t('lblSettingPermanentCross') }}</span>
+                                <div id="select-permanent-cross" class="pill-group" style="max-width: 45%;">
+                                    <button type="button" class="pill-btn" data-value="true" :class="{ active: isActive(gabor.permanentCross, 'true') }" @click="setGabor({ permanentCross: true })" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
+                                    <button type="button" class="pill-btn" data-value="false" :class="{ active: isActive(gabor.permanentCross, 'false') }" @click="setGabor({ permanentCross: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
+                                </div>
+                            </div>
+                            <span class="settings-help" data-i18n-html="helpPermanentCross" v-html="t('helpPermanentCross')"></span>
+                        </div>
+                        <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px;">
+                            <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
+                                <span class="settings-label" data-i18n="lblSettingLowContrast">{{ t('lblSettingLowContrast') }}</span>
+                                <div id="select-low-contrast" class="pill-group" style="max-width: 45%;">
+                                    <button type="button" class="pill-btn" data-value="true" :class="{ active: isActive(gabor.lowContrast, 'true') }" @click="setGabor({ lowContrast: true })" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
+                                    <button type="button" class="pill-btn" data-value="false" :class="{ active: isActive(gabor.lowContrast, 'false') }" @click="setGabor({ lowContrast: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
+                                </div>
+                            </div>
+                            <span class="settings-help" data-i18n-html="helpLowContrast" v-html="t('helpLowContrast')"></span>
+                        </div>
+                        <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px;">
+                            <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
+                                <span class="settings-label" data-i18n="lblSettingDynamicLevelDrift">{{ t('lblSettingDynamicLevelDrift') }}</span>
+                                <div id="select-dynamic-level-drift" class="pill-group" style="max-width: 45%;">
+                                    <button type="button" class="pill-btn" data-value="true" :class="{ active: isActive(gabor.dynamicLevelDrift, 'true') }" @click="setGabor({ dynamicLevelDrift: true })" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
+                                    <button type="button" class="pill-btn" data-value="false" :class="{ active: isActive(gabor.dynamicLevelDrift, 'false') }" @click="setGabor({ dynamicLevelDrift: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
+                                </div>
+                            </div>
+                            <span class="settings-help" data-i18n-html="helpDynamicLevelDrift" v-html="t('helpDynamicLevelDrift')"></span>
+                        </div>
+                        <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px;">
+                            <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
+                                <span class="settings-label" data-i18n="lblSettingDensityVariance">{{ t('lblSettingDensityVariance') }}</span>
+                                <div id="select-density-variance" class="pill-group" style="max-width: 45%;">
+                                    <button type="button" class="pill-btn" data-value="true" :class="{ active: isActive(gabor.densityVariance, 'true') }" @click="setGabor({ densityVariance: true })" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
+                                    <button type="button" class="pill-btn" data-value="false" :class="{ active: isActive(gabor.densityVariance, 'false') }" @click="setGabor({ densityVariance: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
+                                </div>
+                            </div>
+                            <span class="settings-help" data-i18n-html="helpDensityVariance" v-html="t('helpDensityVariance')"></span>
+                        </div>
+                        <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px;">
+                            <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
+                                <span class="settings-label" data-i18n="lblSettingShapeVariance">{{ t('lblSettingShapeVariance') }}</span>
+                                <div id="select-shape-variance" class="pill-group" style="max-width: 45%;">
+                                    <button type="button" class="pill-btn" data-value="true" :class="{ active: isActive(gabor.shapeVariance, 'true') }" @click="setGabor({ shapeVariance: true })" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
+                                    <button type="button" class="pill-btn" data-value="false" :class="{ active: isActive(gabor.shapeVariance, 'false') }" @click="setGabor({ shapeVariance: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
+                                </div>
+                            </div>
+                            <span class="settings-help" data-i18n-html="helpShapeVariance" v-html="t('helpShapeVariance')"></span>
+                        </div>
+                        <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px;">
+                            <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
+                                <span class="settings-label" data-i18n="lblSettingPeripheral">{{ t('lblSettingPeripheral') }}</span>
+                                <div id="select-peripheral" class="pill-group" style="max-width: 45%;">
+                                    <button type="button" class="pill-btn" data-value="true" :class="{ active: isActive(gabor.peripheral, 'true') }" @click="setGabor({ peripheral: true }, 'peripheral')" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
+                                    <button type="button" class="pill-btn" data-value="false" :class="{ active: isActive(gabor.peripheral, 'false') }" @click="setGabor({ peripheral: false }, 'peripheral')" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
+                                </div>
+                            </div>
+                            <span class="settings-help" data-i18n-html="helpPeripheral" v-html="t('helpPeripheral')"></span>
+                        </div>
+                        <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px;">
+                            <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
+                                <span class="settings-label" data-i18n="lblSettingCrowding">{{ t('lblSettingCrowding') }}</span>
+                                <div id="select-crowding" class="pill-group" style="max-width: 45%;">
+                                    <button type="button" class="pill-btn" data-value="true" :class="{ active: isActive(gabor.crowding.enabled, 'true') }" @click="setCrowding({ enabled: true }, 'crowding')" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
+                                    <button type="button" class="pill-btn" data-value="false" :class="{ active: isActive(gabor.crowding.enabled, 'false') }" @click="setCrowding({ enabled: false }, 'crowding')" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
+                                </div>
+                            </div>
+                            <span class="settings-help" data-i18n-html="helpCrowding" v-html="t('helpCrowding')"></span>
+                        </div>
+                        <div class="settings-row" id="row-crowding-mode" style="flex-direction: column; align-items: flex-start; gap: 4px;" :style="{ opacity: gabor.crowding.enabled ? '1' : '0.5' }">
+                            <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
+                                <span class="settings-label" data-i18n="lblSettingCrowdingMode">{{ t('lblSettingCrowdingMode') }}</span>
+                                <div id="select-crowding-mode" class="pill-group" style="max-width: 65%;" :style="{ pointerEvents: gabor.crowding.enabled ? 'auto' : 'none' }">
+                                    <button type="button" class="pill-btn" data-value="vertical" :class="{ active: isActive(gabor.crowding.mode, 'vertical') }" :disabled="!gabor.crowding.enabled" @click="setCrowding({ mode: 'vertical' })" data-i18n="optCrowdingVertical">{{ t('optCrowdingVertical') }}</button>
+                                    <button type="button" class="pill-btn" data-value="horizontal" :class="{ active: isActive(gabor.crowding.mode, 'horizontal') }" :disabled="!gabor.crowding.enabled" @click="setCrowding({ mode: 'horizontal' })" data-i18n="optCrowdingHorizontal">{{ t('optCrowdingHorizontal') }}</button>
+                                    <button type="button" class="pill-btn" data-value="all" :class="{ active: isActive(gabor.crowding.mode, 'all') }" :disabled="!gabor.crowding.enabled" @click="setCrowding({ mode: 'all' })" data-i18n="optCrowdingAll">{{ t('optCrowdingAll') }}</button>
+                                </div>
+                            </div>
+                            <span class="settings-help" data-i18n-html="helpCrowdingMode" v-html="t('helpCrowdingMode')"></span>
+                        </div>
+                        <div class="settings-row" id="row-flanker-distance" style="flex-direction: column; align-items: flex-start; gap: 4px;" :style="{ opacity: gabor.crowding.enabled ? '1' : '0.5' }">
+                            <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
+                                <span class="settings-label" data-i18n="lblSettingFlankerDistance">{{ t('lblSettingFlankerDistance') }}</span>
+                                <div id="select-flanker-distance" class="pill-group" style="max-width: 55%;" :style="{ pointerEvents: gabor.crowding.enabled ? 'auto' : 'none' }">
+                                    <button type="button" class="pill-btn" data-value="2" :class="{ active: isActive(gabor.crowding.flankerDistance, '2') }" :disabled="!gabor.crowding.enabled" @click="setCrowding({ flankerDistance: 2 })" data-i18n="optFlankerDistanceClose">{{ t('optFlankerDistanceClose') }}</button>
+                                    <button type="button" class="pill-btn" data-value="4" :class="{ active: isActive(gabor.crowding.flankerDistance, '4') }" :disabled="!gabor.crowding.enabled" @click="setCrowding({ flankerDistance: 4 })" data-i18n="optFlankerDistanceFar">{{ t('optFlankerDistanceFar') }}</button>
+                                </div>
+                            </div>
+                            <span class="settings-help" data-i18n-html="helpFlankerDistance" v-html="t('helpFlankerDistance')"></span>
+                        </div>
+                        <div class="settings-row" id="row-orthogonal" style="flex-direction: column; align-items: flex-start; gap: 4px;" :style="{ opacity: gabor.crowding.enabled ? '1' : '0.5' }">
+                            <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
+                                <span class="settings-label" data-i18n="lblSettingOrthogonal">{{ t('lblSettingOrthogonal') }}</span>
+                                <div id="select-orthogonal-flankers" class="pill-group" style="max-width: 45%;" :style="{ pointerEvents: gabor.crowding.enabled ? 'auto' : 'none' }">
+                                    <button type="button" class="pill-btn" data-value="true" :class="{ active: isActive(gabor.crowding.orthogonal, 'true') }" :disabled="!gabor.crowding.enabled" @click="setCrowding({ orthogonal: true })" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
+                                    <button type="button" class="pill-btn" data-value="false" :class="{ active: isActive(gabor.crowding.orthogonal, 'false') }" :disabled="!gabor.crowding.enabled" @click="setCrowding({ orthogonal: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
+                                </div>
+                            </div>
+                            <span class="settings-help" data-i18n-html="helpOrthogonal" v-html="t('helpOrthogonal')"></span>
+                        </div>
+                        <div class="settings-row" id="row-dynamic" style="flex-direction: column; align-items: flex-start; gap: 4px; border-bottom: none; padding-bottom: 0; margin-bottom: 0;" :style="{ opacity: gabor.crowding.enabled ? '1' : '0.5' }">
+                            <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
+                                <span class="settings-label" data-i18n="lblSettingDynamic">{{ t('lblSettingDynamic') }}</span>
+                                <div id="select-dynamic-flankers" class="pill-group" style="max-width: 45%;" :style="{ pointerEvents: gabor.crowding.enabled ? 'auto' : 'none' }">
+                                    <button type="button" class="pill-btn" data-value="true" :class="{ active: isActive(gabor.crowding.dynamic, 'true') }" :disabled="!gabor.crowding.enabled" @click="setCrowding({ dynamic: true })" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
+                                    <button type="button" class="pill-btn" data-value="false" :class="{ active: isActive(gabor.crowding.dynamic, 'false') }" :disabled="!gabor.crowding.enabled" @click="setCrowding({ dynamic: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
+                                </div>
+                            </div>
+                            <span class="settings-help" data-i18n-html="helpDynamic" v-html="t('helpDynamic')"></span>
                         </div>
                     </div>
                 </div>

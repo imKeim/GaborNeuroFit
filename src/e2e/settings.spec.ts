@@ -252,6 +252,135 @@ test.describe('reactive shell: legacy settings sheet', () => {
         await expect(occlusion).not.toHaveClass(/active/);
     });
 
+    test('arms the crowding rows only while crowding is on', async ({ page }) => {
+        await page.goto('/');
+        await openSheet(page);
+        await page.click('#accordion-header-3');
+
+        const dependentRows = ['row-crowding-mode', 'row-flanker-distance', 'row-orthogonal', 'row-dynamic'];
+        const crowdingOn = activePill(page, 'select-crowding', 'true');
+        const crowdingOff = activePill(page, 'select-crowding', 'false');
+        const horizontal = page.locator('#select-crowding-mode .pill-btn[data-value="horizontal"]');
+        const far = page.locator('#select-flanker-distance .pill-btn[data-value="4"]');
+        const orthogonalOn = page.locator('#select-orthogonal-flankers .pill-btn[data-value="true"]');
+        const dynamicOn = page.locator('#select-dynamic-flankers .pill-btn[data-value="true"]');
+
+        // `main:src/controller/settings.ts → disableRow`: the dependent rows are dimmed
+        // and inert, not removed — exactly as the reference renders them.
+        for (const row of dependentRows) {
+            await expect(page.locator(`#${row}`)).toHaveCSS('opacity', '0.5');
+        }
+        await expect(horizontal).toBeDisabled();
+        await expect(far).toBeDisabled();
+        await expect(orthogonalOn).toBeDisabled();
+        await expect(dynamicOn).toBeDisabled();
+
+        await crowdingOn.click();
+        await expect(crowdingOn).toHaveClass(/active/);
+        for (const row of dependentRows) {
+            await expect(page.locator(`#${row}`)).toHaveCSS('opacity', '1');
+        }
+        await expect(horizontal).toBeEnabled();
+        await expect(far).toBeEnabled();
+        await expect(orthogonalOn).toBeEnabled();
+        await expect(dynamicOn).toBeEnabled();
+
+        await horizontal.click();
+        await expect(horizontal).toHaveClass(/active/);
+        await dynamicOn.click();
+        await expect(dynamicOn).toHaveClass(/active/);
+
+        await crowdingOff.click();
+        await expect(crowdingOff).toHaveClass(/active/);
+        await expect(page.locator('#row-crowding-mode')).toHaveCSS('opacity', '0.5');
+        await expect(horizontal).toBeDisabled();
+        // `resolveConflicts` also drops the flanker sub-flags with crowding.
+        await expect(page.locator('#select-orthogonal-flankers .pill-btn[data-value="false"]')).toHaveClass(/active/);
+        await expect(page.locator('#select-dynamic-flankers .pill-btn[data-value="false"]')).toHaveClass(/active/);
+    });
+
+    test('keeps peripheral capture and crowding mutually exclusive', async ({ page }) => {
+        await page.goto('/');
+        await openSheet(page);
+        await page.click('#accordion-header-3');
+
+        const peripheralOn = activePill(page, 'select-peripheral', 'true');
+        const peripheralOff = activePill(page, 'select-peripheral', 'false');
+        const crowdingOn = activePill(page, 'select-crowding', 'true');
+        const crowdingOff = activePill(page, 'select-crowding', 'false');
+
+        await peripheralOn.click();
+        await expect(peripheralOn).toHaveClass(/active/);
+        await expect(crowdingOff).toHaveClass(/active/);
+        await expect(crowdingOn).not.toHaveClass(/active/);
+        await expect(page.locator('#row-crowding-mode')).toHaveCSS('opacity', '0.5');
+
+        await crowdingOn.click();
+        await expect(crowdingOn).toHaveClass(/active/);
+        await expect(peripheralOff).toHaveClass(/active/);
+        await expect(peripheralOn).not.toHaveClass(/active/);
+        await expect(page.locator('#row-crowding-mode')).toHaveCSS('opacity', '1');
+
+        await peripheralOn.click();
+        await expect(peripheralOn).toHaveClass(/active/);
+        await expect(crowdingOff).toHaveClass(/active/);
+    });
+
+    test('moves the preset card when the flanker distance leaves the template', async ({ page }) => {
+        await page.goto('/');
+        await openSheet(page);
+
+        const binocular = page.locator('#select-preset-mode .preset-card[data-value="binocular"]');
+        const custom = page.locator('#select-preset-mode .preset-card[data-value="custom"]');
+        await binocular.click();
+        await expect(binocular).toHaveClass(/active/);
+        await page.click('#accordion-header-3');
+
+        // The binocular template ships crowding on a 2x gap.
+        await expect(activePill(page, 'select-crowding', 'true')).toHaveClass(/active/);
+        await expect(activePill(page, 'select-flanker-distance', '2')).toHaveClass(/active/);
+
+        const far = page.locator('#select-flanker-distance .pill-btn[data-value="4"]');
+        await far.click();
+        await expect(far).toHaveClass(/active/);
+        await expect(custom).toHaveClass(/active/);
+        await expect(custom).toHaveAttribute('aria-pressed', 'true');
+        await expect(binocular).not.toHaveClass(/active/);
+
+        // The highlight already sits on custom, so 2x does not resurrect the template.
+        await page.locator('#select-flanker-distance .pill-btn[data-value="2"]').click();
+        await expect(custom).toHaveClass(/active/);
+        await expect(binocular).not.toHaveClass(/active/);
+    });
+
+    test('binds the gabor complexity pills and drops the preset to custom', async ({ page }) => {
+        await page.goto('/');
+        await openSheet(page);
+        await page.click('#accordion-header-3');
+
+        const occlusion = page.locator('#select-preset-mode .preset-card[data-value="occlusion"]');
+        const custom = page.locator('#select-preset-mode .preset-card[data-value="custom"]');
+        await expect(occlusion).toHaveClass(/active/);
+
+        const flags: Array<[string, string]> = [
+            ['select-permanent-cross', 'true'],
+            ['select-low-contrast', 'true'],
+            ['select-dynamic-level-drift', 'true'],
+            ['select-density-variance', 'true'],
+            ['select-shape-variance', 'true'],
+        ];
+        for (const [group, value] of flags) {
+            const pill = activePill(page, group, value);
+            await pill.click();
+            await expect(pill).toHaveClass(/active/);
+            await expect(activePill(page, group, 'false')).not.toHaveClass(/active/);
+        }
+
+        // Every one of them is a detection field, so the card leaves occlusion.
+        await expect(custom).toHaveClass(/active/);
+        await expect(occlusion).not.toHaveClass(/active/);
+    });
+
     test('switches the modality from the tabs and keeps it after reload', async ({ page }) => {
         await page.goto('/');
         await openSheet(page);
