@@ -155,6 +155,9 @@ test.describe('reactive shell: legacy settings sheet', () => {
         const flickerOn = page.locator('#select-flicker .pill-btn[data-value="true"]');
         const flickerOff = page.locator('#select-flicker .pill-btn[data-value="false"]');
 
+        // Dimmed, not removed: a hidden row would still report opacity 0.5 and a
+        // `disabled` attribute, so visibility is what proves the legacy dimming.
+        await expect(row).toBeVisible();
         await expect(row).toHaveCSS('opacity', '0.5');
         await expect(flickerOn).toBeDisabled();
         await expect(flickerOff).toBeDisabled();
@@ -266,9 +269,13 @@ test.describe('reactive shell: legacy settings sheet', () => {
         const dynamicOn = page.locator('#select-dynamic-flankers .pill-btn[data-value="true"]');
 
         // `main:src/controller/settings.ts → disableRow`: the dependent rows are dimmed
-        // and inert, not removed — exactly as the reference renders them.
+        // and inert, not removed — exactly as the reference renders them. A row hidden
+        // with `display: none` still reports opacity 0.5 and disabled buttons, so every
+        // dim-state check starts with visibility.
         for (const row of dependentRows) {
-            await expect(page.locator(`#${row}`)).toHaveCSS('opacity', '0.5');
+            const locator = page.locator(`#${row}`);
+            await expect(locator).toBeVisible();
+            await expect(locator).toHaveCSS('opacity', '0.5');
         }
         await expect(horizontal).toBeDisabled();
         await expect(far).toBeDisabled();
@@ -278,7 +285,9 @@ test.describe('reactive shell: legacy settings sheet', () => {
         await crowdingOn.click();
         await expect(crowdingOn).toHaveClass(/active/);
         for (const row of dependentRows) {
-            await expect(page.locator(`#${row}`)).toHaveCSS('opacity', '1');
+            const locator = page.locator(`#${row}`);
+            await expect(locator).toBeVisible();
+            await expect(locator).toHaveCSS('opacity', '1');
         }
         await expect(horizontal).toBeEnabled();
         await expect(far).toBeEnabled();
@@ -292,6 +301,7 @@ test.describe('reactive shell: legacy settings sheet', () => {
 
         await crowdingOff.click();
         await expect(crowdingOff).toHaveClass(/active/);
+        await expect(page.locator('#row-crowding-mode')).toBeVisible();
         await expect(page.locator('#row-crowding-mode')).toHaveCSS('opacity', '0.5');
         await expect(horizontal).toBeDisabled();
         // `resolveConflicts` also drops the flanker sub-flags with crowding.
