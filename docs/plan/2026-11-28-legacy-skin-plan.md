@@ -172,7 +172,7 @@ rds:                 trigger 'rdsRandomizeVertical' && randomizeVertical → flo
                      trigger 'rdsIsFloating' && floating → randomizeVertical=false;
                      иначе оба true → floating=false.
 ```
-`detectPreset`: occlusion, binocular, peripheral, blitz, flicker — по полям из `main:src/store.ts:576-584`; иначе `custom`.
+`detectPreset`: occlusion, binocular, peripheral, blitz, flicker — по полям из `main:src/store.ts:576-584`; иначе `custom`. Пересчёт идёт только в режиме `gabor` и только пока текущий пресет не `custom` (липкий `custom`, `main:src/controller/settings.ts:184,446`): ручная правка внутри `custom` не должна сама «прилипать» к шаблону. Клик по уже активной карточке — no-op.
 
 **Шаги:**
 
