@@ -1,0 +1,249 @@
+# План возврата старого вида (legacy skin)
+
+> **Для исполнителя:** обязательный навык — `executing-plans` (работа в этой сессии). Отмечайте шаги чекбоксами по мере выполнения.
+
+**Цель:** интерфейс снова выглядит как `main@a77e82e`, при этом логика остаётся в новом ядре; паритет доказывается сравнением DOM и скриншотов, а не на глаз.
+
+**Архитектура:** разметка и `styles.css` переносятся из `main` дословно в существующие Vue-компоненты. Слой интерфейса остаётся пассивным: `useSession()` даёт состояние, компоненты пишут его в те же id, классы и `data-*` атрибуты, что были в `main`. Ядро (`src/core`) не меняется ни в одной задаче.
+
+**Стек:** Vue 3 + vue-i18n, Vite 8, Vitest, Playwright, sharp (уже в devDependencies).
+
+**Спецификация:** `docs/design/2026-11-28-legacy-skin.md`
+
+## Глобальные ограничения
+
+- Ветка `dev`. `main` не меняется.
+- Источник вида: `main@a77e82e`, `index.html` (`8c5d380`), `styles.css` (`883bde0`), `public/i18n/ru.json` (`80d91f0`).
+- Ни одного нового CSS-правила, кроме случаев, где экран без него не работает; такой случай оформляется отдельным коммитом с объяснением.
+- Клинические значения (пороги, тайминги, шаги лестницы, 10 Гц, 18 Гц) не меняются.
+- Тексты берутся из существующего словаря `src/i18n`; новых ключей не добавлять — все 173 ключа и 42 пояснения `help*` уже есть.
+- Коммиты: Conventional Commits на английском, один коммит на задачу, дерево чистое (кроме `INITIAL_PROMPT.md`).
+- Каждая задача заканчивается зелёными `npm run type-check` и затронутыми тестами.
+
+## Фокус проверки
+
+Пять мест, где перенос разметки ломается чаще всего. У каждого — тест в своей задаче.
+
+1. **Шторка настроек на телефоне (390×844).** Она должна прокручиваться внутри себя, кнопка OK остаётся доступной, страница под ней не едет. Тест — E2E в задаче 3.
+2. **Аккордеоны.** Открытие и закрытие не обрезает строки, `aria-expanded` совпадает с видимым состоянием, открытый аккордеон переживает переключение вкладки. Тест — задача 3.
+3. **Калибровка.** Скрытые строки действительно скрыты, «−/+» меняют значение шагом 5 %, значение не выходит за 10–100 %, ползунок баланса пишет в поле текущего режима. Тест — задача 6.
+4. **Статус-бар с подсказками.** Быстрая смена «подсказка → режим/скорость» не оставляет пустую строку и не застревает в анимации. Тест — задача 2.
+5. **Длинные русские подписи.** В шторке с русским языком подписи не вылезают за пилюли и не ломают строку. Тест — скриншот `ru` в задаче 4.
+
+---
+
+### Задача 1: Инструмент сравнения
+
+Без него «паритет» снова будет мнением. Инструмент создаётся первым и используется всеми следующими задачами.
+
+**Файлы:**
+- Создать: `scripts/audit/skin/states.mjs` — реестр состояний (имя, подготовка, действие, ожидание).
+- Создать: `scripts/audit/skin/capture.mjs` — снимает скриншот и DOM-слепок состояния в каталог.
+- Создать: `scripts/audit/skin/diff.mjs` — сравнивает два каталога: слепок DOM и пиксели скриншотов.
+- Создать: `docs/research/skin/` — эталоны (`ref/`) и текущие снимки (`cur/`).
+
+**Интерфейсы:**
+- `capture.mjs` принимает `--url`, `--out`, `--states` (имена через запятую или `all`).
+- Слепок: `{ state, tree: { tag, id, class: string[], data: Record<string,string>, children: [...] } }`, текст, содержимое canvas и `style` не входят.
+- `diff.mjs --ref <dir> --cur <dir>` печатает список расхождений вида `state / node-path / что изменилось` и код возврата 1 при непустом списке; `--only-dom` и `--only-pixels` ограничивают проверку.
+- Если селектор состояния не найден, `capture.mjs` не падает: пишет `{ state, error: 'selector not found' }`, а `diff.mjs` показывает это как расхождение. Благодаря этому тот же реестр работает и на новом шелле до переноса разметки.
+
+**Шаги:**
+
+- [ ] **Шаг 1.** Создать временный checkout `main`: `git worktree add "$env:TEMP\gnf-main" a77e82e`, в нём `npm install`, `npx vite --port 5300 --strictPort`.
+- [ ] **Шаг 2.** Написать `states.mjs` с состояниями: `idle`, `stimulus`, `awaiting`, `paused`, `completed`, `settings-gabor`, `settings-synop`, `settings-rds`, `settings-bottom`, `calibration`, `stats`, `info`, `alert`, `confirm`, `mobile-portrait`, `mobile-landscape`.
+- [ ] **Шаг 3.** Написать `capture.mjs`: Playwright Chromium, `viewport 1280×900`, отключённые анимации (`page.emulateMedia({ reducedMotion: 'reduce' })`), заполнение `localStorage` детерминированными данными (язык `ru`, модуль `gabor`, три сессии), ожидание `networkidle` плюс 400 мс.
+- [ ] **Шаг 4.** Написать `diff.mjs`: сравнение слепков (множества тегов/классов/`data-*` по путям) и пиксельное сравнение через `sharp` (raw RGBA, порог 0.1 %, маска зон canvas).
+- [ ] **Шаг 5.** Снять эталон: `node scripts/audit/skin/capture.mjs --url http://localhost:5300/ --out docs/research/skin/ref --states all`.
+- [ ] **Шаг 6.** Проверить инструмент на самом себе: `node scripts/audit/skin/diff.mjs --ref docs/research/skin/ref --cur docs/research/skin/ref` → «расхождений нет», код 0.
+- [ ] **Шаг 7.** Убрать временный checkout: `git worktree remove "$env:TEMP\gnf-main" --force`.
+- [ ] **Шаг 8.** Коммит: `test(parity): add a DOM and pixel comparison harness`.
+
+---
+
+### Задача 2: Каркас и главный экран
+
+**Файлы:**
+- Заменить: `index.html` — оболочка `<body>` как в `main:index.html` (строки 37–48).
+- Заменить: `styles.css` — `main:styles.css` дословно (52 КБ).
+- Заменить: `src/ui/components/shell/AppShell.vue` — `#app-wrapper` и `#modal-layer` (строки 49–178).
+- Заменить: `TopBar.vue` (49–70), `Arena.vue` (71–137), `ModeStatusBar.vue` (138–146), `ControlsDock.vue` (147–176), `ScoreBoard.vue` (внутри 71–137).
+- Создать: `src/ui/theme/twemoji.ts` — локальная загрузка twemoji и `parse()`.
+- Удалить: `Curtain.vue`, `FixationCross.vue`, если их разметка уходит внутрь `Arena.vue`.
+- Изменить: `package.json` — добавить `twemoji` в зависимости.
+
+**Интерфейсы:**
+- `useSession()` уже отдаёт `snapshot`, `hud`, `hintKey`, `showHint`, `feedback`, `fusionTestActive`; новых полей не требуется.
+- `twemoji.ts`: `export function mountTwemoji(): void` — подключает локальную сборку и вешает `watch` на обновления DOM через `MutationObserver` на `#app-wrapper` с `childList: true, subtree: true`.
+- `#container` получает `:data-app-mode="snapshot.mode"`, `:data-paused`, `:data-curtain-active`, `:data-level`, `:data-synop-state`, `:data-session-completed`, `:data-start-disabled`, `:data-cross-state`; значения — те же, что вычислял `main:src/ui/view-controller.ts` (`resolveCrossState`, `isStartDisabled`).
+- `#btn-start`: классы `start-pulse` (покой, не пауза, не завершено), `victory-pulse` (завершено), текст по правилам `hud.primary.labelKey`.
+- `#mode-status-bar`: классы `hint-mode` при активной подсказке, `hint-swap-out` / `hint-swap-in` по 220 мс вокруг смены текста.
+- `#rotation-blocker` показывается тем же медиазапросом, что в `main` (CSS уже в `styles.css`).
+
+**Шаги:**
+
+- [ ] **Шаг 1.** Запустить сравнение: `node scripts/audit/skin/capture.mjs --url http://localhost:5199/ --out docs/research/skin/cur --states idle,stimulus,paused,completed` и `node scripts/audit/skin/diff.mjs --ref docs/research/skin/ref --cur docs/research/skin/cur`. Ожидание: FAIL, расхождения по `#app-wrapper` и всем дочерним узлам.
+- [ ] **Шаг 2.** Вернуть `styles.css` из `main` и оболочку из `index.html`; удалить `<style scoped>` из перечисленных компонентов.
+- [ ] **Шаг 3.** Перенести разметку 49–176 дословно, сохранив id, классы, `data-hint`, `aria-*` и инлайновые стили; тексты — через `t()`/`t(key, {}, { escapeHtml: false })`.
+- [ ] **Шаг 4.** Привязать `data-*` атрибуты `#container`, классы кнопок, занавес, крест и статус-бар с анимацией `hint-swap-*`.
+- [ ] **Шаг 5.** Подключить twemoji локально; проверить, что иконки `#btn-mute`, `#btn-pause`, `#btn-settings` — картинки того же размера, что в эталоне.
+- [ ] **Шаг 6.** Обновить селекторы в `src/e2e/shell-gabor.spec.ts` и `shell-modes.spec.ts` (`#shell-primary` → `#btn-start`, `#shell-arena` → `#container` и так далее).
+- [ ] **Шаг 7.** Повторить шаг 1. Ожидание: `diff.mjs` — 0 расхождений; `npx playwright test src/e2e/shell-gabor.spec.ts src/e2e/shell-modes.spec.ts` — зелёные.
+- [ ] **Шаг 8.** Тест статус-бара: `src/e2e/shell-hints.spec.ts` — наведение на `#btn-mute` даёт `hint-mode`, текст виден, через 2.2 с класс снят и вернулся текст режима; повторное наведение во время анимации не оставляет пустую строку.
+- [ ] **Шаг 9.** Коммит: `feat(ui): restore the legacy frame and training screen`.
+
+---
+
+### Задача 3: Шторка настроек — оболочка, вкладки, общие строки
+
+**Файлы:**
+- Заменить: `src/ui/components/shell/SettingsModal.vue` — разметка `main:index.html` строки 179–371 плюс кнопка 796–800.
+- Удалить: `SettingsRow.vue` после переноса (проверить, что импортов не осталось).
+
+**Интерфейсы:**
+- Сеттеры остаются прежними: `setGabor(patch)`, `setSynop(patch)`, `setRds(patch)`, `setHardware(patch)`, `update(next)`.
+- Пилюля активна при `data-value === String(currentValue)` и получает класс `active`; клик вызывает соответствующий сеттер.
+- Соответствие контролов: `select-lang` → `system.lang`; `select-session-limit` → `gabor.sessionLimit`; `select-rds-session-limit` → `rds.sessionLimit`; `select-timer-limit` → `gabor.timerLimitMinutes`; `select-mono-audio` → `system.monoAudio`; `select-preset-mode` → `gabor.preset`; `select-start-level` → `gabor.startLevel`; `select-autonext` → `gabor.autoAdvance`; `select-flash-duration` → `gabor.flashDuration`; `select-stage-advance` → `gabor.stageAdvance`; `select-static` → `gabor.static`; `select-flicker` → `gabor.flicker`.
+- Вкладки `#settings-tab-gabor|synop|rds` задают видимый набор строк через `data-visible-in` и переключают `system.mode`.
+- Аккордеон: `aria-expanded` на `#accordion-header-N`, класс `open` на `#accordion-content-N`, стрелка получает `open`.
+
+**Шаги:**
+
+- [ ] **Шаг 1.** Снять текущее состояние: `capture.mjs --states settings-gabor` и `diff.mjs`. Ожидание: FAIL.
+- [ ] **Шаг 2.** Перенести разметку 179–371 и 796–800 дословно: `.modal`, `.modal-content`, `h2#settingsTitle`, `nav#settings-mode-bar` с иконками, `.modal-scroll-body`, строки языка/лимита/таймера/моно-звука, пресеты, аккордеон 2 «Gabor & Speed».
+- [ ] **Шаг 3.** Привязать пилюли к сеттерам: активный класс по совпадению значения, клик вызывает сеттер своего поля.
+- [ ] **Шаг 4.** Фильтрация строк по `data-visible-in` — вычисляемое множество видимых строк по `snapshot.mode`.
+- [ ] **Шаг 5.** Реализовать аккордеоны: клик и `Enter`/`Space` на заголовке, класс `open`, сохранение состояния при переключении вкладки внутри открытой шторки.
+- [ ] **Шаг 6.** Обновить `src/e2e/settings.spec.ts` под новые селекторы (`#btn-close-settings` вместо `#settings-ok`).
+- [ ] **Шаг 7.** Проверка: `diff.mjs --states settings-gabor` — 0 расхождений; `npx playwright test src/e2e/settings.spec.ts` — зелёные.
+- [ ] **Шаг 8.** Тест мобильной шторки: `src/e2e/settings-mobile.spec.ts` — вьюпорт 390×844, шторка открыта, `#btn-close-settings` достижим прокруткой внутри `.modal-scroll-body`, `document.scrollingElement.scrollTop` равен 0.
+- [ ] **Шаг 9.** Тест аккордеона: в том же файле — `#accordion-header-2` открывает содержимое, `aria-expanded="true"`, содержимое видимо; повторный клик закрывает.
+- [ ] **Шаг 10.** Коммит: `feat(ui): restore the legacy settings sheet`.
+
+---
+
+### Задача 4: Настройки — Gabor & Complexity
+
+**Файлы:**
+- Изменить: `src/ui/components/shell/SettingsModal.vue` — блок `main:index.html` строки 372–528 (аккордеон 3).
+
+**Интерфейсы:**
+- `select-permanent-cross` → `gabor.permanentCross`; `select-low-contrast` → `gabor.lowContrast`; `select-dynamic-level-drift` → `gabor.dynamicLevelDrift`; `select-density-variance` → `gabor.densityVariance`; `select-shape-variance` → `gabor.shapeVariance`; `select-peripheral` → `gabor.peripheral`; `select-crowding` → `gabor.crowding.enabled`; `select-crowding-mode` → `gabor.crowding.mode`; `select-flanker-distance` → `gabor.crowding.flankerDistance`; `select-orthogonal-flankers` → `gabor.crowding.orthogonal`; `select-dynamic-flankers` → `gabor.crowding.dynamic`.
+- Строки `#row-crowding-mode`, `#row-flanker-distance`, `#row-orthogonal`, `#row-dynamic` видны только при `crowding.enabled === true`.
+
+**Шаги:**
+
+- [ ] **Шаг 1.** `diff.mjs --states settings-bottom` (шторка прокручена вниз). Ожидание: FAIL.
+- [ ] **Шаг 2.** Перенести блок 372–528 дословно и привязать перечисленные контролы.
+- [ ] **Шаг 3.** Зависимые строки: скрывать через `v-show` по `crowding.enabled`, не через CSS-хаки.
+- [ ] **Шаг 4.** Проверка: `diff.mjs --states settings-bottom` — 0; `npx playwright test src/e2e/settings.spec.ts` — зелёные; скриншот `settings-bottom` с языком `ru` без обрезанных подписей.
+- [ ] **Шаг 5.** Коммит: `feat(ui): restore the crowding and gabor complexity rows`.
+
+---
+
+### Задача 5: Настройки — Synoptophore и Stereogram
+
+**Файлы:**
+- Изменить: `src/ui/components/shell/SettingsModal.vue` — строки 529–698 (аккордеоны 5 и 6).
+
+**Интерфейсы:**
+- `select-pull-speed` → `synop.pullSpeed` (1500/2500/4000); `select-target-type` → `synop.targetType`; `select-target-size` → `synop.targetSize` (65/45/30); `select-synop-lazy-grid` → `synop.lazyGrid`; `select-synop-strong-grid` → `synop.strongGrid`; `select-synop-flicker` → `synop.flicker`; `select-synop-lock-y` → `synop.lockVertical`; `select-synop-lock-x` → `synop.lockHorizontal`.
+- `select-rds-start-disparity` → `rds.startDisparity` (8/6/4/2/1); `select-rds-dot-size` → `rds.dotSize` (2/4/6); `select-rds-density` → `rds.density` (0.35/0.5/0.65); `select-rds-autonext` → `rds.autoAdvance`; `select-rds-permanent-cross` → `rds.permanentCross`; `select-rds-dynamic` → `rds.dynamic`; `select-rds-randomize-vertical` → `rds.randomizeVertical`; `select-rds-floating` → `rds.floating`; `select-rds-float-speed` → `rds.floatSpeed`.
+- `#row-rds-floating-speed` виден только при `rds.floating === true`.
+
+**Шаги:**
+
+- [ ] **Шаг 1.** `diff.mjs --states settings-synop,settings-rds`. Ожидание: FAIL.
+- [ ] **Шаг 2.** Перенести блоки 529–698 дословно и привязать контролы из интерфейсов.
+- [ ] **Шаг 3.** Проверка: `diff.mjs --states settings-synop,settings-rds` — 0; переключение вкладок меняет `system.mode` и переживает перезагрузку (`npx playwright test src/e2e/settings.spec.ts`).
+- [ ] **Шаг 4.** Коммит: `feat(ui): restore the synoptophore and stereogram settings groups`.
+
+---
+
+### Задача 6: Binocular 3D Setup и калибровка
+
+**Файлы:**
+- Изменить: `src/ui/components/shell/SettingsModal.vue` — строки 699–795 и класс `calibration-mode`.
+- Изменить: `src/app/useSession.ts` — только там, где калибровка пишет в поля режима (см. интерфейсы).
+
+**Интерфейсы:**
+- `select-anaglyph` → `hardware.anaglyph`; `select-red-side` → `hardware.redEyeSide`; `select-lazy-side` → `hardware.lazyEyeSide`.
+- `#range-strong-attenuation` (10–100, шаг 5) ↔ `hardware.strongEyeContrastFactor` (0.1–1.0): `percent = round(factor * 100)`, `factor = percent / 100`. В режиме `synoptophore` та же строка пишет в `synop.strongEyeContrastFactor` — поведение `main` сохраняется.
+- `select-fusion-lock` → `gabor.fusionLock`.
+- Слайдеры калибровки: `#slider-left-r` → `hardware.calibrators.r` (или `synopCalibrators.r` в режиме синоптофора), `#slider-right-g` → `.g`, `#slider-right-b` → `.b`; диапазон 0–255; значения выводятся в `#val-calib-r`, `#val-calib-g`, `#val-calib-b` в формате `main` (`R: N`).
+- `#btn-fusion-test` открывает тот же оверлей калибровки, что сейчас (`fusionTestActive`), но шторка получает класс `calibration-mode`.
+- Кнопки `.nudge-btn` меняют значение на `data-nudge-step` с учётом `data-nudge-dir`, с ограничением по `min`/`max` инпута.
+
+**Шаги:**
+
+- [ ] **Шаг 1.** `diff.mjs --states calibration`. Ожидание: FAIL.
+- [ ] **Шаг 2.** Перенести блок 699–795 дословно: строки анаглифа, стороны красного и ленивого глаза, баланс сильного глаза, fusion lock, панель `#anaglyph-settings-panel` с тремя слайдерами и кнопкой теста.
+- [ ] **Шаг 3.** Привязать контролы и реализовать `calibration-mode`: класс на `#settings-modal`, скрытие лишних строк — существующим CSS, без новых правил.
+- [ ] **Шаг 4.** Реализовать `.nudge-btn` и связку процентов с коэффициентом, включая выбор поля по режиму.
+- [ ] **Шаг 5.** Проверка: `diff.mjs --states calibration` — 0.
+- [ ] **Шаг 6.** Тест: `src/e2e/calibration.spec.ts` — клавиша `#btn-fusion-test` открывает калибровку, лишние строки скрыты, «+» на `#range-strong-attenuation` даёт ровно +5 %, значение не превышает 100 %, ползунок в режиме синоптофора пишет в `synopCalibrators`, `Esc` закрывает.
+- [ ] **Шаг 7.** Коммит: `feat(ui): restore the calibration panel and 3d setup group`.
+
+---
+
+### Задача 7: Дашборд
+
+**Файлы:**
+- Заменить: `src/ui/components/shell/StatsModal.vue` — строки 850–962.
+- Удалить или переписать: `ProgressChart.vue`, если разметку графика даёт `main`.
+- Изменить: `src/e2e/dashboard.spec.ts` под новые селекторы.
+
+**Интерфейсы:**
+- Данные остаются из `dashboard` в `useSession()`: профили, сессии по режимам, активный профиль.
+- Разметка: `#stats-modal` целиком, включая `#select-active-profile`, `#form-add-profile`, `#btn-delete-profile`, `#btn-export-csv`, `#btn-import-csv`, `#btn-clear-history`, табы `#tab-gabor|synop|rds`, контейнеры графиков и лидерборды.
+- График: `main` рисует SVG в `#progress-chart-container`; порт функции переносится в `src/ui/charts/progress-chart.ts` с сигнатурой `renderProgressChart(container: HTMLElement, points: { value: number }[], emptyText: string): void`.
+
+**Шаги:**
+
+- [ ] **Шаг 1.** `diff.mjs --states stats`. Ожидание: FAIL.
+- [ ] **Шаг 2.** Перенести разметку 850–962 дословно.
+- [ ] **Шаг 3.** Перенести отрисовку графика и лидербордов, сохранив тексты и форматирование из `main`.
+- [ ] **Шаг 4.** Проверка: `diff.mjs --states stats` — 0; `npx playwright test src/e2e/dashboard.spec.ts` — зелёные (профили, CSV, табы).
+- [ ] **Шаг 5.** Коммит: `feat(ui): restore the legacy dashboard`.
+
+---
+
+### Задача 8: Руководство и диалоги
+
+**Файлы:**
+- Заменить: `src/ui/components/shell/InfoModal.vue` — строки 826–849.
+- Создать: `src/ui/components/shell/DialogHost.vue` — разметка `#custom-alert-modal` и `#custom-confirm-modal` (строки 801–825).
+- Изменить: `src/app/useSession.ts` — небольшой сервис диалогов (см. интерфейсы).
+
+**Интерфейсы:**
+- `useSession()` добавляет: `dialog: Ref<{ kind: 'alert' | 'confirm'; title: string; text: string } | null>`, `showAlert(title: string, text: string): void`, `askConfirm(title: string, text: string): Promise<boolean>`, `resolveDialog(value: boolean): void`.
+- Дашборд вызывает `askConfirm(t('msgConfirmDelete'), ...)` вместо «двух кликов»; результат тот же, что раньше.
+- `#info-modal` заполняется HTML из словаря (`info-gabor-list`, `info-synop-list`, `info-rds-list`, `info-safety-list`) через `v-html`, как в `main`.
+
+**Шаги:**
+
+- [ ] **Шаг 1.** `diff.mjs --states info,alert,confirm`. Ожидание: FAIL.
+- [ ] **Шаг 2.** Перенести разметку руководства и обоих диалогов дословно.
+- [ ] **Шаг 3.** Реализовать сервис диалогов и перевести удаление профиля и очистку истории на него.
+- [ ] **Шаг 4.** Проверка: `diff.mjs --states info,alert,confirm` — 0; `npx playwright test src/e2e/dashboard.spec.ts` — зелёные, включая подтверждение удаления.
+- [ ] **Шаг 5.** Коммит: `feat(ui): restore the handbook and legacy dialogs`.
+
+---
+
+### Задача 9: Удаление нового и приёмка
+
+**Файлы:**
+- Изменить: `src/ui/components/shell/AppShell.vue` — убрать баннер, собственный щит поворота и оверлей-обёртку.
+- Изменить: `src/app/useSession.ts` — убрать `completionReason`, если он больше нигде не используется.
+- Удалить: неиспользуемые компоненты и стили, оставшиеся от нового шелла.
+- Создать: `docs/research/2026-11-28-skin-parity.md`.
+
+**Шаги:**
+
+- [ ] **Шаг 1.** Удалить баннер завершения, `#shell-rotate`, `#shell-root`, `data-feedback` и прочие новые идентификаторы; завершение показывается как в `main` (`Reset Session` + `victory-pulse`).
+- [ ] **Шаг 2.** `grep` -проверка: `#shell-` в `src` и `styles.css` отсутствует; `<style scoped>` в `src/ui/components/shell` отсутствует.
+- [ ] **Шаг 3.** Полный прогон: `npm run type-check`, `npx vitest run`, `npx playwright test`, `npm run build`.
+- [ ] **Шаг 4.** Снять все состояния: `capture.mjs --states all --out docs/research/skin/cur`; `diff.mjs --ref docs/research/skin/ref --cur docs/research/skin/cur` → 0 расхождений.
+- [ ] **Шаг 5.** Написать отчёт `docs/research/2026-11-28-skin-parity.md`: таблица экранов, результат сравнения, остаток расхождений с причиной (например, другие тестовые данные).
+- [ ] **Шаг 6.** Обновить `docs/todo.md`, `docs/changelog.md`, `docs/README.md`.
+- [ ] **Шаг 7.** Коммиты: `refactor(ui): drop the redesigned shell leftovers` и `docs: record the skin parity report`.
