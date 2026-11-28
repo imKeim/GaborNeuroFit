@@ -10,7 +10,7 @@
 | Сервер | `npx vite --port 5199 --strictPort` |
 | Браузер | Chromium (Playwright), desktop 1280×900, mobile 390×844 @2x |
 | Данные | тестовый профиль и три сессии Gabor в `localStorage`; язык `ru` |
-| Съёмка | `node scripts/audit/capture-acceptance.mjs` |
+| Съёмка | исторические снимки `after/` сняты удалённым скриптом; текущая приёмка — `node scripts/audit/skin/capture.mjs --url http://localhost:5199/ --out docs/research/skin/cur --states all` |
 
 ## Проверки
 

@@ -155,11 +155,12 @@ export const STATES = [
                 },
             },
             {
-                // The award dialog belongs to Task 8 of the skin plan; until it
-                // exists the state is shot without closing it.
+                // Both legacy dialogs are permanent nodes in the portal now, so the
+                // award alert is closed only while it is actually open; clicking the
+                // hidden button would be a no-op and hide that the state is wrong.
                 script: async (page, click) => {
-                    const dialogs = await page.locator('#btn-close-custom-alert').count();
-                    if (dialogs > 0) await click(page, '#btn-close-custom-alert');
+                    const open = await page.locator('#custom-alert-modal.modal-open').count();
+                    if (open > 0) await click(page, '#btn-close-custom-alert');
                 },
             },
             { advance: 100 },
