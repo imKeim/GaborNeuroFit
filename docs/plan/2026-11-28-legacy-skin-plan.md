@@ -16,6 +16,8 @@
 - Источник вида: `main@a77e82e`, `index.html` (`8c5d380`), `styles.css` (`883bde0`), `public/i18n/ru.json` (`80d91f0`).
 - Ни одного нового CSS-правила, кроме случаев, где экран без него не работает; такой случай оформляется отдельным коммитом с объяснением.
 - CSS живёт только в `src/ui/styles/` — 14 модулей, нарезанных по блокам `main:styles.css`, без правок содержимого. Корневой `styles.css` — только 14 `@import` в порядке номеров; порядок импорта — часть контракта. `<style>` внутри компонентов запрещён: с задачи 2 в `src/ui/components` нет ни одного `<style>`. Проверка — `npm run audit:css`.
+- `useSession` меняется только в презентационных таймингах подсказок (решение 2 дизайна); клинические поля, машины состояний и пороги не трогаются.
+- Спеки `settings.spec.ts` и `dashboard.spec.ts` остаются красными до задач 3 и 7: их селекторы обновляются там. «Затронутые тесты» задачи 2 — `shell-*`.
 - Клинические значения (пороги, тайминги, шаги лестницы, 10 Гц, 18 Гц) не меняются.
 - Тексты берутся из существующего словаря `src/i18n`; новых ключей не добавлять — все 173 ключа и 42 пояснения `help*` уже есть.
 - Коммиты: Conventional Commits на английском, один коммит на задачу, дерево чистое (кроме `INITIAL_PROMPT.md`).
@@ -102,6 +104,19 @@
 - [ ] **Шаг 9.** Проверка: `npm run audit:css` — код 0; `node scripts/audit/skin/capture.mjs --url http://localhost:5199/ --out docs/research/skin/cur --states idle,stimulus,paused,completed` и `node scripts/audit/skin/diff.mjs --ref docs/research/skin/ref --cur docs/research/skin/cur` — 0 расхождений; `npx playwright test src/e2e/shell-gabor.spec.ts src/e2e/shell-modes.spec.ts` — зелёные.
 - [ ] **Шаг 10.** Тест статус-бара: `src/e2e/shell-hints.spec.ts` — наведение на `#btn-mute` даёт `hint-mode`, текст виден, через 2.2 с класс снят и вернулся текст режима; повторное наведение во время анимации не оставляет пустую строку.
 - [ ] **Шаг 11.** Коммит: `feat(ui): split the legacy stylesheet into layers and restore the frame`.
+
+**Доработка после ревью (раунд 1).**
+
+**Файлы:** `src/app/useSession.ts` (тайминги и однократность подсказок, сигнал предупреждения синоптофора), `src/ui/components/shell/TopBar.vue` (наведение, resume, 50/100 мс), `src/ui/components/shell/ModeStatusBar.vue` (перекат 250 мс), `src/ui/components/shell/ScoreBoard.vue` (предупреждение в `#score-text`), `src/ui/theme/twemoji.ts` (второй обсервер на `#modal-layer`), `scripts/audit/skin/states.mjs`, `scripts/audit/skin/diff.mjs`, `src/e2e/shell-*.spec.ts`.
+
+- [ ] **А.** Предупреждение анти-чита синоптофора: на эффект `announce: synopWarnAlign` `#score-text` показывает текст `synopWarnAlign` как `<span style="color:#f59e0b;font-weight:bold">`, ставит `data-warning-active="true"` на 3000 мс, затем возвращает счёт и `"false"`. В габоре и RDS атрибут равен `"false"` (так в эталоне, `main:src/ui/screen.ts:314,333`), в синоптофоре до срабатывания атрибута нет. Отдельный таймер: подсказка статус-бара предупреждение не отменяет.
+- [ ] **Б.** Подсказки по `main:src/ui/hint.ts`: игровые — 1200 мс и один раз за загрузку страницы, наведение на них молчит; системные по действию — 2000 мс; по наведению — 2500 мс, задержка 50 мс, гашение через 100 мс после ухода курсора; блокировка гашения, пока висит подсказка по действию; на паузе — `hintBtnResume`; фокус с клавиатуры как наведение; перекат 250 мс.
+- [ ] **В.** twemoji разбирает и `#modal-layer`, не только `#app-wrapper`.
+- [ ] **Г.** Харнесс: `states.mjs` для `completed` пишет `gnf.settings.v2` с `gabor.sessionLimit = 40` и `autoAdvance = false` (легаси-ключи остаются для эталона `main`); `diff.mjs` игнорирует `<script>` и принимает `--scope "#app-wrapper"`.
+- [ ] **Д.** `audit:css` дополнительно падает, если в манифесте есть что-то кроме шапки и 14 импортов (хвост после последнего импорта).
+- [ ] **Е.** Тесты: повторный старт не показывает игровую подсказку; уход курсора гасит ховер-подсказку; на паузе подпись `hintBtnResume`; предупреждение синоптофора даёт `data-warning-active="true"` и через 3 с — снова счёт.
+- [ ] **Ж.** Проверка: `capture --states awaiting,completed`; `diff --scope "#app-wrapper"` — 0 расхождений; пиксели — 0; полный `diff` — только 5 строк `#modal-layer` (модалки задач 3–8); `npm run audit:css`, `npm run type-check`, `shell-*` спеки — зелёные.
+- [ ] **З.** Коммит: `fix(ui): restore legacy hint behaviour and the synoptophore warning`.
 
 ---
 
@@ -254,7 +269,7 @@
 - [ ] **Шаг 1.** Удалить баннер завершения, `#shell-rotate`, `#shell-root`, `data-feedback` и прочие новые идентификаторы; завершение показывается как в `main` (`Reset Session` + `victory-pulse`).
 - [ ] **Шаг 2.** `grep`-проверка: `#shell-` в `src` и `styles.css` отсутствует; `npm run audit:css` — код 0 (14 модулей совпадают с `a77e82e:styles.css`, в `src/ui` нет ни одного `<style>`).
 - [ ] **Шаг 3.** Полный прогон: `npm run type-check`, `npx vitest run`, `npx playwright test`, `npm run build`.
-- [ ] **Шаг 4.** Снять все состояния: `capture.mjs --states all --out docs/research/skin/cur`; `diff.mjs --ref docs/research/skin/ref --cur docs/research/skin/cur` → 0 расхождений.
+- [ ] **Шаг 4.** Снять все состояния: `capture.mjs --states all --out docs/research/skin/cur`; `diff.mjs --ref docs/research/skin/ref --cur docs/research/skin/cur` → 0 необъяснённых расхождений по всему `body` (без `<script>`); `--scope` здесь не используется: модалки уже перенесены в задачах 3–8. Единственное разрешённое расхождение — данные сессии в `completed` (счёт, этап, скорость): кадр вне полосы счёта обязан совпасть попиксельно, DOM — кроме `data-level` (решение 9 дизайна).
 - [ ] **Шаг 5.** Написать отчёт `docs/research/2026-11-28-skin-parity.md`: таблица экранов, результат сравнения, остаток расхождений с причиной (например, другие тестовые данные).
 - [ ] **Шаг 6.** Обновить `docs/todo.md`, `docs/changelog.md`, `docs/README.md`.
 - [ ] **Шаг 7.** Коммиты: `refactor(ui): drop the redesigned shell leftovers` и `docs: record the skin parity report`.
