@@ -49,12 +49,12 @@ type Effect =
 | Из | Событие | Условие | В | Эффекты |
 |---|---|---|---|---|
 | idle | START | — | cueing | `play(cue)`, `schedule(180, CUE_DONE)` |
-| cueing | CUE_DONE | — | exposing | `render(rds, targetSide, targetY)`, `schedule(0, EXPOSURE_DONE)` |
-| exposing | EXPOSURE_DONE | — | awaiting | `play(noise loop start)` |
+| cueing | CUE_DONE | — | awaiting | `render(stimulus)` — цель нарисована, ввод разрешён |
 | awaiting | ANSWER | — | feedback | `schedule(300, FEEDBACK_DONE)`, `persistSession` |
 | feedback | FEEDBACK_DONE | `milestone` | completed | как в Gabor |
 | feedback | FEEDBACK_DONE | `autoAdvance` | advancing | `schedule(900, ADVANCE_DONE)` |
-| completed | RESET | — | idle | `resetSession` |
+| advancing | ADVANCE_DONE | — | cueing | `play(cue)`, `schedule(180, CUE_DONE)` |
+| completed | RESET | — | idle | `cancelScheduled`, `resetSession`, `render(idle)` |
 
 Инварианты: ответ принимается только в `awaiting`; `Reset Session` не запускает стереограмму; шумовой цикл останавливается на `idle`, `feedback`, `completed` и паузе.
 
@@ -66,11 +66,11 @@ type Effect =
 |---|---|---|---|---|
 | idle | START | — | aligning | `render(synop)`, `play(cue)`, снять занавес |
 | aligning | MOVE | — | aligning | `render(synop)` |
-| aligning | LOCK | `distance >= 3` | pulling | `schedule(pullSpeed, PULL_STEP)`, `play(levelUp)` |
+| aligning | LOCK | `distance >= 3` | pulling | `play(cue)`, `schedule(pullSpeed, PULL_STEP)` |
 | aligning | LOCK | `distance < 3` | aligning | `announce('synop.warnOffset')`, `play(error)` |
-| pulling | PULL_STEP | `distance > 0` | pulling | сдвиг на 1 px, `render`, `schedule(pullSpeed, PULL_STEP)` |
-| pulling | PULL_STEP | `distance === 0` | completed | `play(success)`, `persistSession(success)` |
-| pulling | SLIP | — | completed | `play(slip)`, `persistSession(slip)` |
+| pulling | PULL_STEP | — | pulling | `schedule(pullSpeed, PULL_STEP)`; шаг 1 px выполняет runtime |
+| pulling | TARGET_REACHED | — | completed | `play(success)`, `persistSession` |
+| pulling | SLIP | — | completed | `play(slip)`, `persistSession` |
 | completed | RESET | — | idle | `resetSession`, `render(idle)` |
 
 Особое правило (сохраняется): попытка поставить паузу в `pulling` не ставит на паузу, а завершает попытку как `slip`.
