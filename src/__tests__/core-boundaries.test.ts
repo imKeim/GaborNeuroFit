@@ -38,6 +38,11 @@ function collectTypeScriptFiles(dir: string): string[] {
     });
 }
 
+/** Clinical prose mentions browsers; only executable code matters for the guard. */
+function stripComments(source: string): string {
+    return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+}
+
 describe('core boundaries', () => {
     const files = collectTypeScriptFiles(CORE_DIR);
 
@@ -47,7 +52,7 @@ describe('core boundaries', () => {
 
     it('never touches browser or storage APIs', () => {
         const violations = files.flatMap((file) => {
-            const source = readFileSync(file, 'utf8');
+            const source = stripComments(readFileSync(file, 'utf8'));
             return FORBIDDEN_TOKENS.filter((token) => source.includes(token)).map((token) => `${file}: ${token}`);
         });
         expect(violations).toEqual([]);
@@ -55,9 +60,10 @@ describe('core boundaries', () => {
 
     it('never imports Vue, Pinia or an outer layer', () => {
         const violations = files.flatMap((file) => {
-            const source = readFileSync(file, 'utf8');
+            const source = stripComments(readFileSync(file, 'utf8'));
             return FORBIDDEN_IMPORTS.filter((pattern) => pattern.test(source)).map((pattern) => `${file}: ${pattern}`);
         });
         expect(violations).toEqual([]);
     });
 });
+
