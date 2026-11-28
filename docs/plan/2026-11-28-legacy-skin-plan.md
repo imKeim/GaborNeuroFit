@@ -381,6 +381,7 @@ rds:                 trigger 'rdsRandomizeVertical' && randomizeVertical → flo
 - `#info-modal` заполняется HTML из словаря (`info-gabor-list`, `info-synop-list`, `info-rds-list`, `info-safety-list`) через `v-html`, как в `main`.
 - Молчаливые отказы дашборда переводятся на диалоги: пустое/повторяющееся имя профиля (`msgNameEmpty` / `msgNameExists`), попытка удалить последний профиль (`msgLastProfile`), результат импорта CSV (`msgImportSuccess` / `msgImportError`) и очистка истории.
 - Тест руководства `opens the clinical handbook` (`#btn-info`) был снят в задаче 7 и возвращается здесь.
+- Эталонные состояния задают точные сценарии: `alert` — сабмит `#form-add-profile` с пустым именем; `confirm` — первый клик по `#btn-clear-history`; `info` — клик по `#btn-info`. Эти же действия должны открывать диалоги в новом шелле, иначе состояния не снимутся.
 
 **Шаги:**
 
