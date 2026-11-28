@@ -207,6 +207,9 @@ test.describe('reactive shell: binocular 3D setup and calibration', () => {
         // handler; the keyboard path is refused by the same rule.
         await header.evaluate((element) => (element as HTMLElement).click());
         await expect(content).toBeHidden();
+        // The sheet hands focus to its first control 50 ms after opening; let that
+        // land before stealing focus for the keyboard path.
+        await expect(page.locator('#settings-tab-gabor')).toBeFocused();
         await header.focus();
         await page.keyboard.press('Enter');
         await expect(content).toBeHidden();
@@ -234,5 +237,127 @@ test.describe('reactive shell: binocular 3D setup and calibration', () => {
         await expect(page.locator('#btn-fusion-test')).toBeDisabled();
         await expect(header).toHaveCSS('opacity', '1');
         await expect(content).toBeVisible();
+    });
+
+    test('closes the sheet and the L/R test while a range slider has focus', async ({ page }) => {
+        // `main:controls.ts` handles Escape before the text guard and only guards real
+        // text fields, so a focused slider must not swallow the key.
+        await enterBinocular(page);
+        await page.click('#accordion-header-4');
+        await expect(strongSlider(page)).toBeVisible();
+        await strongSlider(page).focus();
+        await expect(strongSlider(page)).toBeFocused();
+
+        await page.keyboard.press('Escape');
+        await expect(page.locator('#settings-modal')).toHaveCount(0);
+        await expect(page.locator('#container')).toHaveAttribute('data-paused', 'false');
+
+        await enterBinocular(page);
+        await page.click('#accordion-header-4');
+        await page.click('#btn-fusion-test');
+        await expect(page.locator('#settings-modal')).toHaveClass(/calibration-mode/);
+        await page.locator('#slider-left-r').focus();
+        await expect(page.locator('#slider-left-r')).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(page.locator('#settings-modal')).not.toHaveClass(/calibration-mode/);
+        await expect(page.locator('#settings-modal')).toBeVisible();
+    });
+
+    test('restores the sheet scroll position after the L/R test', async ({ page }) => {
+        await enterBinocular(page);
+        await page.click('#accordion-header-4');
+        await page.waitForTimeout(400); // the auto-scroll after opening settles
+
+        const body = page.locator('#settings-modal .modal-scroll-body');
+        await body.evaluate((element) => {
+            element.scrollTop = 260;
+        });
+        const saved = await body.evaluate((element) => element.scrollTop);
+        expect(saved).toBeGreaterThan(100);
+
+        // Click without Playwright's scroll-into-view, like the parity harness does.
+        await page.evaluate(() => (document.getElementById('btn-fusion-test') as HTMLElement).click());
+        await expect(page.locator('#settings-modal')).toHaveClass(/calibration-mode/);
+        expect(await body.evaluate((element) => element.scrollTop)).toBe(0);
+
+        await page.keyboard.press('Escape');
+        await expect(page.locator('#settings-modal')).not.toHaveClass(/calibration-mode/);
+        await expect
+            .poll(() => body.evaluate((element) => element.scrollTop))
+            .toBeGreaterThanOrEqual(saved - 2);
+        const restored = await body.evaluate((element) => element.scrollTop);
+        expect(Math.abs(restored - saved)).toBeLessThanOrEqual(2);
+    });
+
+    test('floors the Gabor colour channels at 127 and lifts the floor in synoptophore', async ({ page }) => {
+        await enterBinocular(page);
+        await page.click('#accordion-header-4');
+
+        const red = page.locator('#slider-left-r');
+        const redLabel = page.locator('#val-calib-r');
+        await expect(red).toHaveAttribute('min', '127');
+
+        // A stored or dragged value below the midpoint is pulled up to the floor.
+        await red.evaluate((element) => {
+            const input = element as HTMLInputElement;
+            input.value = '120';
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        await expect(red).toHaveValue('127');
+        await expect(redLabel).toHaveText('0');
+        await nudge(page, 'slider-left-r', -1).click();
+        await expect(red).toHaveValue('127');
+
+        // Synoptophore keeps the full clinical range.
+        await page.click('#settings-tab-synop');
+        await expect(red).toHaveAttribute('min', '0');
+        await red.evaluate((element) => {
+            const input = element as HTMLInputElement;
+            input.value = '1';
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        await expect(red).toHaveValue('1');
+        await expect(redLabel).toHaveText('-126');
+        await nudge(page, 'slider-left-r', -1).click();
+        await expect(red).toHaveValue('0');
+        await expect(redLabel).toHaveText('-127');
+
+        // Returning to a non-synoptophore module restores the floor for the Gabor fields.
+        await page.click('#settings-tab-rds');
+        await expect(red).toHaveAttribute('min', '127');
+        await expect(red).toHaveValue('127');
+    });
+
+    test('raises persisted channels below the floor when the sheet opens', async ({ page }) => {
+        await page.addInitScript(() => {
+            localStorage.setItem(
+                'gnf.settings.v2',
+                JSON.stringify({
+                    version: 2,
+                    system: { mode: 'gabor', lang: 'en', muted: false },
+                    hardware: { anaglyph: true, calibrators: { r: 100, g: 90, b: 80 } },
+                }),
+            );
+        });
+        await page.goto('/');
+        await openSheet(page);
+
+        await expect(page.locator('#slider-left-r')).toHaveValue('127');
+        await expect(page.locator('#slider-right-g')).toHaveValue('127');
+        await expect(page.locator('#slider-right-b')).toHaveValue('127');
+        await expect(page.locator('#val-calib-r')).toHaveText('0');
+        await expect(page.locator('#val-calib-g')).toHaveText('0');
+        await expect(page.locator('#val-calib-b')).toHaveText('0');
+
+        await expect
+            .poll(() =>
+                page.evaluate(
+                    () =>
+                        (JSON.parse(localStorage.getItem('gnf.settings.v2') ?? '{}') as {
+                            hardware?: { calibrators?: { r: number; g: number; b: number } };
+                        }).hardware?.calibrators,
+                ),
+            )
+            .toEqual({ r: 127, g: 127, b: 127 });
     });
 });

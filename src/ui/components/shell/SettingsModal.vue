@@ -229,6 +229,64 @@ const calibrators = computed(() =>
   mode.value === 'synoptophore' ? settings.value.hardware.synopCalibrators : settings.value.hardware.calibrators
 )
 
+/**
+ * `main:src/controller/settings.ts:207-222`: the Gabor engine maps the channels to a
+ * phase factor, so a channel below the 127 midpoint would go negative. The sheet
+ * therefore floors the Gabor sliders at 127 (`min` and the setters) while the
+ * synoptophore keeps the full 0–255 range. RDS shares the Gabor fields, so it uses
+ * the same floor.
+ */
+const calibratorMin = computed(() => (mode.value === 'synoptophore' ? 0 : 127))
+
+function raiseGaborCalibrators(): void {
+  if (mode.value === 'synoptophore') return
+  const current = settings.value.hardware.calibrators
+  if (current.r >= 127 && current.g >= 127 && current.b >= 127) return
+  update({
+    ...settings.value,
+    hardware: {
+      ...settings.value.hardware,
+      calibrators: {
+        r: Math.max(127, current.r),
+        g: Math.max(127, current.g),
+        b: Math.max(127, current.b),
+      },
+    },
+  })
+}
+
+/** Opening the sheet applies the guard, as `updatePresetUI` did on every open. */
+onMounted(() => {
+  raiseGaborCalibrators()
+})
+
+/** And leaving Synoptophore restores it for the Gabor fields. */
+watch(mode, (next) => {
+  if (next !== 'synoptophore') raiseGaborCalibrators()
+})
+
+/**
+ * `main:app.ts:770-803`: the calibration bar is pinned to the bottom, so the sheet's
+ * scroll position is saved on entry and restored when the test ends. Without this the
+ * user lands at the top of the settings after every calibration.
+ */
+const savedScrollTop = ref<number | null>(null)
+
+watch(fusionTestActive, async (active) => {
+  const scrollBody = root.value?.querySelector<HTMLElement>('.modal-scroll-body')
+  if (!scrollBody) return
+  if (active) {
+    savedScrollTop.value = scrollBody.scrollTop
+    scrollBody.scrollTop = 0
+    return
+  }
+  // The class swap of this tick restores the normal overflow; restore after it.
+  await nextTick()
+  if (savedScrollTop.value === null) return
+  scrollBody.scrollTop = savedScrollTop.value
+  savedScrollTop.value = null
+})
+
 /** `main:updateCalibrationLabels`: the anchors are relative to the 127 midpoint. */
 function signedCalibration(value: number): string {
   return (value - 127 > 0 ? '+' : '') + (value - 127)
@@ -252,7 +310,7 @@ function onStrongPercentInput(event: Event): void {
 }
 
 function setCalibrator(channel: 'r' | 'g' | 'b', event: Event): void {
-  const value = Math.max(0, Math.min(255, Math.round(Number((event.target as HTMLInputElement).value))))
+  const value = Math.max(calibratorMin.value, Math.min(255, Math.round(Number((event.target as HTMLInputElement).value))))
   const target = mode.value === 'synoptophore' ? 'synopCalibrators' : 'calibrators'
   update({
     ...settings.value,
@@ -971,7 +1029,7 @@ onBeforeUnmount(() => {
                                 <div class="slider-row">
                                         <span style="width: 12px; font-size: 11px; font-weight: bold; color: #ef4444;" aria-hidden="true">R</span>
                                         <button type="button" class="nudge-btn" data-nudge-target="slider-left-r" data-nudge-step="1" data-nudge-dir="-1" aria-label="Decrease Red Amplitude" :disabled="!anaglyphPanelActive" @pointerdown="onNudgePointerDown" @pointerup="onNudgeRelease" @pointerleave="onNudgeRelease" @pointercancel="onNudgeRelease" @keydown="onNudgeKey">−</button>
-                                        <input type="range" id="slider-left-r" min="0" max="255" :value="calibrators.r" :style="{ '--slider-thumb-color': '#ef4444', flex: 1, height: '4px', cursor: 'pointer', '--percent': trackPercent(calibrators.r, 0, 255) }" :disabled="!anaglyphPanelActive" @input="setCalibrator('r', $event)">
+                                        <input type="range" id="slider-left-r" :min="calibratorMin" max="255" :value="calibrators.r" :style="{ '--slider-thumb-color': '#ef4444', flex: 1, height: '4px', cursor: 'pointer', '--percent': trackPercent(calibrators.r, calibratorMin, 255) }" :disabled="!anaglyphPanelActive" @input="setCalibrator('r', $event)">
                                         <button type="button" class="nudge-btn" data-nudge-target="slider-left-r" data-nudge-step="1" data-nudge-dir="1" aria-label="Increase Red Amplitude" :disabled="!anaglyphPanelActive" @pointerdown="onNudgePointerDown" @pointerup="onNudgeRelease" @pointerleave="onNudgeRelease" @pointercancel="onNudgeRelease" @keydown="onNudgeKey">+</button>
                                 </div>
                             </div>
@@ -987,13 +1045,13 @@ onBeforeUnmount(() => {
                                     <div class="slider-row">
                                         <span style="width: 12px; font-size: 11px; font-weight: bold; color: #22c55e;" aria-hidden="true">G</span>
                                         <button type="button" class="nudge-btn" data-nudge-target="slider-right-g" data-nudge-step="1" data-nudge-dir="-1" aria-label="Decrease Green Amplitude" :disabled="!anaglyphPanelActive" @pointerdown="onNudgePointerDown" @pointerup="onNudgeRelease" @pointerleave="onNudgeRelease" @pointercancel="onNudgeRelease" @keydown="onNudgeKey">−</button>
-                                        <input type="range" id="slider-right-g" min="0" max="255" :value="calibrators.g" :style="{ '--slider-thumb-color': '#22c55e', flex: 1, height: '4px', cursor: 'pointer', '--percent': trackPercent(calibrators.g, 0, 255) }" :disabled="!anaglyphPanelActive" @input="setCalibrator('g', $event)">
+                                        <input type="range" id="slider-right-g" :min="calibratorMin" max="255" :value="calibrators.g" :style="{ '--slider-thumb-color': '#22c55e', flex: 1, height: '4px', cursor: 'pointer', '--percent': trackPercent(calibrators.g, calibratorMin, 255) }" :disabled="!anaglyphPanelActive" @input="setCalibrator('g', $event)">
                                         <button type="button" class="nudge-btn" data-nudge-target="slider-right-g" data-nudge-step="1" data-nudge-dir="1" aria-label="Increase Green Amplitude" :disabled="!anaglyphPanelActive" @pointerdown="onNudgePointerDown" @pointerup="onNudgeRelease" @pointerleave="onNudgeRelease" @pointercancel="onNudgeRelease" @keydown="onNudgeKey">+</button>
                                     </div>
                                     <div class="slider-row">
                                         <span style="width: 12px; font-size: 11px; font-weight: bold; color: #3b82f6;" aria-hidden="true">B</span>
                                         <button type="button" class="nudge-btn" data-nudge-target="slider-right-b" data-nudge-step="1" data-nudge-dir="-1" aria-label="Decrease Blue Amplitude" :disabled="!anaglyphPanelActive" @pointerdown="onNudgePointerDown" @pointerup="onNudgeRelease" @pointerleave="onNudgeRelease" @pointercancel="onNudgeRelease" @keydown="onNudgeKey">−</button>
-                                        <input type="range" id="slider-right-b" min="0" max="255" :value="calibrators.b" :style="{ '--slider-thumb-color': '#3b82f6', flex: 1, height: '4px', cursor: 'pointer', '--percent': trackPercent(calibrators.b, 0, 255) }" :disabled="!anaglyphPanelActive" @input="setCalibrator('b', $event)">
+                                        <input type="range" id="slider-right-b" :min="calibratorMin" max="255" :value="calibrators.b" :style="{ '--slider-thumb-color': '#3b82f6', flex: 1, height: '4px', cursor: 'pointer', '--percent': trackPercent(calibrators.b, calibratorMin, 255) }" :disabled="!anaglyphPanelActive" @input="setCalibrator('b', $event)">
                                         <button type="button" class="nudge-btn" data-nudge-target="slider-right-b" data-nudge-step="1" data-nudge-dir="1" aria-label="Increase Blue Amplitude" :disabled="!anaglyphPanelActive" @pointerdown="onNudgePointerDown" @pointerup="onNudgeRelease" @pointerleave="onNudgeRelease" @pointercancel="onNudgeRelease" @keydown="onNudgeKey">+</button>
                                     </div>
                                 </div>

@@ -20,22 +20,34 @@ const RIGHT_KEYS = ['arrowright', 'd', 'в'];
 const PAUSE_KEYS = ['p', 'з'];
 const MUTE_KEYS = ['m', 'ь'];
 
-function isTyping(target: EventTarget | null): boolean {
+/**
+ * `main:src/ui/controls.ts:313-317` guards only real text entry: `text`/`search`
+ * inputs and textareas (plus an editable host). A range slider or a button owns no
+ * text, so it must not swallow the global hotkeys — the legacy build let Escape and
+ * the tuning keys through while a calibration slider had focus.
+ */
+function isTextEntry(target: EventTarget | null): boolean {
     if (!(target instanceof HTMLElement)) return false;
-    return target.tagName === 'TEXTAREA' || target.tagName === 'INPUT' || target.isContentEditable;
+    if (target.isContentEditable) return true;
+    if (target.tagName === 'TEXTAREA') return true;
+    if (target instanceof HTMLInputElement) return target.type === 'text' || target.type === 'search';
+    return false;
 }
 
 export function useHotkeys(actions: HotkeyActions): void {
     const onKeyDown = (event: KeyboardEvent): void => {
         if (event.ctrlKey || event.metaKey || event.altKey) return;
-        if (isTyping(event.target)) return;
 
         const key = event.key.toLowerCase();
 
+        // Escape is handled before the text guard, exactly as `main` does: a modal
+        // must be closable no matter which control inside it has focus.
         if (key === 'escape') {
             if (actions.isOverlayOpen()) actions.closeOverlay();
             return;
         }
+
+        if (isTextEntry(event.target)) return;
 
         if (actions.isOverlayOpen()) return;
 
