@@ -231,7 +231,7 @@ rds:                 trigger 'rdsRandomizeVertical' && randomizeVertical → flo
 ### Задача 5: Настройки — Synoptophore и Stereogram
 
 **Файлы:**
-- Изменить: `src/ui/components/shell/SettingsModal.vue` — строки 529–698 (аккордеоны 5 и 6).
+- Изменить: `src/ui/components/shell/SettingsModal.vue` — строки 489–695 (synop-группа из адаптера, аккордеоны 5 и 6).
 
 **Интерфейсы:**
 - `select-pull-speed` → `synop.pullSpeed` (1500/2500/4000); `select-target-type` → `synop.targetType`; `select-target-size` → `synop.targetSize` (65/45/30); `select-synop-lazy-grid` → `synop.lazyGrid`; `select-synop-strong-grid` → `synop.strongGrid`; `select-synop-flicker` → `synop.flicker`; `select-synop-lock-y` → `synop.lockVertical`; `select-synop-lock-x` → `synop.lockHorizontal`.
