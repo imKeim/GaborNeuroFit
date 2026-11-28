@@ -1,10 +1,20 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSession } from '../../../app/useSession'
 
 const session = useSession()
 const { snapshot } = session
 const { t } = useI18n()
+
+const timerText = computed(() => {
+  const seconds = session.timerRemaining.value
+  const minutes = Math.floor(seconds / 60).toString().padStart(2, '0')
+  const rest = (seconds % 60).toString().padStart(2, '0')
+  return `${minutes}:${rest}`
+})
+
+const timerVisible = computed(() => session.settings.value.gabor.timerLimitMinutes > 0)
 </script>
 
 <template>
@@ -47,6 +57,10 @@ const { t } = useI18n()
         </span>
         <span class="score__badge score__badge--warning">🏆 <strong>{{ snapshot.score }}</strong></span>
       </template>
+
+      <span v-if="timerVisible" id="shell-timer" class="score__badge score__badge--danger">
+        🍅 <strong>{{ timerText }}</strong>
+      </span>
     </div>
   </section>
 </template>

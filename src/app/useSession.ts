@@ -61,6 +61,9 @@ export interface SessionFacade {
     settings: Ref<SettingsV2>;
     overlay: ComputedRef<'settings' | 'stats' | 'info' | null>;
     hintKey: Ref<string | null>;
+    feedback: Ref<'none' | 'success' | 'error'>;
+    completionReason: Ref<'limit' | 'mastered' | 'timer' | null>;
+    timerRemaining: Ref<number>;
     fusionTestActive: Ref<boolean>;
     updateSettings(next: SettingsV2): void;
     toggleFusionTest(): void;
@@ -112,6 +115,12 @@ function createFacade(): SessionFacade {
     const paused = ref(false);
     const completed = ref(false);
     const hintKey = ref<string | null>(null);
+    const feedback = ref<'none' | 'success' | 'error'>('none');
+    const completionReason = ref<'limit' | 'mastered' | 'timer' | null>(null);
+    const timerRemaining = ref(settings.value.gabor.timerLimitMinutes * 60);
+    let timerRunning = false;
+    let timerEndAt = 0;
+    let timerHandle = 0;
     const fusionTest = ref(false);
     let wasPausedBeforeFusion = false;
     let wasPausedBeforeOverlay = false;
@@ -365,7 +374,9 @@ function createFacade(): SessionFacade {
                 break;
             case 'completeSession':
                 completed.value = true;
+                completionReason.value = effect.reason;
                 milestone.value = 'none';
+                stopTimer();
                 break;
             case 'announce':
                 hintKey.value = effect.key;
@@ -653,6 +664,64 @@ function createFacade(): SessionFacade {
         });
     }
 
+    /** Clinical fatigue protocol: counts active foveation time, freezes while paused. */
+    function startTimerIfNeeded(): void {
+        const limit = settings.value.gabor.timerLimitMinutes;
+        if (limit <= 0 || timerRunning || completed.value) return;
+        if (timerRemaining.value <= 0) timerRemaining.value = limit * 60;
+        timerRunning = true;
+        timerEndAt = browserClock.now() + timerRemaining.value * 1000;
+        scheduleTimerTick();
+    }
+
+    function scheduleTimerTick(): void {
+        if (timerHandle !== 0) return;
+        timerHandle = browserClock.setTimeout(timerTick, 1000);
+    }
+
+    function timerTick(): void {
+        timerHandle = 0;
+        if (!timerRunning) return;
+
+        if (paused.value) {
+            timerEndAt += 1000;
+            scheduleTimerTick();
+            return;
+        }
+
+        const remaining = Math.max(0, Math.round((timerEndAt - browserClock.now()) / 1000));
+        timerRemaining.value = remaining;
+
+        if (remaining <= 0) {
+            stopTimer();
+            completed.value = true;
+            completionReason.value = 'timer';
+            paused.value = true;
+            stopLoop();
+            driver?.pause();
+            renderIdle();
+            audio.play('gold');
+            return;
+        }
+
+        scheduleTimerTick();
+    }
+
+    function stopTimer(): void {
+        timerRunning = false;
+        if (timerHandle !== 0) {
+            browserClock.clearTimeout(timerHandle);
+            timerHandle = 0;
+        }
+    }
+
+    function pulseFeedback(kind: 'success' | 'error'): void {
+        feedback.value = kind;
+        browserClock.setTimeout(() => {
+            if (feedback.value === kind) feedback.value = 'none';
+        }, 360);
+    }
+
     function resetSessionState(): void {
         gaborScore.value = 0;
         gaborTotal.value = 0;
@@ -679,8 +748,12 @@ function createFacade(): SessionFacade {
         paused.value = false;
         milestone.value = 'none';
         hintKey.value = null;
+        feedback.value = 'none';
+        completionReason.value = null;
         reuseStimulus = false;
         stopLoop();
+        stopTimer();
+        timerRemaining.value = settings.value.gabor.timerLimitMinutes * 60;
     }
 
     function stopLoop(): void {
@@ -751,6 +824,7 @@ function createFacade(): SessionFacade {
         evaluateGaborMilestone();
         driver?.dispatch('ANSWER');
         hintKey.value = isCorrect ? 'hintBtnLeft' : 'hintBtnRight';
+        pulseFeedback(isCorrect ? 'success' : 'error');
     }
 
     function answerRds(direction: 'left' | 'right'): void {
@@ -782,6 +856,7 @@ function createFacade(): SessionFacade {
 
         evaluateRdsMilestone();
         driver?.dispatch('ANSWER');
+        pulseFeedback(isCorrect ? 'success' : 'error');
     }
 
     function answer(direction: 'left' | 'right'): void {
@@ -823,6 +898,7 @@ function createFacade(): SessionFacade {
         if (mode.value === 'rds') {
             if (rdsPhase.value === 'idle') {
                 milestone.value = 'none';
+                startTimerIfNeeded();
                 driver?.dispatch('START');
             }
             return;
@@ -837,6 +913,7 @@ function createFacade(): SessionFacade {
         if (gaborPhase.value === 'idle') {
             milestone.value = 'none';
             reuseStimulus = false;
+            startTimerIfNeeded();
             driver?.dispatch('START');
         }
     }
@@ -901,6 +978,7 @@ function createFacade(): SessionFacade {
 
         settings.value = enforced;
         settingsRepository.save(enforced);
+        if (!timerRunning) timerRemaining.value = enforced.gabor.timerLimitMinutes * 60;
     }
 
     function toggleFusionTest(): void {
@@ -1000,6 +1078,9 @@ function createFacade(): SessionFacade {
         settings,
         overlay: computed(() => ui.overlay),
         hintKey,
+        feedback,
+        completionReason,
+        timerRemaining,
         fusionTestActive: computed(() => fusionTest.value),
         updateSettings,
         toggleFusionTest,
@@ -1028,6 +1109,9 @@ function createFacade(): SessionFacade {
         resize: () => renderPort().resize(),
     };
 }
+
+
+
 
 
 

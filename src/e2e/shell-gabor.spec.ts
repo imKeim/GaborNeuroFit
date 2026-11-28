@@ -64,5 +64,24 @@ test.describe('reactive Gabor shell', () => {
         await expect(root).toHaveAttribute('data-paused', 'false');
         await expect(page.locator('#shell-left')).toBeEnabled();
     });
+
+    test('completes the session at the trial limit and resets', async ({ page }) => {
+        await page.addInitScript(() => {
+            localStorage.setItem('gnf.settings.v2', JSON.stringify({ version: 2, gabor: { sessionLimit: 1 } }));
+        });
+        await page.goto('/');
+        const root = page.locator('#shell-root');
+
+        await page.click('#shell-primary');
+        await expect(root).toHaveAttribute('data-phase', 'awaiting', { timeout: 3000 });
+        await page.click('#shell-left');
+
+        await expect(page.locator('#shell-banner')).toBeVisible({ timeout: 3000 });
+        await expect(page.locator('#shell-primary')).toHaveText(/Reset Session/);
+
+        await page.click('#shell-primary');
+        await expect(root).toHaveAttribute('data-phase', 'idle');
+        await expect(page.locator('#shell-banner')).toHaveCount(0);
+    });
 });
 

@@ -5,7 +5,7 @@ import FixationCross from './FixationCross.vue'
 import { useSession } from '../../../app/useSession'
 
 const session = useSession()
-const { snapshot, settings, fusionTestActive } = session
+const { snapshot, settings, fusionTestActive, feedback } = session
 
 const gaborCanvas = ref<HTMLCanvasElement | null>(null)
 const overlayCanvas = ref<HTMLCanvasElement | null>(null)
@@ -114,6 +114,7 @@ onBeforeUnmount(() => {
   <div
     id="shell-arena"
     class="arena"
+    :class="`arena--${feedback}`"
     role="application"
     aria-label="Visual stimulation arena"
     @click="onArenaClick"
@@ -151,6 +152,25 @@ onBeforeUnmount(() => {
   display: block;
 }
 
+.arena--success {
+  animation: arena-success 0.36s ease-out;
+}
+
+.arena--error {
+  animation: arena-error 0.36s ease-in-out;
+}
+
+@keyframes arena-success {
+  0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.65); }
+  100% { box-shadow: 0 0 0 22px rgba(34, 197, 94, 0); }
+}
+
+@keyframes arena-error {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  75% { transform: translateX(6px); }
+}
+
 .arena__watermark {
   position: absolute;
   inset: 0;
@@ -165,3 +185,4 @@ onBeforeUnmount(() => {
   pointer-events: none;
 }
 </style>
+

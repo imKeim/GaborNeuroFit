@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onBeforeUnmount } from 'vue'
+import { computed, onBeforeUnmount } from 'vue'
+import { useI18n } from 'vue-i18n'
 import TopBar from './TopBar.vue'
 import Arena from './Arena.vue'
 import ScoreBoard from './ScoreBoard.vue'
@@ -12,7 +13,18 @@ import { useSession } from '../../../app/useSession'
 import { useHotkeys } from '../../../app/useHotkeys'
 
 const session = useSession()
-const { snapshot, overlay, fusionTestActive } = session
+const { snapshot, overlay, fusionTestActive, completionReason, settings, feedback } = session
+const { t } = useI18n()
+
+const completionText = computed(() => {
+  if (!snapshot.value.sessionCompleted) return ''
+  const limit = snapshot.value.mode === 'rds' ? settings.value.rds.sessionLimit : settings.value.gabor.sessionLimit
+
+  if (completionReason.value === 'mastered') return t('sessionMastered')
+  if (completionReason.value === 'timer') return t('sessionTimerCompleted')
+  return t('sessionCompleted', { limit })
+})
+
 useHotkeys({
   primary: () => session.primary(),
   answer: (direction) => session.answer(direction),
@@ -36,8 +48,11 @@ onBeforeUnmount(() => {
     :data-paused="snapshot.paused"
     :data-mode="snapshot.mode"
     :data-fusion="fusionTestActive"
+    :data-feedback="feedback"
   >
     <TopBar />
+
+    <div v-if="completionText" id="shell-banner" class="shell__banner">{{ completionText }}</div>
 
     <main class="shell__main">
       <Arena />
@@ -91,6 +106,18 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 10px;
   width: min(600px, 92vw);
+}
+
+.shell__banner {
+  width: min(560px, 92vw);
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(34, 197, 94, 0.12);
+  border: 1px solid rgba(34, 197, 94, 0.45);
+  color: #7ee2a8;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
 }
 
 .shell__overlay {
