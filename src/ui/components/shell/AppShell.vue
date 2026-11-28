@@ -8,12 +8,13 @@ import ControlsDock from './ControlsDock.vue'
 import SettingsModal from './SettingsModal.vue'
 import StatsModal from './StatsModal.vue'
 import InfoModal from './InfoModal.vue'
+import DialogHost from './DialogHost.vue'
 import { useSession } from '../../../app/useSession'
 import { useHotkeys } from '../../../app/useHotkeys'
 import { mountTwemoji } from '../../theme/twemoji'
 
 const session = useSession()
-const { overlay, feedback, fusionTestActive } = session
+const { overlay, feedback, fusionTestActive, dialog } = session
 const { t } = useI18n()
 
 useHotkeys({
@@ -22,12 +23,14 @@ useHotkeys({
   togglePause: () => session.togglePause(),
   toggleMute: () => session.toggleMute(),
   // `main:onEscape`: inside the L/R test the first Escape leaves the test and keeps
-  // the sheet, the next one closes the sheet itself.
+  // the sheet, the next one closes the sheet itself. A legacy dialog sits above the
+  // sheet, so it answers first (`main:showCustomConfirm` cancels on Escape).
   closeOverlay: () => {
-    if (fusionTestActive.value) session.toggleFusionTest()
+    if (dialog.value) session.resolveDialog(false)
+    else if (fusionTestActive.value) session.toggleFusionTest()
     else session.closeOverlay()
   },
-  isOverlayOpen: () => overlay.value !== null,
+  isOverlayOpen: () => overlay.value !== null || dialog.value !== null,
 })
 
 /** #app-wrapper is the Vue mount point declared in index.html. */
@@ -79,6 +82,9 @@ watch(feedback, (kind) => {
 
   <!-- Block: Portal Layer Architecture -->
   <Teleport to="#modal-layer">
+    <!-- The two legacy dialogs are always present and only swap `modal-open` (main). -->
+    <DialogHost />
+
     <div
       v-if="overlay"
       class="shell-layer"

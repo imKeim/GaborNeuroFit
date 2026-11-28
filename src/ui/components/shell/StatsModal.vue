@@ -27,8 +27,6 @@ const translate: Translator = (key, named) => t(key, named as Record<string, unk
 
 const tab = ref<ChartKind>('gabor')
 const newName = ref('')
-const deleteArmed = ref(false)
-const clearArmed = ref(false)
 const importInput = ref<HTMLInputElement | null>(null)
 
 /** Containers are filled imperatively: the reference renders innerHTML too. */
@@ -129,35 +127,52 @@ const activeProfile = computed({
   },
 })
 
-function addProfile(): void {
-  if (dashboard.addProfile(newName.value) === 'ok') {
-    newName.value = ''
-    deleteArmed.value = false
-    resetRunningSession()
-  }
-}
-
 /**
- * R3: until the dialog service exists (Task 8) the destructive actions use the
- * two-click confirmation of the current shell instead of `askConfirm`.
+ * Profile creation of `main:src/controller/dashboard.ts`: both refusals are spoken,
+ * they were silent in the previous shell.
  */
-function deleteProfile(): void {
-  if (!deleteArmed.value) {
-    deleteArmed.value = true
+async function addProfile(): Promise<void> {
+  const result = dashboard.addProfile(newName.value)
+  if (result === 'empty') {
+    session.showAlert(t('titleWarning'), t('msgEmptyName'))
     return
   }
-  const result = dashboard.deleteProfile()
-  deleteArmed.value = false
-  if (result === 'ok') resetRunningSession()
+  if (result === 'exists') {
+    session.showAlert(t('titleWarning'), t('msgProfileExists', { name: newName.value.trim() }))
+    return
+  }
+  newName.value = ''
+  resetRunningSession()
 }
 
-function clearHistory(): void {
-  if (!clearArmed.value) {
-    clearArmed.value = true
+/** The reference refuses the last profile before it asks, and asks before it deletes. */
+async function deleteProfile(): Promise<void> {
+  const active = dashboard.profiles.value.find((entry) => entry.id === dashboard.activeProfileId.value)
+  if (!active) return
+  if (dashboard.profiles.value.length <= 1) {
+    session.showAlert(t('titleWarning'), t('msgCannotDeleteLast'))
     return
   }
+
+  const confirmed = await session.askConfirm(
+    t('titleDanger'),
+    t('msgConfirmDelete', { name: active.name }),
+    t('confirmYes'),
+    t('confirmNo')
+  )
+  if (!confirmed) return
+  if (dashboard.deleteProfile() === 'ok') resetRunningSession()
+}
+
+async function clearHistory(): Promise<void> {
+  const confirmed = await session.askConfirm(
+    t('titleDanger'),
+    t('msgConfirmClear'),
+    t('confirmYes'),
+    t('confirmNo')
+  )
+  if (!confirmed) return
   dashboard.clearHistory()
-  clearArmed.value = false
   resetRunningSession()
 }
 
@@ -190,9 +205,17 @@ async function onFile(event: Event): Promise<void> {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   if (!file) return
-  // Task 8 turns `{ imported, error }` into a message; until then a refused file adds no sessions.
-  dashboard.importCsv(await file.text())
+  const text = await file.text()
   input.value = ''
+
+  // `main:parseAndImportCSV` reports both outcomes through the same alert node:
+  // a refused file adds nothing, an accepted one lands before the message.
+  const result = dashboard.importCsv(text)
+  if (result.error) {
+    session.showAlert(t('titleWarning'), t('msgImportError'))
+    return
+  }
+  session.showAlert(t('titleImportConfirm'), t('msgImportSuccess', { count: result.imported }))
 }
 </script>
 
@@ -245,7 +268,7 @@ async function onFile(event: Event): Promise<void> {
           <!-- Profile Management Buttons Grid -->
           <div class="profile-btn-group">
             <button type="submit" id="btn-add-profile" class="dash-btn btn-ghost-blue" data-i18n="btnAddProfile">{{ t('btnAddProfile') }}</button>
-            <button type="button" id="btn-delete-profile" class="dash-btn btn-ghost-red" data-i18n="btnDeleteProfile" @click="deleteProfile">{{ deleteArmed ? t('confirmYes') : t('btnDeleteProfile') }}</button>
+            <button type="button" id="btn-delete-profile" class="dash-btn btn-ghost-red" data-i18n="btnDeleteProfile" @click="deleteProfile">{{ t('btnDeleteProfile') }}</button>
           </div>
         </form>
 
@@ -254,7 +277,7 @@ async function onFile(event: Event): Promise<void> {
           <button type="button" id="btn-export-csv" class="dash-btn btn-ghost-green" data-i18n="btnExportCSV" @click="exportCsv">{{ t('btnExportCSV') }}</button>
           <button type="button" id="btn-import-csv" class="dash-btn btn-ghost-blue" data-i18n="btnImportCSV" @click="pickFile">{{ t('btnImportCSV') }}</button>
           <input ref="importInput" type="file" id="input-import-csv" accept=".csv" aria-label="Import CSV" style="display: none;" @change="onFile">
-          <button type="button" id="btn-clear-history" class="dash-btn btn-ghost-red" data-i18n="btnClearHistory" @click="clearHistory">{{ clearArmed ? t('confirmYes') : t('btnClearHistory') }}</button>
+          <button type="button" id="btn-clear-history" class="dash-btn btn-ghost-red" data-i18n="btnClearHistory" @click="clearHistory">{{ t('btnClearHistory') }}</button>
         </div>
 
         <!-- Symmetrical Divider separating Global Profile Actions from Analytics -->

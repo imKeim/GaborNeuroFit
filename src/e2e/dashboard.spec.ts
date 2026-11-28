@@ -114,6 +114,28 @@ const openDashboard = async (page: Page): Promise<void> => {
     await expect(page.locator('#stats-modal')).toBeVisible();
 };
 
+type ImportFile = string | { name: string; mimeType: string; buffer: Buffer };
+
+/** An accepted report lands, then `main:parseAndImportCSV` speaks through the alert. */
+const importAccepted = async (page: Page, file: ImportFile): Promise<void> => {
+    await page.setInputFiles('#input-import-csv', file);
+    await expect(page.locator('#custom-alert-modal')).toHaveClass(/modal-open/);
+    await expect(page.locator('#custom-alert-text')).toContainText('Успешно импортировано');
+    await page.click('#btn-close-custom-alert');
+    await expect(page.locator('#custom-alert-modal')).not.toHaveClass(/modal-open/);
+};
+
+/** A refused file adds nothing and says why. */
+const importRefused = async (page: Page, file: ImportFile): Promise<void> => {
+    await page.setInputFiles('#input-import-csv', file);
+    await expect(page.locator('#custom-alert-modal')).toHaveClass(/modal-open/);
+    await expect(page.locator('#custom-alert-text')).toHaveText(
+        'Не удалось разобрать CSV-файл. Пожалуйста, убедитесь в правильности формата.'
+    );
+    await page.click('#btn-close-custom-alert');
+    await expect(page.locator('#custom-alert-modal')).not.toHaveClass(/modal-open/);
+};
+
 test.describe('reactive shell: legacy patient dashboard', () => {
     test.skip(({ browserName }) => browserName !== 'chromium', 'download and canvas checks run on Chromium');
 
@@ -191,32 +213,74 @@ test.describe('reactive shell: legacy patient dashboard', () => {
         const addedId = await page.locator('#select-active-profile option').nth(1).getAttribute('value');
         await page.selectOption('#select-active-profile', addedId as string);
 
-        // R3 two-click confirmation until the dialog service lands in Task 8.
+        // The destructive action asks first; the old two-click button is gone.
         await page.click('#btn-delete-profile');
-        await expect(page.locator('#btn-delete-profile')).toHaveText('Да');
-        await page.click('#btn-delete-profile');
+        await expect(page.locator('#custom-confirm-modal')).toHaveClass(/modal-open/);
+        await expect(page.locator('#custom-confirm-title')).toContainText('Опасно');
+        await expect(page.locator('#custom-confirm-text')).toContainText('Второй пациент');
+        await page.click('#btn-confirm-yes');
 
         await expect(page.locator('#select-active-profile option')).toHaveCount(1);
         await expect(page.locator('#select-active-profile')).toHaveValue(profile.id);
         await expect(page.locator('#select-active-profile option:checked')).toHaveText(profile.name);
         await expect(page.locator('#btn-delete-profile')).toHaveText('Удалить профиль');
 
-        // The last profile cannot be removed.
+        // The last profile is refused before any dialog can ask.
         await page.click('#btn-delete-profile');
-        await page.click('#btn-delete-profile');
+        await expect(page.locator('#custom-alert-modal')).toHaveClass(/modal-open/);
+        await expect(page.locator('#custom-alert-text')).toHaveText(
+            'Невозможно удалить единственного зарегистрированного пациента!'
+        );
+        await page.click('#btn-close-custom-alert');
+        await expect(page.locator('#custom-alert-modal')).not.toHaveClass(/modal-open/);
         await expect(page.locator('#select-active-profile option')).toHaveCount(1);
     });
 
-    test('clears the patient history on the second click', async ({ page }) => {
+    test('refuses an empty and a duplicate profile name', async ({ page }) => {
+        await seed(page, []);
+        await openDashboard(page);
+
+        await page.click('#btn-add-profile');
+        await expect(page.locator('#custom-alert-title')).toContainText('Предупреждение');
+        await expect(page.locator('#custom-alert-text')).toHaveText('Имя пациента не может быть пустым!');
+        await page.click('#btn-close-custom-alert');
+        await expect(page.locator('#custom-alert-modal')).not.toHaveClass(/modal-open/);
+        await expect(page.locator('#select-active-profile option')).toHaveCount(1);
+
+        await page.fill('#input-new-profile', 'Тестовый пациент');
+        await page.click('#btn-add-profile');
+        await expect(page.locator('#custom-alert-text')).toHaveText(
+            'Профиль пациента с именем "Тестовый пациент" уже существует!'
+        );
+        await page.click('#btn-close-custom-alert');
+        await expect(page.locator('#select-active-profile option')).toHaveCount(1);
+    });
+
+    test('clears the patient history only on confirmation', async ({ page }) => {
         await seed(page, [gabor('g1', 1, 55), gabor('g2', 2, 45)]);
         await openDashboard(page);
 
         await page.click('#btn-clear-history');
-        await expect(page.locator('#btn-clear-history')).toHaveText('Да');
+        await expect(page.locator('#custom-confirm-modal')).toHaveClass(/modal-open/);
+        await expect(page.locator('#custom-confirm-text')).toContainText('Полностью очистить историю');
+        await expect(page.locator('#leaderboard-list .leaderboard-item')).toHaveCount(2);
+
+        // Cancel keeps every session.
+        await page.click('#btn-confirm-no');
+        await expect(page.locator('#custom-confirm-modal')).not.toHaveClass(/modal-open/);
+        await expect(page.locator('#leaderboard-list .leaderboard-item')).toHaveCount(2);
+
+        // Escape answers like Cancel and leaves the dashboard open (`main:showCustomConfirm`).
+        await page.click('#btn-clear-history');
+        await expect(page.locator('#custom-confirm-modal')).toHaveClass(/modal-open/);
+        await page.keyboard.press('Escape');
+        await expect(page.locator('#custom-confirm-modal')).not.toHaveClass(/modal-open/);
+        await expect(page.locator('#stats-modal')).toHaveClass(/modal-open/);
         await expect(page.locator('#leaderboard-list .leaderboard-item')).toHaveCount(2);
 
         await page.click('#btn-clear-history');
-        await expect(page.locator('#btn-clear-history')).toHaveText('🧹 Очистить историю');
+        await page.click('#btn-confirm-yes');
+        await expect(page.locator('#custom-confirm-modal')).not.toHaveClass(/modal-open/);
         await expect(page.locator('#leaderboard-list')).toContainText('История пуста');
         await expect(page.locator('#progress-chart-container')).toContainText('Выполните минимум 2');
     });
@@ -265,7 +329,8 @@ test.describe('reactive shell: legacy patient dashboard', () => {
         expect(lines[2]).toContain('Стереограмма');
         expect(lines[3]).toContain('45%');
 
-        await page.setInputFiles('#input-import-csv', path as string);
+        // The import lands and is acknowledged before the dashboard is usable again.
+        await importAccepted(page, path as string);
         await expect(page.locator('#leaderboard-list .leaderboard-item')).toHaveCount(4);
 
         await page.click('#tab-rds');
@@ -274,7 +339,7 @@ test.describe('reactive shell: legacy patient dashboard', () => {
         await expect(page.locator('#leaderboard-list-synop .leaderboard-item')).toHaveCount(2);
 
         // Deterministic identifiers: importing the same report again does not clone rows.
-        await page.setInputFiles('#input-import-csv', path as string);
+        await importAccepted(page, path as string);
         await page.waitForTimeout(250);
         await expect(page.locator('#leaderboard-list-synop .leaderboard-item')).toHaveCount(2);
         await page.click('#tab-gabor');
@@ -298,7 +363,7 @@ test.describe('reactive shell: legacy patient dashboard', () => {
 
         const clearHistory = async (): Promise<void> => {
             await page.click('#btn-clear-history');
-            await page.click('#btn-clear-history');
+            await page.click('#btn-confirm-yes');
             await expect(page.locator('#leaderboard-list')).toContainText('История пуста');
         };
 
@@ -310,13 +375,13 @@ test.describe('reactive shell: legacy patient dashboard', () => {
 
         // Baseline: the canonical English report into an empty history.
         await clearHistory();
-        await page.setInputFiles('#input-import-csv', path as string);
+        await importAccepted(page, path as string);
         await expect(page.locator('#leaderboard-list .leaderboard-item')).toHaveCount(2);
         const english = await summaries();
 
         // A Russian file must land exactly the same sessions.
         await clearHistory();
-        await page.setInputFiles('#input-import-csv', {
+        await importAccepted(page, {
             name: 'legacy.csv',
             mimeType: 'text/csv',
             buffer: Buffer.from(legacy, 'utf8'),
@@ -327,23 +392,45 @@ test.describe('reactive shell: legacy patient dashboard', () => {
         await expect(page.locator('#leaderboard-list .leaderboard-item').first()).toContainText('окт');
 
         // An unknown schema adds nothing and invents nothing.
-        await page.setInputFiles('#input-import-csv', {
+        await importRefused(page, {
             name: 'garbage.csv',
             mimeType: 'text/csv',
             buffer: Buffer.from('Name,Phone\nИван,123\n', 'utf8'),
         });
-        await page.waitForTimeout(250);
         await expect(page.locator('#leaderboard-list .leaderboard-item')).toHaveCount(2);
         expect(await summaries()).toEqual(english);
 
         // A truncated row under a valid header is skipped, not turned into a 0/0 session.
-        await page.setInputFiles('#input-import-csv', {
+        await importRefused(page, {
             name: 'truncated.csv',
             mimeType: 'text/csv',
             buffer: Buffer.from(`${header}\n2026-11-20 10:30:00,OCCLUDER,LEFT\n`, 'utf8'),
         });
-        await page.waitForTimeout(250);
         await expect(page.locator('#leaderboard-list .leaderboard-item')).toHaveCount(2);
         expect(await summaries()).toEqual(english);
+    });
+
+    test('opens the clinical handbook', async ({ page }) => {
+        await seed(page, []);
+        await page.goto('/');
+        await page.click('#btn-info');
+
+        await expect(page.locator('#info-modal')).toHaveClass(/modal-open/);
+        await expect(page.locator('body')).toHaveClass(/modal-is-open/);
+        await expect(page.locator('#modalTitle')).toHaveText('Клиническое руководство GaborNeuroFit');
+
+        // Four dictionary lists, with the reference number of items.
+        await expect(page.locator('#info-gabor-list li')).toHaveCount(4);
+        await expect(page.locator('#info-synop-list li')).toHaveCount(3);
+        await expect(page.locator('#info-rds-list li')).toHaveCount(5);
+        await expect(page.locator('#info-safety-list li')).toHaveCount(3);
+        await expect(page.locator('#info-gabor-list')).toContainText('саккаду');
+        await expect(page.locator('#info-synop-list')).toContainText('фузионные резервы');
+        await expect(page.locator('#info-rds-list')).toContainText('микро-стереопсиса');
+        await expect(page.locator('#info-safety-list')).toContainText('спазм аккомодации');
+
+        await page.click('#btn-close-modal');
+        await expect(page.locator('#info-modal')).toHaveCount(0);
+        await expect(page.locator('body')).not.toHaveClass(/modal-is-open/);
     });
 });

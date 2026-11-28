@@ -61,6 +61,20 @@ export interface ArenaElements {
     overlayCtx: CanvasRenderingContext2D;
 }
 
+/**
+ * Content of the two legacy dialogs (`main:src/ui/modal.ts`). The reference keeps a
+ * single alert node and a single confirm node in the portal layer and rewrites their
+ * text on every call; labels travel with the confirmation because the dashboard owns
+ * the dictionary.
+ */
+export interface DialogModel {
+    readonly kind: 'alert' | 'confirm';
+    readonly title: string;
+    readonly text: string;
+    readonly yes: string;
+    readonly no: string;
+}
+
 interface ModeDriver {
     dispatch(event: AnyEvent): void;
     pause(): void;
@@ -76,6 +90,14 @@ export interface SessionFacade {
     hud: ComputedRef<HudModel>;
     settings: Ref<SettingsV2>;
     overlay: ComputedRef<'settings' | 'stats' | 'info' | null>;
+    /** Open legacy dialog, `null` when the portal is quiet. */
+    dialog: Ref<DialogModel | null>;
+    /** `main:showCustomAlert`: a single OK button, no answer. */
+    showAlert(title: string, text: string): void;
+    /** `main:showCustomConfirm`: resolves with the user's answer. */
+    askConfirm(title: string, text: string, yes?: string, no?: string): Promise<boolean>;
+    /** Closes the open dialog and hands `value` to the pending confirmation. */
+    resolveDialog(value: boolean): void;
     hintKey: Ref<string | null>;
     /** Action hint (`main:src/ui/hint.ts → triggerTemporaryHint`). */
     showHint(key: string): void;
@@ -161,6 +183,10 @@ function createFacade(): SessionFacade {
     let wasPausedBeforeFusion = false;
     let wasPausedBeforeOverlay = false;
     const milestone = ref<'none' | 'mastered' | 'limit'>('none');
+
+    // --- Legacy dialogs ---
+    const dialog = ref<DialogModel | null>(null);
+    let dialogResolver: ((value: boolean) => void) | null = null;
 
     // --- Gabor ---
     const gaborPhase = ref<GaborPhase>('idle');
@@ -1229,6 +1255,32 @@ function createFacade(): SessionFacade {
         renderIdle();
     }
 
+    /**
+     * `main:src/ui/modal.ts → showCustomAlert` and `showCustomConfirm`: the portal
+     * has one alert node and one confirm node, so a new dialog replaces whatever was
+     * on screen. A confirmation that gets replaced can never be answered and resolves
+     * `false`, never leaking a pending promise.
+     */
+    function showAlert(title: string, text: string): void {
+        resolveDialog(false);
+        dialog.value = { kind: 'alert', title, text, yes: '', no: '' };
+    }
+
+    function askConfirm(title: string, text: string, yes = 'Yes', no = 'Cancel'): Promise<boolean> {
+        resolveDialog(false);
+        dialog.value = { kind: 'confirm', title, text, yes, no };
+        return new Promise<boolean>((resolve) => {
+            dialogResolver = resolve;
+        });
+    }
+
+    function resolveDialog(value: boolean): void {
+        const pending = dialogResolver;
+        dialogResolver = null;
+        dialog.value = null;
+        pending?.(value);
+    }
+
     function openOverlay(name: 'settings' | 'stats' | 'info'): void {
         if (ui.overlay === null) {
             wasPausedBeforeOverlay = paused.value;
@@ -1261,6 +1313,10 @@ function createFacade(): SessionFacade {
         containerLevel,
         settings,
         overlay: computed(() => ui.overlay),
+        dialog,
+        showAlert,
+        askConfirm,
+        resolveDialog,
         hintKey,
         showHint,
         hoverHint,
