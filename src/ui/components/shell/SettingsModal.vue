@@ -1,16 +1,17 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSession } from '../../../app/useSession'
 import { applyPreset } from '../../../core/settings/presets'
 import type { SettingsV2 } from '../../../core/settings/schema'
-import type { AppMode, GaborPreset } from '../../../core/types/clinical'
-import SettingsRow from './SettingsRow.vue'
+import type { GaborPreset } from '../../../core/types/clinical'
+import { parseEmoji } from '../../theme/twemoji'
 
 const session = useSession()
-const { settings, mode, fusionTestActive } = session
+const { settings, mode } = session
 const { t, locale } = useI18n()
 
+/** The reference build writes the language of the settings object into the app. */
 watch(
   () => settings.value.system.lang,
   (lang) => {
@@ -20,335 +21,377 @@ watch(
   { immediate: true }
 )
 
-const tabs: { id: AppMode; label: string }[] = [
-  { id: 'gabor', label: 'tabGabor' },
-  { id: 'rds', label: 'tabRDS' },
-  { id: 'synoptophore', label: 'tabSynop' },
-].map((tab) => ({ id: tab.id as AppMode, label: tab.label }))
+/**
+ * The sheet is mounted only while open, while the reference build kept it in the
+ * DOM and added `modal-open` from the click handler. Applying the class after the
+ * first layout keeps the entrance transition of `main` instead of snapping the
+ * dialog into place.
+ */
+const isOpen = ref(false)
+const root = ref<HTMLElement | null>(null)
 
-const presets: { mode: GaborPreset; titleKey: string; descKey: string }[] = [
-  { mode: 'occlusion', titleKey: 'lblCompactPresetOcclusion', descKey: 'optPresetOcclusion' },
-  { mode: 'binocular', titleKey: 'lblCompactPresetBinocular', descKey: 'optPresetBinocular' },
-  { mode: 'flicker', titleKey: 'lblCompactPresetFlicker', descKey: 'optPresetFlicker' },
-  { mode: 'peripheral', titleKey: 'lblCompactPresetPeripheral', descKey: 'optPresetPeripheral' },
-  { mode: 'blitz', titleKey: 'lblCompactPresetBlitz', descKey: 'optPresetBlitz' },
-  { mode: 'custom', titleKey: 'lblCompactPresetCustom', descKey: 'optPresetCustom' },
-]
+/** Focus cycle of `main:src/ui/modal.ts → openModal`. */
+const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
 
-const onOff = computed(() => [
-  { value: true, label: t('optAutonextOn') },
-  { value: false, label: t('optAutonextOff') },
-])
+onMounted(async () => {
+  // Flush the closed style first: the transition only runs when Chromium sees a
+  // different computed value, exactly like the reference's click-time class swap.
+  void root.value?.offsetWidth
+  isOpen.value = true
+  // `visibility: hidden` swallows focus, so the dialog is focused once the open
+  // class is in the DOM.
+  await nextTick()
+  if (!root.value) return
 
-const levelOptions = [1, 2, 3, 4, 5].map((value) => ({ value, label: String(value) }))
-const sessionLimits = [0, 40, 80, 120].map((value) => ({ value, label: value === 0 ? t('optLimitOff') : String(value) }))
-const flashOptions = computed(() => [
-  { value: 'adaptive', label: t('optFlashAdaptive') },
-  { value: '100', label: t('optFlash100') },
-  { value: '200', label: t('optFlash200') },
-  { value: '350', label: t('optFlash350') },
-])
-const timerOptions = computed(() => [
-  { value: 0, label: t('optTimerOff') },
-  { value: 5, label: t('optTimer5') },
-  { value: 10, label: t('optTimer10') },
-  { value: 15, label: t('optTimer15') },
-])
-const crowdingModes = computed(() => [
-  { value: 'vertical', label: t('optCrowdingVertical') },
-  { value: 'horizontal', label: t('optCrowdingHorizontal') },
-  { value: 'all', label: t('optCrowdingAll') },
-])
-const flankerOptions = computed(() => [
-  { value: 2, label: t('optFlankerDistanceClose') },
-  { value: 4, label: t('optFlankerDistanceFar') },
-])
-const pullSpeeds = computed(() => [
-  { value: 1500, label: t('optPullSpeed15') },
-  { value: 2500, label: t('optPullSpeed25') },
-  { value: 4000, label: t('optPullSpeed40') },
-])
-const targetTypes = computed(() => [
-  { value: 'ring-dot', label: t('optTargetRing') },
-  { value: 'cross-square', label: t('optTargetSquare') },
-])
-const targetSizes = computed(() => [
-  { value: 65, label: t('optSizeMacular') },
-  { value: 45, label: t('optSizeParamacular') },
-  { value: 30, label: t('optSizeFoveal') },
-])
-const disparities = [8, 6, 4, 2, 1].map((value) => ({ value, label: `${value}px` }))
-const dotSizes = computed(() => [
-  { value: 2, label: t('optRdsSizeSmall') },
-  { value: 4, label: t('optRdsSizeMedium') },
-  { value: 6, label: t('optRdsSizeLarge') },
-])
-const densities = computed(() => [
-  { value: 0.35, label: t('optRdsDensityLow') },
-  { value: 0.5, label: t('optRdsDensityStandard') },
-  { value: 0.65, label: t('optRdsDensityHigh') },
-])
-const floatSpeeds = computed(() => [
-  { value: 'slow', label: t('optRdsSpeedSlow') },
-  { value: 'medium', label: t('optRdsSpeedMedium') },
-  { value: 'fast', label: t('optRdsSpeedFast') },
-])
-const rdsLimits = [0, 15, 30, 45].map((value) => ({ value, label: value === 0 ? t('optLimitOff') : String(value) }))
-const languages = computed(() => [
-  { value: 'en', label: t('langEnglish') },
-  { value: 'ru', label: t('langRussian') },
-])
-const sides = computed(() => [
-  { value: 'left', label: t('optSideLeft') },
-  { value: 'right', label: t('optSideRight') },
-])
+  // The reference parses the sheet the moment it opens; the observer alone would
+  // land one frame later, and only when the page is allowed to paint.
+  parseEmoji(root.value)
+
+  // The reference blurs the trigger, focuses the dialog (its 1 px focus ring is
+  // part of the reference frame) and hands focus to the first control after 50 ms.
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  root.value.focus()
+  window.setTimeout(() => {
+    const focusable = Array.from(root.value?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []).filter(
+      (element) => element.offsetWidth > 0 && element.offsetHeight > 0,
+    )
+    focusable[0]?.focus()
+  }, 50)
+})
 
 const gabor = computed(() => settings.value.gabor)
-const synop = computed(() => settings.value.synop)
 const rds = computed(() => settings.value.rds)
-const hardware = computed(() => settings.value.hardware)
 
-function update(next: SettingsV2): void {
-  session.updateSettings(next)
+/**
+ * `main:src/controller/settings.ts → updateVisibilityPanels` dims the 10 Hz flicker
+ * row until the stimulus is pinned, because flicker without a static patch is a
+ * timing conflict.
+ */
+const flickerRowEnabled = computed(() => gabor.value.static)
+
+/** Active pill of the reference build: `data-value === String(currentValue)`. */
+function isActive(current: string | number | boolean, value: string): boolean {
+  return String(current) === value
 }
 
-function setGabor(patch: Partial<SettingsV2['gabor']>): void {
-  update({ ...settings.value, gabor: { ...settings.value.gabor, ...patch } })
+/** `data-visible-in` filter of `main:src/controller/settings.ts`. */
+function visibleIn(modes: string): boolean {
+  return modes.split(',').includes(session.mode.value)
 }
 
-function setSynop(patch: Partial<SettingsV2['synop']>): void {
-  update({ ...settings.value, synop: { ...settings.value.synop, ...patch } })
+/**
+ * Accordion state of the reference build: one panel at a time, and the open panel
+ * survives a tab switch because the component stays mounted while the sheet is open.
+ */
+const openAccordion = ref<number | null>(null)
+
+function isAccordionOpen(id: number): boolean {
+  return openAccordion.value === id
 }
 
-function setRds(patch: Partial<SettingsV2['rds']>): void {
-  update({ ...settings.value, rds: { ...settings.value.rds, ...patch } })
+function toggleAccordion(id: number): void {
+  const wasOpen = openAccordion.value === id
+  openAccordion.value = wasOpen ? null : id
+  if (wasOpen) return
+  // The reference brings the opened panel into view inside the scroll body only,
+  // so the dialog header never leaves the screen.
+  window.setTimeout(() => {
+    const header = root.value?.querySelector<HTMLElement>(`#accordion-header-${id}`)
+    const scrollBody = header?.closest<HTMLElement>('.modal-scroll-body')
+    if (!header || !scrollBody) return
+    const offset = header.getBoundingClientRect().top - scrollBody.getBoundingClientRect().top
+    scrollBody.scrollTo({ top: scrollBody.scrollTop + offset - 12, behavior: 'smooth' })
+  }, 220)
 }
 
-function setHardware(patch: Partial<SettingsV2['hardware']>): void {
-  update({ ...settings.value, hardware: { ...settings.value.hardware, ...patch } })
+/** W3C a11y bridge of the reference build: Enter and Space activate the header. */
+function onAccordionKey(event: KeyboardEvent, id: number): void {
+  if (event.key !== 'Enter' && event.key !== ' ') return
+  event.preventDefault()
+  toggleAccordion(id)
 }
 
-function setLanguage(lang: 'en' | 'ru'): void {
-  update({ ...settings.value, system: { ...settings.value.system, lang } })
+/** Preset cards are buttons by role, so Enter and Space must apply them. */
+function onPresetKey(event: KeyboardEvent, preset: GaborPreset): void {
+  if (event.key !== 'Enter' && event.key !== ' ') return
+  event.preventDefault()
+  choosePreset(preset)
 }
 
 function choosePreset(preset: GaborPreset): void {
   update(applyPreset(settings.value, preset))
 }
 
-function setCalibration(kind: 'hardware' | 'synop', channel: 'r' | 'g' | 'b', raw: string): void {
-  const value = Number(raw)
-  if (!Number.isFinite(value)) return
-
-  if (kind === 'hardware') {
-    setHardware({ calibrators: { ...settings.value.hardware.calibrators, [channel]: value } })
-  } else {
-    setHardware({ synopCalibrators: { ...settings.value.hardware.synopCalibrators, [channel]: value } })
-  }
+function update(next: SettingsV2): void {
+  session.updateSettings(next)
 }
 
-function setStrongBalance(kind: 'hardware' | 'synop', raw: string): void {
-  const percent = Math.max(10, Math.min(100, Number(raw)))
-  if (!Number.isFinite(percent)) return
-  const factor = percent / 100
-  if (kind === 'hardware') setHardware({ strongEyeContrastFactor: factor })
-  else setSynop({ strongEyeContrastFactor: factor })
+function setSystem(patch: Partial<SettingsV2['system']>): void {
+  update({ ...settings.value, system: { ...settings.value.system, ...patch } })
+}
+
+function setGabor(patch: Partial<SettingsV2['gabor']>): void {
+  update({ ...settings.value, gabor: { ...settings.value.gabor, ...patch } })
+}
+
+function setRds(patch: Partial<SettingsV2['rds']>): void {
+  update({ ...settings.value, rds: { ...settings.value.rds, ...patch } })
 }
 </script>
 
 <template>
-  <section
-    id="settings-modal"
-    class="panel"
-    :class="{ 'panel--translucent': fusionTestActive }"
-    role="dialog"
-    aria-modal="true"
-    :aria-label="t('ariaSettings')"
-  >
-    <header class="panel__header">
-      <h2 class="panel__title">{{ t('ariaSettings') }}</h2>
-      <button id="settings-close" type="button" class="panel__close" :aria-label="t('btnClose')" @click="session.closeOverlay()">✕</button>
-    </header>
+        <div
+            id="settings-modal"
+            ref="root"
+            class="modal"
+            :class="{ 'modal-open': isOpen }"
+            role="dialog" aria-modal="true" aria-labelledby="settingsTitle" tabindex="-1">
+            <div class="modal-content">
+                <h2 id="settingsTitle" data-i18n="settingsTitle">{{ t('settingsTitle') }}</h2>
 
-    <nav class="panel__tabs">
-      <button
-        v-for="tab in tabs"
-        :key="tab.id"
-        type="button"
-        class="panel__tab"
-        :class="{ 'panel__tab--active': mode === tab.id }"
-        :data-tab="tab.id"
-        @click="session.setMode(tab.id)"
-      >{{ t(tab.label) }}</button>
-    </nav>
+                <!-- Logic: Symmetrical Settings Mode Switcher -->
+                <nav id="settings-mode-bar" class="modal-tab-bar" aria-label="Settings Categories">
+                    <button type="button" id="settings-tab-gabor" class="tab-btn" :class="{ active: mode === 'gabor' }" @click="session.setMode('gabor')">
+                        <span class="tab-btn-icon">🧿</span>
+                        <span class="tab-btn-text" data-i18n="tabGabor">{{ t('tabGabor') }}</span>
+                    </button>
+                    <button type="button" id="settings-tab-synop" class="tab-btn" :class="{ active: mode === 'synoptophore' }" @click="session.setMode('synoptophore')">
+                        <span class="tab-btn-icon">🧲</span>
+                        <span class="tab-btn-text" data-i18n="tabSynop">{{ t('tabSynop') }}</span>
+                    </button>
+                    <button type="button" id="settings-tab-rds" class="tab-btn" :class="{ active: mode === 'rds' }" @click="session.setMode('rds')">
+                        <span class="tab-btn-icon">🧊</span>
+                        <span class="tab-btn-text" data-i18n="tabRDS">{{ t('tabRDS') }}</span>
+                    </button>
+                </nav>
 
-    <div class="panel__body">
-      <!-- General / hardware -->
-      <h3 class="panel__group">{{ t('lblSettingGroup4') }}</h3>
+                <div class="modal-scroll-body" tabindex="0">
 
-      <SettingsRow
-        :label="t('lblSettingLang')"
-        :options="languages"
-        :model-value="settings.system.lang"
-        setting="lang"
-        @update:model-value="(value) => setLanguage(value as 'en' | 'ru')"
-      />
-      <SettingsRow
-        :label="t('lblSettingAnaglyph')"
-        :options="onOff"
-        :model-value="hardware.anaglyph"
-        setting="anaglyph"
-        @update:model-value="(value) => setHardware({ anaglyph: value as boolean })"
-      />
-      <SettingsRow
-        :label="t('lblSettingRedSide')"
-        :options="sides"
-        :model-value="hardware.redEyeSide"
-        setting="red-side"
-        @update:model-value="(value) => setHardware({ redEyeSide: value as 'left' | 'right' })"
-      />
-      <SettingsRow
-        :label="t('lblSettingLazySide')"
-        :options="sides"
-        :model-value="hardware.lazyEyeSide"
-        setting="lazy-side"
-        @update:model-value="(value) => setHardware({ lazyEyeSide: value as 'left' | 'right' })"
-      />
+                    <!-- Sub-section: Global Ergonomics (Language, Limit, Pomodoro) -->
+                    <div class="settings-group">
+                        <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.03); padding-bottom: 8px; margin-bottom: 8px;">
+                            <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
+                                <span class="settings-label" data-i18n="lblSettingLang" style="color: #cbd5e1;">{{ t('lblSettingLang') }}</span>
+                                <div id="select-lang" class="pill-group">
+                                    <button type="button" class="pill-btn" data-value="en" :class="{ active: isActive(settings.system.lang, 'en') }" @click="setSystem({ lang: 'en' })">🇬🇧 EN</button>
+                                    <button type="button" class="pill-btn" data-value="ru" :class="{ active: isActive(settings.system.lang, 'ru') }" @click="setSystem({ lang: 'ru' })">🇷🇺 RU</button>
+                                </div>
+                            </div>
+                            <span class="settings-help" data-i18n-html="helpLang" v-html="t('helpLang')"></span>
+                        </div>
+                        <div class="settings-row" data-visible-in="gabor" v-show="visibleIn('gabor')" style="flex-direction: column; align-items: flex-start; gap: 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.03); padding-bottom: 8px; margin-bottom: 8px;">
+                            <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
+                                <span class="settings-label" data-i18n="lblSettingLimit" style="color: #cbd5e1;">{{ t('lblSettingLimit') }}</span>
+                                <div id="select-session-limit" class="pill-group">
+                                    <button type="button" class="pill-btn" data-value="0" :class="{ active: isActive(gabor.sessionLimit, '0') }" @click="setGabor({ sessionLimit: 0 })" data-i18n="optLimitOff">{{ t('optLimitOff') }}</button>
+                                    <button type="button" class="pill-btn" data-value="40" :class="{ active: isActive(gabor.sessionLimit, '40') }" @click="setGabor({ sessionLimit: 40 })">40</button>
+                                    <button type="button" class="pill-btn" data-value="80" :class="{ active: isActive(gabor.sessionLimit, '80') }" @click="setGabor({ sessionLimit: 80 })">80</button>
+                                    <button type="button" class="pill-btn" data-value="120" :class="{ active: isActive(gabor.sessionLimit, '120') }" @click="setGabor({ sessionLimit: 120 })">120</button>
+                                </div>
+                            </div>
+                            <span class="settings-help" data-i18n-html="helpSessionLimit" v-html="t('helpSessionLimit')"></span>
+                        </div>
+                        <div class="settings-row" data-visible-in="rds" v-show="visibleIn('rds')" style="flex-direction: column; align-items: flex-start; gap: 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.03); padding-bottom: 8px; margin-bottom: 8px;">
+                            <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
+                                <span class="settings-label" data-i18n="lblSettingLimit" style="color: #cbd5e1;">{{ t('lblSettingLimit') }}</span>
+                                <div id="select-rds-session-limit" class="pill-group">
+                                    <button type="button" class="pill-btn" data-value="0" :class="{ active: isActive(rds.sessionLimit, '0') }" @click="setRds({ sessionLimit: 0 })" data-i18n="optLimitOff">{{ t('optLimitOff') }}</button>
+                                    <button type="button" class="pill-btn" data-value="15" :class="{ active: isActive(rds.sessionLimit, '15') }" @click="setRds({ sessionLimit: 15 })">15</button>
+                                    <button type="button" class="pill-btn" data-value="30" :class="{ active: isActive(rds.sessionLimit, '30') }" @click="setRds({ sessionLimit: 30 })">30</button>
+                                    <button type="button" class="pill-btn" data-value="45" :class="{ active: isActive(rds.sessionLimit, '45') }" @click="setRds({ sessionLimit: 45 })">45</button>
+                                </div>
+                            </div>
+                            <span class="settings-help" data-i18n-html="helpSessionLimit" v-html="t('helpSessionLimit')"></span>
+                        </div>
+                        <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); padding-bottom: 10px; margin-bottom: 14px;">
+                            <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
+                                <span class="settings-label" data-i18n="lblSettingTimerLimit" style="color: #cbd5e1;">{{ t('lblSettingTimerLimit') }}</span>
+                                <div id="select-timer-limit" class="pill-group">
+                                    <button type="button" class="pill-btn" data-value="0" :class="{ active: isActive(gabor.timerLimitMinutes, '0') }" @click="setGabor({ timerLimitMinutes: 0 })" data-i18n="optTimerOff">{{ t('optTimerOff') }}</button>
+                                    <button type="button" class="pill-btn" data-value="5" :class="{ active: isActive(gabor.timerLimitMinutes, '5') }" @click="setGabor({ timerLimitMinutes: 5 })" data-i18n="optTimer5">{{ t('optTimer5') }}</button>
+                                    <button type="button" class="pill-btn" data-value="10" :class="{ active: isActive(gabor.timerLimitMinutes, '10') }" @click="setGabor({ timerLimitMinutes: 10 })" data-i18n="optTimer10">{{ t('optTimer10') }}</button>
+                                    <button type="button" class="pill-btn" data-value="15" :class="{ active: isActive(gabor.timerLimitMinutes, '15') }" @click="setGabor({ timerLimitMinutes: 15 })" data-i18n="optTimer15">{{ t('optTimer15') }}</button>
+                                </div>
+                            </div>
+                            <span class="settings-help" data-i18n-html="helpTimerLimit" v-html="t('helpTimerLimit')"></span>
+                        </div>
+                        <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
+                            <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
+                                <span class="settings-label" data-i18n="lblSettingMonoAudio" style="color: #cbd5e1;">{{ t('lblSettingMonoAudio') }}</span>
+                                <div id="select-mono-audio" class="pill-group" style="max-width: 45%;">
+                                    <button type="button" class="pill-btn" data-value="true" :class="{ active: isActive(settings.system.monoAudio, 'true') }" @click="setSystem({ monoAudio: true })" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
+                                    <button type="button" class="pill-btn" data-value="false" :class="{ active: isActive(settings.system.monoAudio, 'false') }" @click="setSystem({ monoAudio: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
+                                </div>
+                            </div>
+                            <span class="settings-help" data-i18n-html="helpSettingMonoAudio" v-html="t('helpSettingMonoAudio')"></span>
+                        </div>
+                    </div>
 
-      <div class="slider">
-        <div class="slider__head">
-          <span>{{ t('lblSettingStrongAttenuation') }}</span>
-          <strong>{{ Math.round(hardware.strongEyeContrastFactor * 100) }}%</strong>
+                    <!-- Group: Gabor Therapeutic Area -->
+
+                    <!-- Sub-section: Macro-Presets -->
+                    <div id="row-preset-mode" class="settings-row-stack" data-visible-in="gabor" v-show="visibleIn('gabor')">
+                        <span data-i18n="lblSettingPreset" style="font-size: 13px; font-weight: 700; color: #3b90ff; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 4px;">{{ t('lblSettingPreset') }}</span>
+                        <div id="select-preset-mode" class="preset-grid">
+                            <div
+                                class="preset-card"
+                                data-value="occlusion"
+                                :class="{ active: isActive(gabor.preset, 'occlusion') }"
+                                tabindex="0"
+                                role="button"
+                                :aria-pressed="String(isActive(gabor.preset, 'occlusion'))"
+                                @click="choosePreset('occlusion')"
+                                @keydown="onPresetKey($event, 'occlusion')"
+                            >
+                                <span class="preset-card-title" data-i18n="lblCompactPresetOcclusion">{{ t('lblCompactPresetOcclusion') }}</span>
+                                <span class="preset-card-desc" data-i18n="optPresetOcclusion">{{ t('optPresetOcclusion') }}</span>
+                            </div>
+                            <div
+                                class="preset-card"
+                                data-value="blitz"
+                                :class="{ active: isActive(gabor.preset, 'blitz') }"
+                                tabindex="0"
+                                role="button"
+                                :aria-pressed="String(isActive(gabor.preset, 'blitz'))"
+                                @click="choosePreset('blitz')"
+                                @keydown="onPresetKey($event, 'blitz')"
+                            >
+                                <span class="preset-card-title" data-i18n="lblCompactPresetBlitz">{{ t('lblCompactPresetBlitz') }}</span>
+                                <span class="preset-card-desc" data-i18n="optPresetBlitz">{{ t('optPresetBlitz') }}</span>
+                            </div>
+                            <div
+                                class="preset-card"
+                                data-value="binocular"
+                                :class="{ active: isActive(gabor.preset, 'binocular') }"
+                                tabindex="0"
+                                role="button"
+                                :aria-pressed="String(isActive(gabor.preset, 'binocular'))"
+                                @click="choosePreset('binocular')"
+                                @keydown="onPresetKey($event, 'binocular')"
+                            >
+                                <span class="preset-card-title" data-i18n="lblCompactPresetBinocular">{{ t('lblCompactPresetBinocular') }}</span>
+                                <span class="preset-card-desc" data-i18n="optPresetBinocular">{{ t('optPresetBinocular') }}</span>
+                            </div>
+                            <div
+                                class="preset-card"
+                                data-value="flicker"
+                                :class="{ active: isActive(gabor.preset, 'flicker') }"
+                                tabindex="0"
+                                role="button"
+                                :aria-pressed="String(isActive(gabor.preset, 'flicker'))"
+                                @click="choosePreset('flicker')"
+                                @keydown="onPresetKey($event, 'flicker')"
+                            >
+                                <span class="preset-card-title" data-i18n="lblCompactPresetFlicker">{{ t('lblCompactPresetFlicker') }}</span>
+                                <span class="preset-card-desc" data-i18n="optPresetFlicker">{{ t('optPresetFlicker') }}</span>
+                            </div>
+                            <div
+                                class="preset-card"
+                                data-value="peripheral"
+                                :class="{ active: isActive(gabor.preset, 'peripheral') }"
+                                tabindex="0"
+                                role="button"
+                                :aria-pressed="String(isActive(gabor.preset, 'peripheral'))"
+                                @click="choosePreset('peripheral')"
+                                @keydown="onPresetKey($event, 'peripheral')"
+                            >
+                                <span class="preset-card-title" data-i18n="lblCompactPresetPeripheral">{{ t('lblCompactPresetPeripheral') }}</span>
+                                <span class="preset-card-desc" data-i18n="optPresetPeripheral">{{ t('optPresetPeripheral') }}</span>
+                            </div>
+                            <div
+                                class="preset-card"
+                                data-value="custom"
+                                :class="{ active: isActive(gabor.preset, 'custom') }"
+                                tabindex="0"
+                                role="button"
+                                :aria-pressed="String(isActive(gabor.preset, 'custom'))"
+                                @click="choosePreset('custom')"
+                                @keydown="onPresetKey($event, 'custom')"
+                            >
+                                <span class="preset-card-title" data-i18n="lblCompactPresetCustom">{{ t('lblCompactPresetCustom') }}</span>
+                                <span class="preset-card-desc" data-i18n="optPresetCustom">{{ t('optPresetCustom') }}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Sub-section: Core Parameters -->
+                    <div class="settings-group settings-group--dashed" data-visible-in="gabor" v-show="visibleIn('gabor')">
+                        <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.03); padding-bottom: 8px; margin-bottom: 8px;">
+                            <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
+                                <span class="settings-label" data-i18n="lblSettingStartLevel" style="color: #cbd5e1;">{{ t('lblSettingStartLevel') }}</span>
+                                 <div id="select-start-level" class="pill-group u-max-w-50">
+                                    <button type="button" class="pill-btn" data-value="1" :class="{ active: isActive(gabor.startLevel, '1') }" @click="setGabor({ startLevel: 1 })">1</button>
+                                    <button type="button" class="pill-btn" data-value="2" :class="{ active: isActive(gabor.startLevel, '2') }" @click="setGabor({ startLevel: 2 })">2</button>
+                                    <button type="button" class="pill-btn" data-value="3" :class="{ active: isActive(gabor.startLevel, '3') }" @click="setGabor({ startLevel: 3 })">3</button>
+                                    <button type="button" class="pill-btn" data-value="4" :class="{ active: isActive(gabor.startLevel, '4') }" @click="setGabor({ startLevel: 4 })">4</button>
+                                    <button type="button" class="pill-btn" data-value="5" :class="{ active: isActive(gabor.startLevel, '5') }" @click="setGabor({ startLevel: 5 })">5</button>
+                                </div>
+                            </div>
+                            <span class="settings-help" data-i18n-html="helpStartLevel" v-html="t('helpStartLevel')"></span>
+                        </div>
+                        <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
+                            <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
+                                <span class="settings-label" data-i18n="lblSettingAutonext" style="color: #cbd5e1;">{{ t('lblSettingAutonext') }}</span>
+                                <div id="select-autonext" class="pill-group u-max-w-45">
+                                    <button type="button" class="pill-btn" data-value="true" :class="{ active: isActive(gabor.autoAdvance, 'true') }" @click="setGabor({ autoAdvance: true })" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
+                                    <button type="button" class="pill-btn" data-value="false" :class="{ active: isActive(gabor.autoAdvance, 'false') }" @click="setGabor({ autoAdvance: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
+                                </div>
+                            </div>
+                            <span class="settings-help" data-i18n-html="helpAutonext" v-html="t('helpAutonext')"></span>
+                        </div>
+                    </div>
+
+                    <!-- Sub-section: Stimulation Parameters -->
+                    <div class="accordion-header" id="accordion-header-2" tabindex="0" data-visible-in="gabor" v-show="visibleIn('gabor')" role="button" :aria-expanded="String(isAccordionOpen(2))" aria-controls="accordion-content-2" @click="toggleAccordion(2)" @keydown="onAccordionKey($event, 2)">
+                        <span data-i18n="lblSettingGroup2">{{ t('lblSettingGroup2') }}</span>
+                        <span class="accordion-arrow" :class="{ active: isAccordionOpen(2) }" id="accordion-arrow-2" aria-hidden="true">›</span>
+                    </div>
+                    <div class="accordion-content" :class="{ open: isAccordionOpen(2) }" id="accordion-content-2" data-visible-in="gabor" v-show="visibleIn('gabor')" role="region" aria-labelledby="accordion-header-2">
+                        <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px;">
+                            <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
+                                <span class="settings-label" data-i18n="lblSettingFlash">{{ t('lblSettingFlash') }}</span>
+                                <div id="select-flash-duration" class="pill-group" style="max-width: 65%;">
+                                    <button type="button" class="pill-btn" data-value="adaptive" :class="{ active: isActive(gabor.flashDuration, 'adaptive') }" @click="setGabor({ flashDuration: 'adaptive' })" data-i18n="optFlashAdaptive">{{ t('optFlashAdaptive') }}</button>
+                                    <button type="button" class="pill-btn" data-value="100" :class="{ active: isActive(gabor.flashDuration, '100') }" @click="setGabor({ flashDuration: '100' })">100</button>
+                                    <button type="button" class="pill-btn" data-value="200" :class="{ active: isActive(gabor.flashDuration, '200') }" @click="setGabor({ flashDuration: '200' })">200</button>
+                                    <button type="button" class="pill-btn" data-value="350" :class="{ active: isActive(gabor.flashDuration, '350') }" @click="setGabor({ flashDuration: '350' })">350</button>
+                                </div>
+                            </div>
+                            <span class="settings-help" data-i18n-html="helpFlashDuration" v-html="t('helpFlashDuration')"></span>
+                        </div>
+                        <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px;">
+                            <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
+                                <span class="settings-label" data-i18n="lblSettingStageAdvance">{{ t('lblSettingStageAdvance') }}</span>
+                                <div id="select-stage-advance" class="pill-group" style="max-width: 45%;">
+                                    <button type="button" class="pill-btn" data-value="true" :class="{ active: isActive(gabor.stageAdvance, 'true') }" @click="setGabor({ stageAdvance: true })" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
+                                    <button type="button" class="pill-btn" data-value="false" :class="{ active: isActive(gabor.stageAdvance, 'false') }" @click="setGabor({ stageAdvance: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
+                                </div>
+                            </div>
+                            <span class="settings-help" data-i18n-html="helpStageAdvance" v-html="t('helpStageAdvance')"></span>
+                        </div>
+                        <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px;">
+                            <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
+                                <span class="settings-label" data-i18n="lblSettingStatic">{{ t('lblSettingStatic') }}</span>
+                                <div id="select-static" class="pill-group" style="max-width: 45%;">
+                                    <button type="button" class="pill-btn" data-value="true" :class="{ active: isActive(gabor.static, 'true') }" @click="setGabor({ static: true })" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
+                                    <button type="button" class="pill-btn" data-value="false" :class="{ active: isActive(gabor.static, 'false') }" @click="setGabor({ static: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
+                                </div>
+                            </div>
+                            <span class="settings-help" data-i18n-html="helpStatic" v-html="t('helpStatic')"></span>
+                        </div>
+                        <div class="settings-row" id="row-flicker" style="flex-direction: column; align-items: flex-start; gap: 4px;" :style="{ opacity: flickerRowEnabled ? '1' : '0.5' }">
+                            <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
+                                <span class="settings-label" data-i18n="lblSettingFlicker">{{ t('lblSettingFlicker') }}</span>
+                                <div id="select-flicker" class="pill-group" style="max-width: 45%;" :style="{ pointerEvents: flickerRowEnabled ? 'auto' : 'none' }">
+                                    <button type="button" class="pill-btn" data-value="true" :class="{ active: isActive(gabor.flicker, 'true') }" :disabled="!flickerRowEnabled" @click="setGabor({ flicker: true })" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
+                                    <button type="button" class="pill-btn" data-value="false" :class="{ active: isActive(gabor.flicker, 'false') }" :disabled="!flickerRowEnabled" @click="setGabor({ flicker: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
+                                </div>
+                            </div>
+                            <span class="settings-help" data-i18n-html="helpFlicker" v-html="t('helpFlicker')"></span>
+                        </div>
+                    </div>
+                </div>
+                <button type="button" id="btn-close-settings" class="close-btn" aria-label="Save and Close Settings" @click="session.closeOverlay()">OK</button>
+            </div>
         </div>
-        <input
-          type="range"
-          min="10"
-          max="100"
-          step="5"
-          data-setting="strong-balance"
-          :value="Math.round(hardware.strongEyeContrastFactor * 100)"
-          @input="setStrongBalance('hardware', ($event.target as HTMLInputElement).value)"
-        >
-      </div>
-
-      <div class="slider">
-        <div class="slider__head"><span>{{ t('lblSettingLeftColor') }}</span><strong>{{ hardware.calibrators.r }}</strong></div>
-        <input type="range" min="0" max="255" data-setting="calib-r" :value="hardware.calibrators.r" @input="setCalibration('hardware', 'r', ($event.target as HTMLInputElement).value)">
-      </div>
-      <div class="slider">
-        <div class="slider__head"><span>{{ t('lblSettingRightColor') }} G</span><strong>{{ hardware.calibrators.g }}</strong></div>
-        <input type="range" min="0" max="255" data-setting="calib-g" :value="hardware.calibrators.g" @input="setCalibration('hardware', 'g', ($event.target as HTMLInputElement).value)">
-      </div>
-      <div class="slider">
-        <div class="slider__head"><span>{{ t('lblSettingRightColor') }} B</span><strong>{{ hardware.calibrators.b }}</strong></div>
-        <input type="range" min="0" max="255" data-setting="calib-b" :value="hardware.calibrators.b" @input="setCalibration('hardware', 'b', ($event.target as HTMLInputElement).value)">
-      </div>
-
-      <button
-        id="btn-fusion-test"
-        type="button"
-        class="panel__fusion"
-        :class="{ 'panel__fusion--active': fusionTestActive }"
-        @click="session.toggleFusionTest()"
-      >{{ fusionTestActive ? t('btnFusionTestExit') : t('btnFusionTestLabel') }}</button>
-
-      <!-- Gabor -->
-      <template v-if="mode === 'gabor'">
-        <h3 class="panel__group">{{ t('lblSettingGroup1') }}</h3>
-        <div class="presets">
-          <button
-            v-for="preset in presets"
-            :key="preset.mode"
-            type="button"
-            class="preset"
-            :class="{ 'preset--active': gabor.preset === preset.mode }"
-            :data-preset="preset.mode"
-            @click="choosePreset(preset.mode)"
-          >
-            <span class="preset__title">{{ t(preset.titleKey) }}</span>
-            <span class="preset__desc">{{ t(preset.descKey) }}</span>
-          </button>
-        </div>
-
-        <h3 class="panel__group">{{ t('lblSettingGroup2') }}</h3>
-        <SettingsRow :label="t('lblSettingStartLevel')" :options="levelOptions" :model-value="gabor.startLevel" setting="start-level" @update:model-value="(v) => setGabor({ startLevel: Number(v) })" />
-        <SettingsRow :label="t('lblSettingLimit')" :options="sessionLimits" :model-value="gabor.sessionLimit" setting="session-limit" @update:model-value="(v) => setGabor({ sessionLimit: Number(v) })" />
-        <SettingsRow :label="t('lblSettingAutonext')" :options="onOff" :model-value="gabor.autoAdvance" setting="auto-next" @update:model-value="(v) => setGabor({ autoAdvance: Boolean(v) })" />
-        <SettingsRow :label="t('lblSettingStageAdvance')" :options="onOff" :model-value="gabor.stageAdvance" setting="stage-advance" @update:model-value="(v) => setGabor({ stageAdvance: Boolean(v) })" />
-        <SettingsRow :label="t('lblSettingFlash')" :options="flashOptions" :model-value="gabor.flashDuration" setting="flash" @update:model-value="(v) => setGabor({ flashDuration: v as SettingsV2['gabor']['flashDuration'] })" />
-        <SettingsRow :label="t('lblSettingTimerLimit')" :options="timerOptions" :model-value="gabor.timerLimitMinutes" setting="timer" @update:model-value="(v) => setGabor({ timerLimitMinutes: Number(v) })" />
-
-        <h3 class="panel__group">{{ t('lblSettingGroup3') }}</h3>
-        <SettingsRow :label="t('lblSettingPermanentCross')" :options="onOff" :model-value="gabor.permanentCross" setting="permanent-cross" @update:model-value="(v) => setGabor({ permanentCross: Boolean(v) })" />
-        <SettingsRow :label="t('lblSettingLowContrast')" :options="onOff" :model-value="gabor.lowContrast" setting="low-contrast" @update:model-value="(v) => setGabor({ lowContrast: Boolean(v) })" />
-        <SettingsRow :label="t('lblSettingDynamicLevelDrift')" :options="onOff" :model-value="gabor.dynamicLevelDrift" setting="level-drift" @update:model-value="(v) => setGabor({ dynamicLevelDrift: Boolean(v) })" />
-        <SettingsRow :label="t('lblSettingDensityVariance')" :options="onOff" :model-value="gabor.densityVariance" setting="density-variance" @update:model-value="(v) => setGabor({ densityVariance: Boolean(v) })" />
-        <SettingsRow :label="t('lblSettingShapeVariance')" :options="onOff" :model-value="gabor.shapeVariance" setting="shape-variance" @update:model-value="(v) => setGabor({ shapeVariance: Boolean(v) })" />
-        <SettingsRow :label="t('lblSettingPeripheral')" :options="onOff" :model-value="gabor.peripheral" setting="peripheral" @update:model-value="(v) => setGabor({ peripheral: Boolean(v) })" />
-        <SettingsRow :label="t('lblSettingCrowding')" :options="onOff" :model-value="gabor.crowding.enabled" setting="crowding" @update:model-value="(v) => setGabor({ crowding: { ...gabor.crowding, enabled: Boolean(v) } })" />
-        <template v-if="gabor.crowding.enabled">
-          <SettingsRow :label="t('lblSettingCrowdingMode')" :options="crowdingModes" :model-value="gabor.crowding.mode" setting="crowding-mode" @update:model-value="(v) => setGabor({ crowding: { ...gabor.crowding, mode: v as SettingsV2['gabor']['crowding']['mode'] } })" />
-          <SettingsRow :label="t('lblSettingFlankerDistance')" :options="flankerOptions" :model-value="gabor.crowding.flankerDistance" setting="flanker-distance" @update:model-value="(v) => setGabor({ crowding: { ...gabor.crowding, flankerDistance: Number(v) as 2 | 4 } })" />
-          <SettingsRow :label="t('lblSettingOrthogonal')" :options="onOff" :model-value="gabor.crowding.orthogonal" setting="orthogonal" @update:model-value="(v) => setGabor({ crowding: { ...gabor.crowding, orthogonal: Boolean(v) } })" />
-          <SettingsRow :label="t('lblSettingDynamic')" :options="onOff" :model-value="gabor.crowding.dynamic" setting="dynamic-flankers" @update:model-value="(v) => setGabor({ crowding: { ...gabor.crowding, dynamic: Boolean(v) } })" />
-        </template>
-        <SettingsRow :label="t('lblSettingStatic')" :options="onOff" :model-value="gabor.static" setting="static" @update:model-value="(v) => setGabor({ static: Boolean(v) })" />
-        <SettingsRow :label="t('lblSettingFlicker')" :options="onOff" :model-value="gabor.flicker" setting="flicker" @update:model-value="(v) => setGabor({ flicker: Boolean(v) })" />
-        <SettingsRow :label="t('lblSettingFusionLock')" :options="onOff" :model-value="gabor.fusionLock" setting="fusion-lock" @update:model-value="(v) => setGabor({ fusionLock: Boolean(v) })" />
-      </template>
-
-      <!-- Synoptophore -->
-      <template v-else-if="mode === 'synoptophore'">
-        <h3 class="panel__group">{{ t('lblSettingGroup5') }}</h3>
-        <SettingsRow :label="t('lblSettingPullSpeed')" :options="pullSpeeds" :model-value="synop.pullSpeed" setting="pull-speed" @update:model-value="(v) => setSynop({ pullSpeed: Number(v) })" />
-        <SettingsRow :label="t('lblSettingTargetType')" :options="targetTypes" :model-value="synop.targetType" setting="target-type" @update:model-value="(v) => setSynop({ targetType: v as SettingsV2['synop']['targetType'] })" />
-        <SettingsRow :label="t('lblSettingTargetSize')" :options="targetSizes" :model-value="synop.targetSize" setting="target-size" @update:model-value="(v) => setSynop({ targetSize: Number(v) })" />
-        <SettingsRow :label="t('lblSettingSynopLazyGrid')" :options="onOff" :model-value="synop.lazyGrid" setting="lazy-grid" @update:model-value="(v) => setSynop({ lazyGrid: Boolean(v) })" />
-        <SettingsRow :label="t('lblSettingSynopStrongGrid')" :options="onOff" :model-value="synop.strongGrid" setting="strong-grid" @update:model-value="(v) => setSynop({ strongGrid: Boolean(v) })" />
-        <SettingsRow :label="t('lblSettingSynopFlicker')" :options="onOff" :model-value="synop.flicker" setting="synop-flicker" @update:model-value="(v) => setSynop({ flicker: Boolean(v) })" />
-        <SettingsRow :label="t('lblSettingSynopLockX')" :options="onOff" :model-value="synop.lockHorizontal" setting="lock-x" @update:model-value="(v) => setSynop({ lockHorizontal: Boolean(v), lockVertical: false })" />
-        <SettingsRow :label="t('lblSettingSynopLockY')" :options="onOff" :model-value="synop.lockVertical" setting="lock-y" @update:model-value="(v) => setSynop({ lockVertical: Boolean(v), lockHorizontal: false })" />
-
-        <div class="slider">
-          <div class="slider__head">
-            <span>{{ t('lblSettingStrongAttenuation') }}</span>
-            <strong>{{ Math.round(synop.strongEyeContrastFactor * 100) }}%</strong>
-          </div>
-          <input type="range" min="10" max="100" step="5" data-setting="synop-strong" :value="Math.round(synop.strongEyeContrastFactor * 100)" @input="setStrongBalance('synop', ($event.target as HTMLInputElement).value)">
-        </div>
-
-        <div class="slider">
-          <div class="slider__head"><span>{{ t('lblSettingLeftColor') }}</span><strong>{{ hardware.synopCalibrators.r }}</strong></div>
-          <input type="range" min="0" max="255" data-setting="synop-calib-r" :value="hardware.synopCalibrators.r" @input="setCalibration('synop', 'r', ($event.target as HTMLInputElement).value)">
-        </div>
-        <div class="slider">
-          <div class="slider__head"><span>{{ t('lblSettingRightColor') }} G</span><strong>{{ hardware.synopCalibrators.g }}</strong></div>
-          <input type="range" min="0" max="255" data-setting="synop-calib-g" :value="hardware.synopCalibrators.g" @input="setCalibration('synop', 'g', ($event.target as HTMLInputElement).value)">
-        </div>
-        <div class="slider">
-          <div class="slider__head"><span>{{ t('lblSettingRightColor') }} B</span><strong>{{ hardware.synopCalibrators.b }}</strong></div>
-          <input type="range" min="0" max="255" data-setting="synop-calib-b" :value="hardware.synopCalibrators.b" @input="setCalibration('synop', 'b', ($event.target as HTMLInputElement).value)">
-        </div>
-      </template>
-
-      <!-- RDS -->
-      <template v-else>
-        <h3 class="panel__group">{{ t('lblSettingGroup6') }}</h3>
-        <SettingsRow :label="t('lblSettingRdsStartDisparity')" :options="disparities" :model-value="rds.startDisparity" setting="rds-disparity" @update:model-value="(v) => setRds({ startDisparity: Number(v) })" />
-        <SettingsRow :label="t('lblSettingRdsDotSize')" :options="dotSizes" :model-value="rds.dotSize" setting="rds-dot" @update:model-value="(v) => setRds({ dotSize: Number(v) as 2 | 4 | 6 })" />
-        <SettingsRow :label="t('lblSettingRdsDensity')" :options="densities" :model-value="rds.density" setting="rds-density" @update:model-value="(v) => setRds({ density: Number(v) as 0.35 | 0.5 | 0.65 })" />
-        <SettingsRow :label="t('lblSettingRdsAutonext')" :options="onOff" :model-value="rds.autoAdvance" setting="rds-auto-next" @update:model-value="(v) => setRds({ autoAdvance: Boolean(v) })" />
-        <SettingsRow :label="t('lblSettingRdsDynamic')" :options="onOff" :model-value="rds.dynamic" setting="rds-dynamic" @update:model-value="(v) => setRds({ dynamic: Boolean(v) })" />
-        <SettingsRow :label="t('lblSettingRdsRandomizeVertical')" :options="onOff" :model-value="rds.randomizeVertical" setting="rds-randomize" @update:model-value="(v) => setRds({ randomizeVertical: Boolean(v) })" />
-        <SettingsRow :label="t('lblSettingRdsFloating')" :options="onOff" :model-value="rds.floating" setting="rds-floating" @update:model-value="(v) => setRds({ floating: Boolean(v) })" />
-        <SettingsRow v-if="rds.floating" :label="t('lblSettingRdsFloatSpeed')" :options="floatSpeeds" :model-value="rds.floatSpeed" setting="rds-float-speed" @update:model-value="(v) => setRds({ floatSpeed: v as SettingsV2['rds']['floatSpeed'] })" />
-        <SettingsRow :label="t('lblSettingRdsPermanentCross')" :options="onOff" :model-value="rds.permanentCross" setting="rds-cross" @update:model-value="(v) => setRds({ permanentCross: Boolean(v) })" />
-        <SettingsRow :label="t('lblSettingLimit')" :options="rdsLimits" :model-value="rds.sessionLimit" setting="rds-session-limit" @update:model-value="(v) => setRds({ sessionLimit: Number(v) })" />
-      </template>
-    </div>
-
-    <footer class="panel__footer">
-      <button id="settings-ok" type="button" class="panel__ok" @click="session.closeOverlay()">OK</button>
-    </footer>
-  </section>
 </template>

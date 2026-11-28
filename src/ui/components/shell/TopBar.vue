@@ -9,6 +9,15 @@ const muted = computed(() => settings.value.system.muted)
 const pauseGlyph = computed(() => (snapshot.value.paused ? '▶️' : '⏸️'))
 
 /**
+ * The reference derives the HUD lock from the session, never from an open dialog:
+ * `canPause` stays true while paused, so the top-bar controls behind the sheet are
+ * not dimmed. The HUD model folds `overlayOpen` into `locked`, so the shell drops
+ * that term while a dialog owns the screen.
+ */
+const overlayOpen = computed(() => session.overlay.value !== null)
+const lockedByOverlay = (disabled: boolean): boolean => disabled && !overlayOpen.value
+
+/**
  * Hover policy of `main:src/ui/hint.ts`: the pause button announces what the next
  * press will do, the rest announce their own action, and gameplay controls stay
  * silent on hover (their hints are action-only and shown once per page load).
@@ -60,7 +69,7 @@ function leave(): void {
         class="control-btn"
         data-hint="hintBtnPause"
         aria-label="Pause Session"
-        :disabled="hud.pause.disabled"
+        :disabled="lockedByOverlay(hud.pause.disabled)"
         @pointerenter="enterMouse(pauseHintKey)"
         @pointerleave="leave()"
         @focusin="enterFocus(pauseHintKey)"
@@ -73,7 +82,7 @@ function leave(): void {
         class="control-btn"
         data-hint="hintBtnInfo"
         aria-label="Clinical Handbook"
-        :disabled="hud.info.disabled"
+        :disabled="lockedByOverlay(hud.info.disabled)"
         @pointerenter="enterMouse(hoverHints.info)"
         @pointerleave="leave()"
         @focusin="enterFocus(hoverHints.info)"
@@ -86,7 +95,7 @@ function leave(): void {
         class="control-btn"
         data-hint="hintBtnStats"
         aria-label="Patient Dashboard"
-        :disabled="hud.stats.disabled"
+        :disabled="lockedByOverlay(hud.stats.disabled)"
         @pointerenter="enterMouse(hoverHints.stats)"
         @pointerleave="leave()"
         @focusin="enterFocus(hoverHints.stats)"
@@ -99,7 +108,7 @@ function leave(): void {
         class="control-btn"
         data-hint="hintBtnSettings"
         aria-label="Therapy Settings"
-        :disabled="hud.settings.disabled"
+        :disabled="lockedByOverlay(hud.settings.disabled)"
         @pointerenter="enterMouse(hoverHints.settings)"
         @pointerleave="leave()"
         @focusin="enterFocus(hoverHints.settings)"

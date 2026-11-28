@@ -1,117 +1,120 @@
 import { test, expect, type Page } from '@playwright/test';
 
 /**
- * Task 14 acceptance: settings are edited live, persist, restore the fields lost
- * during the previous migration, and the alignment test runs over a live arena.
+ * Task 3 acceptance: the restored settings sheet opens over the paused shell,
+ * edits the live settings tree through the legacy pills, keeps the modality and
+ * the language across reloads, and closes through the legacy OK button.
  */
-test.describe('reactive shell: settings and alignment test', () => {
-    test.skip(({ browserName }) => browserName !== 'chromium', 'WebGL canvas verification runs on Chromium');
+const openSheet = (page: Page) => page.click('#btn-settings');
+const activePill = (page: Page, group: string, value: string) =>
+    page.locator(`#${group} .pill-btn[data-value="${value}"]`);
 
-    const paintedPixels = (page: Page): Promise<number> =>
-        page.evaluate(() => {
-            const arena = document.getElementById('shell-arena');
-            const overlay = arena?.querySelectorAll('canvas')[1];
-            if (!overlay) return 0;
-            const context = overlay.getContext('2d');
-            if (!context) return 0;
-            const data = context.getImageData(0, 0, overlay.width, overlay.height).data;
-            let painted = 0;
-            for (let index = 3; index < data.length; index += 4) {
-                if (data[index] > 0) painted += 1;
-            }
-            return painted;
-        });
+test.describe('reactive shell: legacy settings sheet', () => {
+    test.skip(({ browserName }) => browserName !== 'chromium', 'canvas shell verification runs on Chromium');
 
-    test('changes language and anaglyph live, then persists them', async ({ page }) => {
+    test('opens the sheet over a paused session and closes with OK', async ({ page }) => {
         await page.goto('/');
-        const root = page.locator('#shell-root');
 
-        await page.click('#shell-settings');
+        await openSheet(page);
         await expect(page.locator('#settings-modal')).toBeVisible();
-        await expect(root).toHaveAttribute('data-paused', 'true');
+        await expect(page.locator('#settingsTitle')).toHaveText('Configuration Panel');
+        await expect(page.locator('body')).toHaveClass(/modal-is-open/);
+        await expect(page.locator('#container')).toHaveAttribute('data-paused', 'true');
 
-        await page.click('[data-setting="lang"][data-value="ru"]');
-        await expect(page.locator('#settings-modal .panel__title')).toHaveText('Настройки терапии');
-
-        await page.click('[data-setting="anaglyph"][data-value="false"]');
-        await expect(page.locator('[data-setting="anaglyph"][data-value="false"]')).toHaveClass(/row__pill--active/);
-
-        await page.click('#settings-ok');
-        await expect(root).toHaveAttribute('data-paused', 'false');
-        await expect(page.locator('#shell-primary')).toHaveText(/Старт/);
-
-        await page.click('#shell-settings');
-        await expect(page.locator('#settings-modal .panel__title')).toHaveText('Настройки терапии');
-        await expect(page.locator('[data-setting="anaglyph"][data-value="false"]')).toHaveClass(/row__pill--active/);
-        await expect(page.locator('[data-setting="anaglyph"][data-value="true"]')).not.toHaveClass(/row__pill--active/);
-    });
-
-    test('applies clinical preset templates to dependent toggles', async ({ page }) => {
-        await page.goto('/');
-        await page.click('#shell-settings');
-
-        await page.click('[data-preset="flicker"]');
-
-        await expect(page.locator('[data-setting="static"][data-value="true"]')).toHaveClass(/row__pill--active/);
-        await expect(page.locator('[data-setting="flicker"][data-value="true"]')).toHaveClass(/row__pill--active/);
-        await expect(page.locator('[data-setting="anaglyph"][data-value="true"]')).toHaveClass(/row__pill--active/);
-        await expect(page.locator('[data-setting="crowding"][data-value="true"]')).toHaveClass(/row__pill--active/);
-    });
-
-    test('runs the alignment test over a live arena and restores the modal on exit', async ({ page }) => {
-        const errors: string[] = [];
-        page.on('pageerror', (error) => errors.push(error.message));
-
-        await page.goto('/');
-        const root = page.locator('#shell-root');
-
-        await page.click('#shell-settings');
-        await page.click('#btn-fusion-test');
-
-        await expect(root).toHaveAttribute('data-fusion', 'true');
-        await expect(page.locator('.shell__overlay')).toHaveClass(/shell__overlay--clear/);
-        expect(await paintedPixels(page)).toBeGreaterThan(5000);
-        await expect(page.locator('#settings-modal')).toHaveClass(/panel--translucent/);
-
-        await page.keyboard.press('Escape');
+        await page.click('#btn-close-settings');
         await expect(page.locator('#settings-modal')).toHaveCount(0);
-        await expect(root).toHaveAttribute('data-fusion', 'false');
-        await expect(root).toHaveAttribute('data-paused', 'false');
-
-        expect(errors).toEqual([]);
+        await expect(page.locator('body')).not.toHaveClass(/modal-is-open/);
+        await expect(page.locator('#container')).toHaveAttribute('data-paused', 'false');
     });
 
-    test('persists the selected modality across reloads', async ({ page }) => {
+    test('switches the interface language live and keeps it after reload', async ({ page }) => {
         await page.goto('/');
-        const root = page.locator('#shell-root');
+        await openSheet(page);
 
-        await page.click('#shell-settings');
-        await page.click('[data-tab="rds"]');
-        await page.click('#settings-ok');
-        await expect(root).toHaveAttribute('data-mode', 'rds');
+        await activePill(page, 'select-lang', 'ru').click();
+        await expect(page.locator('#settingsTitle')).toHaveText('Панель настроек');
+        await expect(activePill(page, 'select-lang', 'ru')).toHaveClass(/active/);
+        await expect(activePill(page, 'select-lang', 'en')).not.toHaveClass(/active/);
+
+        await page.click('#btn-close-settings');
+        await expect(page.locator('#btn-start')).toHaveText(/Старт/);
 
         await page.reload();
-        await expect(root).toHaveAttribute('data-mode', 'rds');
-        await expect(page.locator('#shell-primary')).toHaveText(/Stereogram/);
+        await openSheet(page);
+        await expect(page.locator('#settingsTitle')).toHaveText('Панель настроек');
+        await expect(activePill(page, 'select-lang', 'ru')).toHaveClass(/active/);
     });
 
-    test('switches modality from the tabs and forces anaglyph for stereopsis', async ({ page }) => {
+    test('binds the limit, timer and mono-audio pills to the settings tree', async ({ page }) => {
         await page.goto('/');
-        const root = page.locator('#shell-root');
+        await openSheet(page);
 
-        await page.click('#shell-settings');
-        await page.click('[data-tab="rds"]');
+        await activePill(page, 'select-session-limit', '40').click();
+        await expect(activePill(page, 'select-session-limit', '40')).toHaveClass(/active/);
+        await expect(activePill(page, 'select-session-limit', '80')).not.toHaveClass(/active/);
 
-        await expect(root).toHaveAttribute('data-mode', 'rds');
-        await expect(page.locator('[data-setting="anaglyph"][data-value="true"]')).toHaveClass(/row__pill--active/);
+        await activePill(page, 'select-timer-limit', '5').click();
+        await expect(activePill(page, 'select-timer-limit', '5')).toHaveClass(/active/);
 
-        await page.click('[data-tab="synoptophore"]');
-        await expect(root).toHaveAttribute('data-mode', 'synoptophore');
-        await expect(page.locator('[data-setting="lock-x"]').first()).toBeVisible();
+        await activePill(page, 'select-mono-audio', 'true').click();
+        await expect(activePill(page, 'select-mono-audio', 'true')).toHaveClass(/active/);
 
-        await page.click('#settings-ok');
-        await expect(root).toHaveAttribute('data-mode', 'synoptophore');
-        await expect(page.locator('#shell-primary')).toHaveText(/Start Alignment/);
+        await page.click('#btn-close-settings');
+        await page.reload();
+        await openSheet(page);
+
+        await expect(activePill(page, 'select-session-limit', '40')).toHaveClass(/active/);
+        await expect(activePill(page, 'select-timer-limit', '5')).toHaveClass(/active/);
+        await expect(activePill(page, 'select-mono-audio', 'true')).toHaveClass(/active/);
+    });
+
+    test('applies a clinical preset to the dependent Gabor rows', async ({ page }) => {
+        await page.goto('/');
+        await openSheet(page);
+
+        const preset = page.locator('#select-preset-mode .preset-card[data-value="flicker"]');
+        await preset.click();
+        await expect(preset).toHaveClass(/active/);
+        await expect(preset).toHaveAttribute('aria-pressed', 'true');
+        await expect(page.locator('#select-preset-mode .preset-card[data-value="occlusion"]')).toHaveAttribute(
+            'aria-pressed',
+            'false'
+        );
+
+        await expect(page.locator('#select-static .pill-btn[data-value="true"]')).toHaveClass(/active/);
+        await expect(page.locator('#select-flicker .pill-btn[data-value="true"]')).toHaveClass(/active/);
+        await expect(page.locator('#select-flash-duration .pill-btn[data-value="adaptive"]')).toHaveClass(/active/);
+        await expect(page.locator('#select-stage-advance .pill-btn[data-value="true"]')).toHaveClass(/active/);
+    });
+
+    test('switches the modality from the tabs and keeps it after reload', async ({ page }) => {
+        await page.goto('/');
+        await openSheet(page);
+
+        await expect(page.locator('#settings-tab-gabor')).toHaveClass(/active/);
+
+        await page.click('#settings-tab-rds');
+        await expect(page.locator('#settings-tab-rds')).toHaveClass(/active/);
+        await expect(page.locator('#container')).toHaveAttribute('data-app-mode', 'rds');
+        await expect(page.locator('#select-rds-session-limit')).toBeVisible();
+        await expect(page.locator('#select-session-limit')).toBeHidden();
+
+        await page.click('#settings-tab-synop');
+        await expect(page.locator('#settings-tab-synop')).toHaveClass(/active/);
+        await expect(page.locator('#container')).toHaveAttribute('data-app-mode', 'synoptophore');
+        await expect(page.locator('#select-rds-session-limit')).toBeHidden();
+
+        await page.click('#settings-tab-gabor');
+        await expect(page.locator('#select-session-limit')).toBeVisible();
+
+        await page.click('#btn-close-settings');
+        await expect(page.locator('#btn-start')).toHaveText(/Start Flash/);
+
+        await page.click('#btn-settings');
+        await page.click('#settings-tab-rds');
+        await page.click('#btn-close-settings');
+        await page.reload();
+        await expect(page.locator('#container')).toHaveAttribute('data-app-mode', 'rds');
+        await expect(page.locator('#btn-start')).toHaveText(/Start Stereogram/);
     });
 });
-
