@@ -34,5 +34,6 @@ export type Effect =
     | { readonly type: 'render'; readonly kind: RenderKind; readonly mode: AppMode }
     | { readonly type: 'play'; readonly cue: AudioCue }
     | { readonly type: 'persistSession' }
+    | { readonly type: 'resetSession' }
     | { readonly type: 'completeSession'; readonly reason: CompletionReason }
     | { readonly type: 'announce'; readonly key: string };
