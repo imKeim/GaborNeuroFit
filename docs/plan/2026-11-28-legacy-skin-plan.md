@@ -247,6 +247,27 @@ rds:                 trigger 'rdsRandomizeVertical' && randomizeVertical → flo
 
 ---
 
+### Задача 5b: Замки осей синоптофора и тестовые пробелы
+
+`normalizeSettings` при обоих включённых замках всегда гасит вертикальный, поэтому при включённом горизонтальном клик по вертикальному — мёртвый, а при включённом вертикальном клик по горизонтальному работает. Это тот же класс, что уже убран для периферии/скученности и Static/Flicker (решение 12): инвариант «один замок» сохраняется, но побеждает последний включённый. Плюс два пробела из ревью Task 5: тест `lazyGrid` кликает уже активную «Off» (регресс On/Off не поймает), а персистентность `floatSpeed` после перезагрузки не проверена.
+
+**Файлы:**
+- Изменить `src/core/settings/conflicts.ts`: добавить `SettingTrigger` значения `'synopLockY' | 'synopLockX'`; правила: trigger `synopLockY` && lockVertical → lockHorizontal=false; trigger `synopLockX` && lockHorizontal → lockVertical=false; иначе оба true → lockVertical=false (fallback, как normalize).
+- Изменить `src/ui/components/shell/SettingsModal.vue`: пилюли `select-synop-lock-y` / `select-synop-lock-x` передают свои триггеры.
+- Дополнить `src/__tests__/settings-semantics.test.ts` и `src/e2e/settings.spec.ts`.
+
+**Шаги:**
+
+- [ ] **Шаг 1.** Unit RED: матрица замков (каждый триггер, обе стороны, fallback, сохранение чужих полей).
+- [ ] **Шаг 2.** Реализовать триггеры и привязку; unit зелёные.
+- [ ] **Шаг 3.** E2E: X on → Y on → X выключен; Y on → X on → Y выключен; `lazyGrid` — клик по `true`, после reload «On»; `floatSpeed` переживает reload.
+- [ ] **Шаг 4.** Проверка: `npm run type-check`, unit, settings e2e; `diff --scope "#settings-modal"` — новых пиксельных расхождений нет (остаётся только полоса аккордеона 4); `npm run audit:css`.
+- [ ] **Шаг 5.** Коммит: `fix(settings): let the last synoptophore axis lock win`.
+
+**Границы:** инвариант «один замок» не меняется; `normalizeSettings` остаётся fallback-ом для загрузки.
+
+---
+
 ### Задача 6: Binocular 3D Setup и калибровка
 
 **Файлы:**
