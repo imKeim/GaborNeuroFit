@@ -46,6 +46,7 @@ test.describe('reactive shell: dashboard and handbook', () => {
         await expect(page.locator('#shell-stats-modal')).toBeVisible();
         await expect(page.locator('#dash-profile')).toHaveValue(profile.id);
         await expect(page.locator('#dash-chart svg polyline')).toBeVisible();
+        await expect(page.locator('.dash__item-line').first()).toContainText(/Score:.*Stage:/);
 
         await page.click('[data-dash-tab="rds"]');
         await expect(page.locator('#dash-chart svg')).toHaveCount(0);
