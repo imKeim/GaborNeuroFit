@@ -78,3 +78,31 @@ describe('typed FSM reducer', () => {
         expect(machine.initial).toBe('idle');
     });
 });
+
+describe('ordered transition alternatives', () => {
+    type S = 'a' | 'b' | 'c';
+    type E = 'GO';
+    const alternatives = createMachine<S, E, { tag: 'x' | 'y' | 'z' }>({
+        initial: 'a',
+        states: {
+            a: {
+                GO: [
+                    { to: 'b', guard: (ctx) => ctx.tag === 'x', effects: () => [{ type: 'announce', key: 'x' }] },
+                    { to: 'c', guard: (ctx) => ctx.tag === 'y' },
+                ],
+            },
+            b: {},
+            c: {},
+        },
+    });
+
+    it('picks the first transition whose guard passes', () => {
+        expect(reduce(alternatives, 'a', 'GO', { tag: 'x' }).state).toBe('b');
+        expect(reduce(alternatives, 'a', 'GO', { tag: 'y' }).state).toBe('c');
+    });
+
+    it('blocks when no alternative accepts the event', () => {
+        const result = reduce(alternatives, 'a', 'GO', { tag: 'z' });
+        expect([result.state, result.blocked]).toEqual(['a', true]);
+    });
+});
