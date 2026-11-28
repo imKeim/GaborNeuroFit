@@ -141,7 +141,7 @@
 - [ ] **Шаг 4.** Фильтрация строк по `data-visible-in` — вычисляемое множество видимых строк по `snapshot.mode`.
 - [ ] **Шаг 5.** Реализовать аккордеоны: клик и `Enter`/`Space` на заголовке, класс `open`, сохранение состояния при переключении вкладки внутри открытой шторки.
 - [ ] **Шаг 6.** Обновить `src/e2e/settings.spec.ts` под новые селекторы (`#btn-close-settings` вместо `#settings-ok`).
-- [ ] **Шаг 7.** Проверка: `capture.mjs --states settings-gabor,settings-synop,settings-rds,settings-bottom` и `diff.mjs --scope "#settings-modal"`. Гейт задачи 3: `settings-gabor` — пиксели 0, DOM равен эталону во всём, кроме узлов аккордеонов 3–6 (задачи 4–6); в остальных трёх состояниях допускаются только эти же узлы и пиксели ниже уже перенесённых блоков. Полный гейт `#settings-modal` — в задаче 6. `npx playwright test src/e2e/settings.spec.ts src/e2e/settings-mobile.spec.ts` — зелёные.
+- [ ] **Шаг 7.** Проверка: `capture.mjs --states settings-gabor,settings-synop,settings-rds,settings-bottom` и `diff.mjs --scope "#settings-modal"`. Гейт задачи 3: `settings-gabor` — пиксели 0, DOM равен эталону во всём, кроме узлов задач 4–6: аккордеоны 3–6 и группы synop/rds (`div[8]`/`div[11]`); в остальных трёх состояниях допускаются только эти же узлы и пиксели ниже уже перенесённых блоков. Полный гейт `#settings-modal` — в задаче 6. `npx playwright test src/e2e/settings.spec.ts src/e2e/settings-mobile.spec.ts` — зелёные.
 - [ ] **Шаг 8.** Тест мобильной шторки: `src/e2e/settings-mobile.spec.ts` — вьюпорт 390×844, шторка открыта, `#btn-close-settings` достижим прокруткой внутри `.modal-scroll-body`, `document.scrollingElement.scrollTop` равен 0.
 - [ ] **Шаг 9.** Тест аккордеона: в том же файле — `#accordion-header-2` открывает содержимое, `aria-expanded="true"`, содержимое видимо; повторный клик закрывает.
 - [ ] **Шаг 10.** Коммит: `feat(ui): restore the legacy settings sheet`.
@@ -212,7 +212,7 @@ rds:                 trigger 'rdsRandomizeVertical' && randomizeVertical → flo
 ### Задача 4: Настройки — Gabor & Complexity
 
 **Файлы:**
-- Изменить: `src/ui/components/shell/SettingsModal.vue` — блок `main:index.html` строки 372–528 (аккордеон 3).
+- Изменить: `src/ui/components/shell/SettingsModal.vue` — блок `main:index.html` строки 371–488 (до `Group: Synoptophore`).
 
 **Интерфейсы:**
 - `select-permanent-cross` → `gabor.permanentCross`; `select-low-contrast` → `gabor.lowContrast`; `select-dynamic-level-drift` → `gabor.dynamicLevelDrift`; `select-density-variance` → `gabor.densityVariance`; `select-shape-variance` → `gabor.shapeVariance`; `select-peripheral` → `gabor.peripheral`; `select-crowding` → `gabor.crowding.enabled`; `select-crowding-mode` → `gabor.crowding.mode`; `select-flanker-distance` → `gabor.crowding.flankerDistance`; `select-orthogonal-flankers` → `gabor.crowding.orthogonal`; `select-dynamic-flankers` → `gabor.crowding.dynamic`.
