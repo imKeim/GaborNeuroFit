@@ -38,36 +38,45 @@ export const SESSION_CSV_HEADERS = [
 ] as const;
 
 /**
- * `main:public/i18n/ru.json → csvHeaders`, column for column with
- * {@link SESSION_CSV_HEADERS}. Exact strings: the old export is the only producer,
- * so the aliases are matched literally rather than by position.
+ * Legacy header spellings, `{ legacy: canonical }`. Written out explicitly rather
+ * than paired positionally with {@link SESSION_CSV_HEADERS}, so reordering the
+ * canonical list can never silently remap a column.
+ *
+ * - `LEGACY_RU_HEADERS`: `main:public/i18n/ru.json → csvHeaders` (19 columns).
+ * - `LEGACY_EN_HEADERS`: `main:public/i18n/en.json → csvHeaders`; the legacy English
+ *   export named the last column `RDS Disparity Threshold (px)`.
  */
-export const LEGACY_RU_HEADERS = [
-    'Дата',
-    'Режим',
-    'Ленивый глаз',
-    'Счет/Всего',
-    'Точность %',
-    'Этап Габора',
-    'Порог контраста %',
-    'Балансир контраста %',
-    'Фликкер 10Гц',
-    'Дистракторы',
-    'Периферийный сдвиг',
-    'Постоянный крест',
-    'Девиация Synop X (px)',
-    'Девиация Synop Y (px)',
-    'Начальная дистанция Synop (px)',
-    'Результат',
-    'Размер точки RDS (px)',
-    'Плотность RDS %',
-    'Порог диспаратности RDS (px)',
-] as const;
+export const LEGACY_RU_HEADERS: Readonly<Record<string, string>> = {
+    'Дата': 'Date',
+    'Режим': 'Mode',
+    'Ленивый глаз': 'Lazy Eye Side',
+    'Счет/Всего': 'Score/Total',
+    'Точность %': 'Accuracy %',
+    'Этап Габора': 'Gabor Stage',
+    'Порог контраста %': 'Contrast Threshold %',
+    'Балансир контраста %': 'Contrast Balancer %',
+    'Фликкер 10Гц': '10Hz Flicker',
+    'Дистракторы': 'Visual Crowding',
+    'Периферийный сдвиг': 'Peripheral Shift',
+    'Постоянный крест': 'Permanent Cross',
+    'Девиация Synop X (px)': 'Synop Deviation X (px)',
+    'Девиация Synop Y (px)': 'Synop Deviation Y (px)',
+    'Начальная дистанция Synop (px)': 'Synop Start Distance (px)',
+    'Результат': 'Outcome',
+    'Размер точки RDS (px)': 'RDS Dot Size (px)',
+    'Плотность RDS %': 'RDS Dot Density %',
+    'Порог диспаратности RDS (px)': 'RDS Disparity (px)',
+};
+
+export const LEGACY_EN_HEADERS: Readonly<Record<string, string>> = {
+    'RDS Disparity Threshold (px)': 'RDS Disparity (px)',
+};
 
 /** Every accepted header spelling, mapped to the canonical column name. */
 const COLUMN_ALIASES = new Map<string, string>([
     ...SESSION_CSV_HEADERS.map((header): [string, string] => [header, header]),
-    ...LEGACY_RU_HEADERS.map((header, position): [string, string] => [header, SESSION_CSV_HEADERS[position]]),
+    ...Object.entries(LEGACY_RU_HEADERS),
+    ...Object.entries(LEGACY_EN_HEADERS),
 ]);
 
 export type CsvImportError = 'headers' | 'empty';
@@ -190,12 +199,13 @@ function resolveColumns(headers: readonly string[]): Map<string, number> | null 
 
 /**
  * Parses a clinical CSV into importable payloads. Accepts the canonical English
- * headers and the exact legacy Russian vocabulary; refuses any other schema and
- * skips rows without a parseable date (as `main` did) rather than inventing one.
+ * headers, the legacy English spelling and the exact legacy Russian vocabulary;
+ * refuses any other schema and skips rows without a parseable date or without the
+ * minimum data for a modality (as `main` did) rather than inventing a session.
  */
 export function parseSessionsCsv(text: string): CsvImportResult {
     const rows = parseCSV(text.replace(/^\uFEFF/, ''));
-    if (rows.length === 0) return { sessions: [], error: 'empty' };
+    if (rows.length === 0 || rows[0].every((cell) => cell === '')) return { sessions: [], error: 'empty' };
 
     const columns = resolveColumns(rows[0]);
     if (!columns) return { sessions: [], error: 'headers' };
@@ -214,19 +224,26 @@ export function parseSessionsCsv(text: string): CsvImportResult {
         const timestamp = Date.parse(cell(row, 'Date').replace(' ', 'T'));
         if (!Number.isFinite(timestamp)) continue;
 
-        const [scoreRaw, totalRaw] = cell(row, 'Score/Total').split('/');
-        const score = Number.parseInt(scoreRaw ?? '0', 10) || 0;
-        const total = Number.parseInt(totalRaw ?? '0', 10) || 0;
+        const cellScore = cell(row, 'Score/Total');
+        const cellContrast = cell(row, 'Contrast Threshold %');
 
         const synopX = cell(row, 'Synop Deviation X (px)');
         const rdsSize = cell(row, 'RDS Dot Size (px)');
-        const protocol: ImportedSession['protocol'] = synopX !== '' ? 'synoptophore' : rdsSize !== '' ? 'rds' : 'gabor';
+        // Gabor is the fallback only for a row that carries both of its core values,
+        // so a truncated line cannot become a 0/0 session with default contrast.
+        const protocol: ImportedSession['protocol'] | null =
+            synopX !== '' ? 'synoptophore' : rdsSize !== '' ? 'rds' : cellScore !== '' && cellContrast !== '' ? 'gabor' : null;
+        if (protocol === null) continue;
+
+        const contrastRaw = cellContrast.replace('%', '');
+        const contrast = contrastRaw === '' ? 0.5 : (Number.parseInt(contrastRaw, 10) || 50) / 100;
+
+        const [scoreRaw, totalRaw] = cellScore.split('/');
+        const score = Number.parseInt(scoreRaw ?? '0', 10) || 0;
+        const total = Number.parseInt(totalRaw ?? '0', 10) || 0;
 
         const balanceRaw = cell(row, 'Contrast Balancer %').replace('%', '');
         const balance = balanceRaw === '' ? 0.3 : (Number.parseInt(balanceRaw, 10) || 30) / 100;
-
-        const contrastRaw = cell(row, 'Contrast Threshold %').replace('%', '');
-        const contrast = contrastRaw === '' ? 0.5 : (Number.parseInt(contrastRaw, 10) || 50) / 100;
 
         const crowdingRaw = cell(row, 'Visual Crowding');
         const outcomeRaw = cell(row, 'Outcome').toLowerCase();

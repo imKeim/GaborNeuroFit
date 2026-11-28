@@ -37,6 +37,8 @@ export interface PatientProfile {
 export interface SaveSessionPayload {
     /** @description Target session unique identifier */
     sessionId: string;
+    /** @description Original session time in ms; CSV import supplies it, live play omits it */
+    timestamp?: number;
     /** @description Gabor or RDS success score */
     score?: number;
     /** @description Gabor or RDS total trial limit */
@@ -277,7 +279,7 @@ export class DataRepository {
             const core: SessionCore = {
                 id: payload.sessionId,
                 userId: activeUid,
-                timestamp: Date.now(),
+                timestamp: payload.timestamp ?? Date.now(),
                 protocol: payload.protocol
             };
 

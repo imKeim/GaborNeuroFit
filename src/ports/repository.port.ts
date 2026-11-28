@@ -16,6 +16,8 @@ export interface PatientProfile {
 export interface SessionPayload {
     readonly sessionId: string;
     readonly protocol: GaborPreset | 'synoptophore' | 'rds';
+    /** Original session time in ms; a CSV import supplies it, live play leaves it to the store. */
+    readonly timestamp?: number;
     readonly score?: number;
     readonly total?: number;
     readonly level?: number;

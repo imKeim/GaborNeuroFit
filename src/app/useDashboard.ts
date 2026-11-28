@@ -122,6 +122,7 @@ function createDashboard(): DashboardFacade {
         for (const session of result.sessions) {
             repository.saveSession({
                 sessionId: session.sessionId,
+                timestamp: session.timestamp,
                 protocol: session.protocol === 'gabor' ? 'custom' : session.protocol,
                 score: session.score,
                 total: session.total,

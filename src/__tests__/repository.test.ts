@@ -131,4 +131,18 @@ describe('DataRepository Integrity Operations', () => {
         expect(activeSessions.length).toBe(1);
         expect((activeSessions[0] as any).score).toBe(55);
     });
+
+    /* Context: Imported reports keep the date written in the file */
+
+    it('Should keep an explicit timestamp and stamp now only when it is absent', () => {
+        DataRepository.init();
+        const importedAt = Date.UTC(2025, 9, 9, 9, 53, 20);
+
+        DataRepository.saveSession({ sessionId: 'imported_1', protocol: 'custom', timestamp: importedAt });
+        DataRepository.saveSession({ sessionId: 'live_1', protocol: 'custom' });
+
+        const sessions = DataRepository.getAllSessions();
+        expect(sessions.find((entry) => entry.id === 'imported_1')?.timestamp).toBe(importedAt);
+        expect(sessions.find((entry) => entry.id === 'live_1')?.timestamp).toBeGreaterThan(importedAt);
+    });
 });

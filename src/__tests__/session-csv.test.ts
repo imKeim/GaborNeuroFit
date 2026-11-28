@@ -5,7 +5,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { parseSessionsCsv, sessionsToCsv, type CsvVocabulary } from '../core/dashboard/session-csv';
+import { parseSessionsCsv, sessionsToCsv, SESSION_CSV_HEADERS, type CsvVocabulary } from '../core/dashboard/session-csv';
 import type { GaborSession, RdsSession, SessionCore, SynoptophoreSession } from '../core/types/sessions';
 
 const vocabulary: CsvVocabulary = { modeLabel: (protocol) => protocol.toUpperCase() };
@@ -59,6 +59,10 @@ const asLegacy = (csv: string): string => {
     return [LEGACY_HEADERS.join(','), ...rows].join('\n');
 };
 
+/** One 19-cell row with only the listed positions filled. */
+const rowWith = (filled: Partial<Record<number, string>>): string =>
+    SESSION_CSV_HEADERS.map((_, position) => filled[position] ?? '').join(',');
+
 describe('clinical session CSV', () => {
     it('exports every modality and imports the same values back', () => {
         const result = parseSessionsCsv(sessionsToCsv(sessions, vocabulary));
@@ -101,6 +105,44 @@ describe('clinical session CSV', () => {
     it('refuses an unknown header set instead of inventing sessions', () => {
         const result = parseSessionsCsv('Name,Phone\nIvan,123\n');
         expect(result).toEqual({ sessions: [], error: 'headers' });
+    });
+
+    it('imports a main-era English export whose disparity header was renamed', () => {
+        // `main:public/i18n/en.json` wrote the last column as 'RDS Disparity Threshold (px)'.
+        const csv = sessionsToCsv(sessions, vocabulary).replace('RDS Disparity (px)', 'RDS Disparity Threshold (px)');
+        const canonical = parseSessionsCsv(sessionsToCsv(sessions, vocabulary));
+        const legacy = parseSessionsCsv(csv);
+
+        expect(legacy.error).toBeNull();
+        expect(legacy.sessions).toEqual(canonical.sessions);
+    });
+
+    it('refuses a truncated row instead of inventing a 0/0 session', () => {
+        const header = SESSION_CSV_HEADERS.join(',');
+        expect(parseSessionsCsv(`${header}\n2026-11-20 10:30:00,OCCLUDER,LEFT`)).toEqual({
+            sessions: [], error: 'empty',
+        });
+        expect(parseSessionsCsv(`${header}\n2026-11-20 10:30:00,,`)).toEqual({
+            sessions: [], error: 'empty',
+        });
+    });
+
+    it('imports a minimal exported gabor row', () => {
+        const row = rowWith({ 0: '2026-11-20 10:30:00', 1: 'OCCLUDER', 2: 'LEFT', 3: '5/10', 5: '2', 6: '40%' });
+        const result = parseSessionsCsv(`${SESSION_CSV_HEADERS.join(',')}\n${row}`);
+
+        expect(result.error).toBeNull();
+        expect(result.sessions).toHaveLength(1);
+        expect(result.sessions[0]).toMatchObject({ protocol: 'gabor', score: 5, total: 10, level: 2, contrast: 0.4 });
+    });
+
+    it('reports a whitespace-only file as empty', () => {
+        expect(parseSessionsCsv('   \n\t\n')).toEqual({ sessions: [], error: 'empty' });
+    });
+
+    it('refuses a duplicated header column', () => {
+        const headers = SESSION_CSV_HEADERS.join(',').replace('Accuracy %', 'Score/Total');
+        expect(parseSessionsCsv(`${headers}\n`)).toEqual({ sessions: [], error: 'headers' });
     });
 
     it('skips a row that has no parseable date', () => {

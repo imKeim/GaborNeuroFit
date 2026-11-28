@@ -323,12 +323,24 @@ test.describe('reactive shell: legacy patient dashboard', () => {
         });
         await expect(page.locator('#leaderboard-list .leaderboard-item')).toHaveCount(2);
         expect(await summaries()).toEqual(english);
+        // The dates written in the file survive the import: the seed is from October 2025, not today.
+        await expect(page.locator('#leaderboard-list .leaderboard-item').first()).toContainText('окт');
 
         // An unknown schema adds nothing and invents nothing.
         await page.setInputFiles('#input-import-csv', {
             name: 'garbage.csv',
             mimeType: 'text/csv',
             buffer: Buffer.from('Name,Phone\nИван,123\n', 'utf8'),
+        });
+        await page.waitForTimeout(250);
+        await expect(page.locator('#leaderboard-list .leaderboard-item')).toHaveCount(2);
+        expect(await summaries()).toEqual(english);
+
+        // A truncated row under a valid header is skipped, not turned into a 0/0 session.
+        await page.setInputFiles('#input-import-csv', {
+            name: 'truncated.csv',
+            mimeType: 'text/csv',
+            buffer: Buffer.from(`${header}\n2026-11-20 10:30:00,OCCLUDER,LEFT\n`, 'utf8'),
         });
         await page.waitForTimeout(250);
         await expect(page.locator('#leaderboard-list .leaderboard-item')).toHaveCount(2);
