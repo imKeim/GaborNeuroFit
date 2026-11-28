@@ -150,7 +150,7 @@
 
 ### Задача 3b: Семантика настроек
 
-Ревью задачи 3 нашло два расхождения поведения с `main`; оба — в ядре, вид уже совпадает. (1) После ручной правки контрола пресет не пересчитывается, а клик по уже активной карточке затирает правки — в `main` карточка переходит в `custom`, повторный клик глушится. (2) Выключение Static при включённом Flicker — мёртвый клик; в `main` Static выключается и Flicker гаснет вместе с ним.
+Ревью задачи 3 нашло два расхождения поведения; оба — в ядре, вид уже совпадает. (1) После ручной правки контрола пресет не пересчитывается, а клик по уже активной карточке затирает правки — в `main` карточка переходит в `custom`, повторный клик глушится. (2) Выключение Static при включённом Flicker — мёртвый клик; в живом `main` эта ветка не срабатывает и оставляет Static выключенным при включённом Flicker до перезагрузки. По решению 12 мы не копируем этот баг: Static off гасит Flicker.
 
 **Файлы:**
 - Создать `src/core/settings/conflicts.ts`: `export type SettingTrigger = 'peripheral' | 'crowding' | 'static' | 'flicker' | 'rdsRandomizeVertical' | 'rdsIsFloating' | null`; `export function resolveConflicts(settings: SettingsV2, trigger: SettingTrigger): SettingsV2` — дословный перенос правил `main:src/store.ts:361-390` на поля `SettingsV2`.
@@ -216,13 +216,13 @@ rds:                 trigger 'rdsRandomizeVertical' && randomizeVertical → flo
 
 **Интерфейсы:**
 - `select-permanent-cross` → `gabor.permanentCross`; `select-low-contrast` → `gabor.lowContrast`; `select-dynamic-level-drift` → `gabor.dynamicLevelDrift`; `select-density-variance` → `gabor.densityVariance`; `select-shape-variance` → `gabor.shapeVariance`; `select-peripheral` → `gabor.peripheral`; `select-crowding` → `gabor.crowding.enabled`; `select-crowding-mode` → `gabor.crowding.mode`; `select-flanker-distance` → `gabor.crowding.flankerDistance`; `select-orthogonal-flankers` → `gabor.crowding.orthogonal`; `select-dynamic-flankers` → `gabor.crowding.dynamic`.
-- Строки `#row-crowding-mode`, `#row-flanker-distance`, `#row-orthogonal`, `#row-dynamic` видны только при `crowding.enabled === true`.
+- Строки `#row-crowding-mode`, `#row-flanker-distance`, `#row-orthogonal`, `#row-dynamic` при `crowding.enabled === false` гасятся, а не скрываются: `opacity: 0.5`, `pointer-events: none`, `disabled`, как `disableRow` в `main` (проверено на живом эталоне).
 
 **Шаги:**
 
 - [ ] **Шаг 1.** `diff.mjs --states settings-bottom` (шторка прокручена вниз). Ожидание: FAIL.
 - [ ] **Шаг 2.** Перенести блок 372–528 дословно и привязать перечисленные контролы.
-- [ ] **Шаг 3.** Зависимые строки: скрывать через `v-show` по `crowding.enabled`, не через CSS-хаки.
+- [ ] **Шаг 3.** Зависимые строки гасить теми же inline-стилями и `disabled`, что `disableRow` в `main` (`opacity: 0.5`, `pointer-events: none`), не скрывать.
 - [ ] **Шаг 4.** Проверка: `diff.mjs --states settings-bottom` — 0; `npx playwright test src/e2e/settings.spec.ts` — зелёные; скриншот `settings-bottom` с языком `ru` без обрезанных подписей.
 - [ ] **Шаг 5.** Коммит: `feat(ui): restore the crowding and gabor complexity rows`.
 
