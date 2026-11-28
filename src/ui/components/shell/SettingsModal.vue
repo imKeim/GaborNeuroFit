@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSession } from '../../../app/useSession'
 import { resolveConflicts, type SettingTrigger } from '../../../core/settings/conflicts'
 import { applyPreset, detectPreset } from '../../../core/settings/presets'
 import type { SettingsV2 } from '../../../core/settings/schema'
 import type { GaborPreset } from '../../../core/types/clinical'
+import { closeDialog, openDialog } from '../../portal'
 import { parseEmoji } from '../../theme/twemoji'
+
+const props = defineProps<{ open: boolean }>()
 
 const session = useSession()
 const { settings, mode, fusionTestActive } = session
@@ -23,42 +26,32 @@ watch(
 )
 
 /**
- * The sheet is mounted only while open, while the reference build kept it in the
- * DOM and added `modal-open` from the click handler. Applying the class after the
- * first layout keeps the entrance transition of `main` instead of snapping the
- * dialog into place.
+ * The sheet lives in the portal at all times, like `main:index.html`; opening only
+ * adds `modal-open`, so the entrance transition runs off a style the browser has
+ * already computed. Focus, mask and the Tab trap belong to the shared portal.
  */
-const isOpen = ref(false)
 const root = ref<HTMLElement | null>(null)
 
-/** Focus cycle of `main:src/ui/modal.ts → openModal`. */
-const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+watch(
+  () => props.open,
+  async (open) => {
+    if (!open) {
+      closeDialog(root.value)
+      return
+    }
 
-onMounted(async () => {
-  // Flush the closed style first: the transition only runs when Chromium sees a
-  // different computed value, exactly like the reference's click-time class swap.
-  void root.value?.offsetWidth
-  isOpen.value = true
-  // `visibility: hidden` swallows focus, so the dialog is focused once the open
-  // class is in the DOM.
-  await nextTick()
-  if (!root.value) return
-
-  // The reference parses the sheet the moment it opens; the observer alone would
-  // land one frame later, and only when the page is allowed to paint.
-  parseEmoji(root.value)
-
-  // The reference blurs the trigger, focuses the dialog (its 1 px focus ring is
-  // part of the reference frame) and hands focus to the first control after 50 ms.
-  if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
-  root.value.focus()
-  window.setTimeout(() => {
-    const focusable = Array.from(root.value?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []).filter(
-      (element) => element.offsetWidth > 0 && element.offsetHeight > 0,
-    )
-    focusable[0]?.focus()
-  }, 50)
-})
+    // The sheet is filled with live state on the first open (`main:updatePresetUI`).
+    hydrated.value = true
+    // `main:updatePresetUI` re-applies the Gabor calibration floor on every open.
+    raiseGaborCalibrators()
+    await nextTick()
+    // The reference parses the sheet the moment it opens; the observer alone would
+    // land one frame later, and only when the page is allowed to paint.
+    parseEmoji(root.value)
+    openDialog(root.value)
+  },
+  { flush: 'post' }
+)
 
 const gabor = computed(() => settings.value.gabor)
 const rds = computed(() => settings.value.rds)
@@ -72,7 +65,19 @@ const flickerRowEnabled = computed(() => gabor.value.static)
 
 /** Active pill of the reference build: `data-value === String(currentValue)`. */
 function isActive(current: string | number | boolean, value: string): boolean {
-  return String(current) === value
+  return hydrated.value && String(current) === value
+}
+
+/**
+ * `main` fills the sheet when it opens: the pills of the closed node keep their
+ * static markup (no `active`), while the Patching card ships active in
+ * `main:index.html`. Until the first open the sheet therefore renders that static
+ * state; every capture of a quiet screen compares like for like.
+ */
+const hydrated = ref(false)
+
+function isPresetActive(preset: GaborPreset): boolean {
+  return hydrated.value ? settings.value.gabor.preset === preset : preset === 'occlusion'
 }
 
 /** `data-visible-in` filter of `main:src/controller/settings.ts`. */
@@ -255,12 +260,7 @@ function raiseGaborCalibrators(): void {
   })
 }
 
-/** Opening the sheet applies the guard, as `updatePresetUI` did on every open. */
-onMounted(() => {
-  raiseGaborCalibrators()
-})
-
-/** And leaving Synoptophore restores it for the Gabor fields. */
+/** Leaving Synoptophore restores the floor for the Gabor fields. */
 watch(mode, (next) => {
   if (next !== 'synoptophore') raiseGaborCalibrators()
 })
@@ -390,7 +390,7 @@ onBeforeUnmount(() => {
             id="settings-modal"
             ref="root"
             class="modal"
-            :class="{ 'modal-open': isOpen, 'modal-clear-backdrop': fusionTestActive, 'calibration-mode': fusionTestActive }"
+            :class="{ 'modal-open': open, 'modal-clear-backdrop': fusionTestActive, 'calibration-mode': fusionTestActive }"
             role="dialog" aria-modal="true" aria-labelledby="settingsTitle" tabindex="-1">
             <div class="modal-content">
                 <h2 id="settingsTitle" data-i18n="settingsTitle">{{ t('settingsTitle') }}</h2>
@@ -482,10 +482,10 @@ onBeforeUnmount(() => {
                             <div
                                 class="preset-card"
                                 data-value="occlusion"
-                                :class="{ active: isActive(gabor.preset, 'occlusion') }"
+                                :class="{ active: isPresetActive('occlusion') }"
                                 tabindex="0"
                                 role="button"
-                                :aria-pressed="String(isActive(gabor.preset, 'occlusion'))"
+                                :aria-pressed="String(isPresetActive('occlusion'))"
                                 @click="choosePreset('occlusion')"
                                 @keydown="onPresetKey($event, 'occlusion')"
                             >
@@ -495,10 +495,10 @@ onBeforeUnmount(() => {
                             <div
                                 class="preset-card"
                                 data-value="blitz"
-                                :class="{ active: isActive(gabor.preset, 'blitz') }"
+                                :class="{ active: isPresetActive('blitz') }"
                                 tabindex="0"
                                 role="button"
-                                :aria-pressed="String(isActive(gabor.preset, 'blitz'))"
+                                :aria-pressed="String(isPresetActive('blitz'))"
                                 @click="choosePreset('blitz')"
                                 @keydown="onPresetKey($event, 'blitz')"
                             >
@@ -508,10 +508,10 @@ onBeforeUnmount(() => {
                             <div
                                 class="preset-card"
                                 data-value="binocular"
-                                :class="{ active: isActive(gabor.preset, 'binocular') }"
+                                :class="{ active: isPresetActive('binocular') }"
                                 tabindex="0"
                                 role="button"
-                                :aria-pressed="String(isActive(gabor.preset, 'binocular'))"
+                                :aria-pressed="String(isPresetActive('binocular'))"
                                 @click="choosePreset('binocular')"
                                 @keydown="onPresetKey($event, 'binocular')"
                             >
@@ -521,10 +521,10 @@ onBeforeUnmount(() => {
                             <div
                                 class="preset-card"
                                 data-value="flicker"
-                                :class="{ active: isActive(gabor.preset, 'flicker') }"
+                                :class="{ active: isPresetActive('flicker') }"
                                 tabindex="0"
                                 role="button"
-                                :aria-pressed="String(isActive(gabor.preset, 'flicker'))"
+                                :aria-pressed="String(isPresetActive('flicker'))"
                                 @click="choosePreset('flicker')"
                                 @keydown="onPresetKey($event, 'flicker')"
                             >
@@ -534,10 +534,10 @@ onBeforeUnmount(() => {
                             <div
                                 class="preset-card"
                                 data-value="peripheral"
-                                :class="{ active: isActive(gabor.preset, 'peripheral') }"
+                                :class="{ active: isPresetActive('peripheral') }"
                                 tabindex="0"
                                 role="button"
-                                :aria-pressed="String(isActive(gabor.preset, 'peripheral'))"
+                                :aria-pressed="String(isPresetActive('peripheral'))"
                                 @click="choosePreset('peripheral')"
                                 @keydown="onPresetKey($event, 'peripheral')"
                             >
@@ -547,10 +547,10 @@ onBeforeUnmount(() => {
                             <div
                                 class="preset-card"
                                 data-value="custom"
-                                :class="{ active: isActive(gabor.preset, 'custom') }"
+                                :class="{ active: isPresetActive('custom') }"
                                 tabindex="0"
                                 role="button"
-                                :aria-pressed="String(isActive(gabor.preset, 'custom'))"
+                                :aria-pressed="String(isPresetActive('custom'))"
                                 @click="choosePreset('custom')"
                                 @keydown="onPresetKey($event, 'custom')"
                             >

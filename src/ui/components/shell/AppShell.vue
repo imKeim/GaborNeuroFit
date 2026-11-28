@@ -14,7 +14,7 @@ import { useHotkeys } from '../../../app/useHotkeys'
 import { mountTwemoji } from '../../theme/twemoji'
 
 const session = useSession()
-const { overlay, feedback, fusionTestActive, dialog } = session
+const { overlay, feedback, fusionTestActive, dialog, completionReason, mode, settings } = session
 const { t } = useI18n()
 
 useHotkeys({
@@ -49,11 +49,6 @@ watchEffect(() => {
   if (label) label.textContent = t('lblRotationBlock')
 })
 
-/** Legacy portal behaviour: the app shell loses its blur behind an open dialog. */
-watch(overlay, (open) => {
-  document.body.classList.toggle('modal-is-open', open !== null)
-})
-
 /** Fullscreen reinforcement layer of the reference build (colour, never brightness). */
 watch(feedback, (kind) => {
   const layer = document.getElementById('flash-overlay')
@@ -65,6 +60,36 @@ watch(feedback, (kind) => {
     layer.classList.add('fade-out')
     window.setTimeout(() => layer.classList.remove('flash-success', 'flash-error', 'fade-out'), 250)
   }, 300)
+})
+
+/**
+ * Award dialog of `main:src/controller/gabor.ts` and `rds.ts`: the daily limit ends
+ * with the silver alert, stage 5 mastery with the gold one, and the text names the
+ * limit of the module that just closed. The synoptophore has no award; the Pomodoro
+ * timer keeps its own completion path.
+ *
+ * `main` shows the dialog after its 400 ms acknowledgement and the 6×120 ms
+ * celebration flash, so the overlay never covers the reward itself.
+ */
+const AWARD_DELAY_MS = 400 + 6 * 120
+let awardTimer = 0
+
+watch(completionReason, (reason) => {
+  window.clearTimeout(awardTimer)
+  if (reason !== 'limit' && reason !== 'mastered') return
+  if (mode.value === 'synoptophore') return
+  const suffix = mode.value === 'rds' ? 'RDS' : ''
+  const title = t(reason === 'mastered' ? `titleGold${suffix}` : `titleSilver${suffix}`)
+  const text = t(reason === 'mastered' ? `sessionMastered${suffix}` : `sessionCompleted${suffix}`, {
+    limit: mode.value === 'rds' ? settings.value.rds.sessionLimit : settings.value.gabor.sessionLimit,
+  })
+  awardTimer = window.setTimeout(() => {
+    session.showAlert(title, text)
+  }, AWARD_DELAY_MS)
+})
+
+onBeforeUnmount(() => {
+  window.clearTimeout(awardTimer)
 })
 </script>
 
@@ -81,19 +106,15 @@ watch(feedback, (kind) => {
   </footer>
 
   <!-- Block: Portal Layer Architecture -->
+  <!-- `main` keeps all five dialogs in the DOM, in this order, and only swaps
+       `modal-open`; there is no wrapper and the backdrop closes nothing. -->
   <Teleport to="#modal-layer">
-    <!-- The two legacy dialogs are always present and only swap `modal-open` (main). -->
+    <SettingsModal :open="overlay === 'settings'" />
+
     <DialogHost />
 
-    <div
-      v-if="overlay"
-      class="shell-layer"
-      :class="{ 'shell-layer--clear': fusionTestActive }"
-      @click.self="session.closeOverlay()"
-    >
-      <SettingsModal v-if="overlay === 'settings'" />
-      <StatsModal v-else-if="overlay === 'stats'" />
-      <InfoModal v-else-if="overlay === 'info'" />
-    </div>
+    <InfoModal :open="overlay === 'info'" />
+
+    <StatsModal :open="overlay === 'stats'" />
   </Teleport>
 </template>

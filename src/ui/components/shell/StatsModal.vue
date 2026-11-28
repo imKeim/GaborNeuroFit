@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSession } from '../../../app/useSession'
 import { useDashboard } from '../../../app/useDashboard'
@@ -17,7 +17,10 @@ import {
   updateSynopLeaderboard,
   type Translator,
 } from '../../dashboard/leaderboard'
+import { closeDialog, openDialog } from '../../portal'
 import { parseEmoji } from '../../theme/twemoji'
+
+const props = defineProps<{ open: boolean }>()
 
 const session = useSession()
 const dashboard = useDashboard()
@@ -37,8 +40,6 @@ const rdsChart = ref<HTMLElement | null>(null)
 const gaborList = ref<HTMLElement | null>(null)
 const synopList = ref<HTMLElement | null>(null)
 const rdsList = ref<HTMLElement | null>(null)
-
-const isOpen = ref(false)
 
 /** Same split as `DataRepository` in the reference controller. */
 const gaborSessions = computed(
@@ -85,33 +86,38 @@ function renderAll(): void {
   updateRdsLeaderboard(rdsList.value, rdsSessions.value, translate, locale.value)
 }
 
-/** Focus cycle of `main:src/ui/modal.ts → openModal`. */
-const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+/** Focus cycle, mask and Tab trap of `main:src/ui/modal.ts` live in the portal. */
 
-onMounted(async () => {
-  dashboard.init(t('defaultPatientName'))
-  await nextTick()
-  renderAll()
+/**
+ * The dashboard is in the portal from boot, like `main:index.html`; the repository
+ * is read and the charts are drawn only when it opens, so the closed sheet stays
+ * empty exactly like the reference.
+ */
+watch(
+  () => props.open,
+  async (open) => {
+    if (!open) {
+      closeDialog(root.value)
+      return
+    }
 
-  // Flush the closed style first so the entrance transition runs, like the
-  // reference's click-time `modal-open` swap (Task 3 precedent).
-  void root.value?.offsetWidth
-  isOpen.value = true
-  await nextTick()
-  parseEmoji(root.value)
-
-  if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
-  root.value?.focus()
-  window.setTimeout(() => {
-    const focusable = Array.from(root.value?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []).filter(
-      (element) => element.offsetWidth > 0 && element.offsetHeight > 0
-    )
-    focusable[0]?.focus()
-  }, 50)
-})
+    dashboard.init(t('defaultPatientName'))
+    await nextTick()
+    renderAll()
+    parseEmoji(root.value)
+    openDialog(root.value)
+  },
+  { flush: 'post' }
+)
 
 /** Profile CRUD, import and purge all refresh `sessions`, which redraws both blocks. */
-watch([gaborSessions, synopSessions, rdsSessions, locale], renderAll, { flush: 'post' })
+watch(
+  [gaborSessions, synopSessions, rdsSessions, locale],
+  () => {
+    if (props.open) renderAll()
+  },
+  { flush: 'post' }
+)
 
 /** `main:DashboardController.refreshStatsUI` reset the running session on a profile swap. */
 function resetRunningSession(): void {
@@ -236,7 +242,7 @@ async function onFile(event: Event): Promise<void> {
     id="stats-modal"
     ref="root"
     class="modal"
-    :class="{ 'modal-open': isOpen }"
+    :class="{ 'modal-open': open }"
     role="dialog"
     aria-modal="true"
     aria-labelledby="statsTitle"

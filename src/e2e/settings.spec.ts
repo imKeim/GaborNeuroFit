@@ -22,7 +22,8 @@ test.describe('reactive shell: legacy settings sheet', () => {
         await expect(page.locator('#container')).toHaveAttribute('data-paused', 'true');
 
         await page.click('#btn-close-settings');
-        await expect(page.locator('#settings-modal')).toHaveCount(0);
+        await expect(page.locator('#settings-modal')).not.toHaveClass(/modal-open/);
+        await expect(page.locator('#settings-modal')).toBeHidden();
         await expect(page.locator('body')).not.toHaveClass(/modal-is-open/);
         await expect(page.locator('#container')).toHaveAttribute('data-paused', 'false');
     });

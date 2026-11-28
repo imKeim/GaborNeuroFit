@@ -30,8 +30,14 @@ export function parseEmoji(root: HTMLElement | null): void {
     twemoji.parse(root, { callback: IMAGE_SRC });
 }
 
-/** @description Roots of the shell. The portal layer is a sibling of the app shell. */
-const ROOTS = ['app-wrapper', 'modal-layer'];
+/**
+ * @description Roots of the shell that the legacy build re-parses on every update:
+ * `main:src/app.ts → updateUI` parses the top bar, the bottom dock, the settings
+ * sheet and the dashboard. The two legacy dialogs and the handbook are parsed when
+ * they open (`main:src/ui/modal.ts`), so a closed handbook keeps its raw emoji text
+ * and the parity snapshot of a quiet screen stays identical.
+ */
+const ROOTS = ['app-wrapper', 'settings-modal', 'stats-modal'];
 
 function scheduleParse(): void {
     if (frame !== 0) return;

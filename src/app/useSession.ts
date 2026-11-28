@@ -106,6 +106,7 @@ export interface SessionFacade {
     /** Anti-cheat warning of the synoptophore (`#score-text`), null when idle. */
     warning: Ref<string | null>;
     feedback: Ref<'none' | 'success' | 'error'>;
+    /** Why the session closed: the award dialog of `main:src/controller/*` reads it. */
     completionReason: Ref<'limit' | 'mastered' | 'timer' | null>;
     timerRemaining: Ref<number>;
     fusionTestActive: Ref<boolean>;

@@ -6,7 +6,7 @@ import { test, expect } from '@playwright/test';
  *
  * The assertions read the legacy observables of the restored frame (`#btn-start`
  * text and classes, `#container` data attributes, scoreline) instead of the retired
- * `#shell-*` test hooks.
+ * test hooks of the redesigned shell.
  */
 test.describe('reactive Gabor shell', () => {
     test.skip(({ browserName }) => browserName !== 'chromium', 'WebGL shader verification runs on Chromium');
@@ -96,6 +96,13 @@ test.describe('reactive Gabor shell', () => {
         await expect(container(page)).toHaveAttribute('data-session-completed', 'true');
         await expect(page.locator('#top-bar')).toHaveClass(/locked-state/);
         await expect(start(page)).toHaveText(/Reset Session/);
+
+        // `main:src/controller/gabor.ts`: the silver award dialog closes the run.
+        await expect(page.locator('#custom-alert-modal')).toHaveClass(/modal-open/);
+        await expect(page.locator('#custom-alert-title')).toContainText('Session Complete');
+        await expect(page.locator('#custom-alert-text')).toContainText('You completed 1 attempts');
+        await page.click('#btn-close-custom-alert');
+        await expect(page.locator('#custom-alert-modal')).not.toHaveClass(/modal-open/);
 
         await clickStart(page);
         await expect(container(page)).toHaveAttribute('data-session-completed', 'false');

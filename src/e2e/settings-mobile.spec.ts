@@ -31,7 +31,8 @@ test.describe('settings sheet on a phone', () => {
         expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
         await page.click('#btn-close-settings');
-        await expect(page.locator('#settings-modal')).toHaveCount(0);
+        await expect(page.locator('#settings-modal')).not.toHaveClass(/modal-open/);
+        await expect(page.locator('#settings-modal')).toBeHidden();
     });
 });
 

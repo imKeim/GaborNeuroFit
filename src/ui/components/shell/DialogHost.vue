@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
+import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSession } from '../../../app/useSession'
+import { closeDialog, openDialog } from '../../portal'
 import { parseEmoji } from '../../theme/twemoji'
 
 /**
@@ -10,7 +11,9 @@ import { parseEmoji } from '../../theme/twemoji'
  * and only swap the `modal-open` class, exactly like the reference, so the entrance
  * transition and the z-index ladder of the legacy CSS keep working.
  *
- * The Tab trap and `aria-hidden` belong to the shared portal of Task 9.
+ * The Tab trap, `aria-hidden` on the background and focus restoration belong to the
+ * shared portal (`../../portal`), which is also the single owner of
+ * `body.modal-is-open`.
  */
 const session = useSession()
 const { dialog } = session
@@ -19,11 +22,13 @@ const { t } = useI18n()
 const alertRoot = ref<HTMLElement | null>(null)
 const confirmRoot = ref<HTMLElement | null>(null)
 
-/** Focus cycle of `main:src/ui/modal.ts → openModal`. */
-const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-
-let previousActiveElement: HTMLElement | null = null
-let focusTimer = 0
+/**
+ * `main` rewrites the one node of each kind and never clears it on close: the last
+ * text and its parsed emoji stay in the closed node. Keeping them here reproduces
+ * that, so a closed dialog looks the same in a DOM snapshot as in the reference.
+ */
+const lastAlert = ref<{ title: string; text: string } | null>(null)
+const lastConfirm = ref<{ title: string; text: string; yes: string; no: string } | null>(null)
 
 /**
  * `main:src/ui/modal.ts → resolveHeaderColor`: the severity of the title decides the
@@ -38,10 +43,14 @@ function resolveHeaderColor(title: string): string {
   return '#3b90ff'
 }
 
-const alertTitle = (): string => (dialog.value?.kind === 'alert' ? dialog.value.title : '')
-const alertText = (): string => (dialog.value?.kind === 'alert' ? dialog.value.text : '')
-const confirmTitle = (): string => (dialog.value?.kind === 'confirm' ? dialog.value.title : '')
-const confirmText = (): string => (dialog.value?.kind === 'confirm' ? dialog.value.text : '')
+const alertTitle = (): string =>
+  dialog.value?.kind === 'alert' ? dialog.value.title : lastAlert.value?.title ?? ''
+const alertText = (): string =>
+  dialog.value?.kind === 'alert' ? dialog.value.text : lastAlert.value?.text ?? ''
+const confirmTitle = (): string =>
+  dialog.value?.kind === 'confirm' ? dialog.value.title : lastConfirm.value?.title ?? ''
+const confirmText = (): string =>
+  dialog.value?.kind === 'confirm' ? dialog.value.text : lastConfirm.value?.text ?? ''
 
 /** The reference keeps the static markup colour while the dialog is empty. */
 const alertColor = (): string => (dialog.value?.kind === 'alert' ? resolveHeaderColor(dialog.value.title) : '#eab308')
@@ -49,56 +58,36 @@ const confirmColor = (): string =>
   dialog.value?.kind === 'confirm' ? resolveHeaderColor(dialog.value.title) : '#ef4444'
 
 const confirmYes = (): string =>
-  dialog.value?.kind === 'confirm' && dialog.value.yes ? dialog.value.yes : t('confirmYes')
+  dialog.value?.kind === 'confirm' && dialog.value.yes
+    ? dialog.value.yes
+    : lastConfirm.value?.yes || t('confirmYes')
 const confirmNo = (): string =>
-  dialog.value?.kind === 'confirm' && dialog.value.no ? dialog.value.no : t('confirmNo')
+  dialog.value?.kind === 'confirm' && dialog.value.no
+    ? dialog.value.no
+    : lastConfirm.value?.no || t('confirmNo')
 
-/** `main:openModal`: focus the dialog, then its first visible control 50 ms later. */
-async function open(root: HTMLElement | null): Promise<void> {
-  if (!root) return
-  previousActiveElement = document.activeElement instanceof HTMLElement ? document.activeElement : null
-  if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
-
-  document.body.classList.add('modal-is-open')
-
-  await nextTick()
-  parseEmoji(root)
-  root.focus()
-
-  window.clearTimeout(focusTimer)
-  focusTimer = window.setTimeout(() => {
-    const focusable = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
-      (element) => element.offsetWidth > 0 && element.offsetHeight > 0,
-    )
-    focusable[0]?.focus()
-  }, 50)
+function rootFor(kind: 'alert' | 'confirm'): HTMLElement | null {
+  return kind === 'alert' ? alertRoot.value : confirmRoot.value
 }
 
-/** `main:closeModal`: restore focus and keep the status bar from animating. */
-function close(): void {
-  window.clearTimeout(focusTimer)
-  focusTimer = 0
-
-  // The dashboard underneath keeps its own blur: the shell watches the overlay, so
-  // the body class is only dropped when nothing else is open.
-  if (session.overlay.value === null) document.body.classList.remove('modal-is-open')
-
-  if (!previousActiveElement) return
-  const statusBar = document.getElementById('mode-status-bar')
-  statusBar?.classList.add('no-transition')
-  previousActiveElement.focus()
-  previousActiveElement = null
-  if (statusBar) {
-    requestAnimationFrame(() => {
-      statusBar.classList.remove('no-transition')
-    })
-  }
-}
-
-watch(dialog, (next, previous) => {
-  if (next && !previous) void open(next.kind === 'alert' ? alertRoot.value : confirmRoot.value)
-  else if (!next && previous) close()
-})
+/**
+ * `main:showCustomAlert` / `main:showCustomConfirm` rewrite the one node of their
+ * kind and open it. A dialog replaced by the other kind closes its node first, so
+ * the stack never keeps a shadow dialog behind the visible one.
+ */
+watch(
+  dialog,
+  (next, previous) => {
+    if (previous) closeDialog(rootFor(previous.kind))
+    if (!next) return
+    if (next.kind === 'alert') lastAlert.value = { title: next.title, text: next.text }
+    else lastConfirm.value = { title: next.title, text: next.text, yes: next.yes, no: next.no }
+    const root = rootFor(next.kind)
+    parseEmoji(root)
+    openDialog(root)
+  },
+  { flush: 'post' }
+)
 </script>
 
 <template>

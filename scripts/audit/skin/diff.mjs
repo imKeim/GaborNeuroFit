@@ -19,8 +19,9 @@
  * `--scope` compares a single subtree (default: whole body, the Task 9 gate).
  *
  * State rules: only states captured on both sides are compared, so a task can
- * shoot the few screens it owns without inheriting "missing state" noise. States
- * present on one side are listed as notes, not as failures.
+ * shoot the few screens it owns without inheriting "missing state" noise. In a
+ * scoped run (`--scope`) a state present on one side is a note; in a full run it is
+ * a failure, because the whole-body acceptance must not silently skip a screen.
  *
  * Pixel rules: raw RGBA via sharp, any channel difference counts, canvas
  * rectangles (recorded by capture.mjs) are excluded, and a state passes when the
@@ -310,12 +311,20 @@ async function main() {
     const refStates = listStates(refDir);
     const curStates = listStates(curDir);
     const states = refStates.filter((state) => curStates.includes(state)).sort();
-    const skipped = [
-        ...refStates.filter((state) => !curStates.includes(state)).map((state) => `${state} (ref only)`),
-        ...curStates.filter((state) => !refStates.includes(state)).map((state) => `${state} (cur only)`),
+    const missing = [
+        ...refStates.filter((state) => !curStates.includes(state)).map((state) => ({ state, side: 'ref' })),
+        ...curStates.filter((state) => !refStates.includes(state)).map((state) => ({ state, side: 'cur' })),
     ];
+    const skipped = missing.map(({ state, side }) => `${state} (${side} only)`);
     if (states.length === 0) throw new Error('no state was captured in both directories');
     const lines = [];
+    // R17: a full run compares the whole body, so a screen captured on one side is a
+    // missing gate, not a note. A scoped run keeps the old per-task behaviour.
+    if (missing.length > 0 && !args.scope) {
+        for (const { state, side } of missing) {
+            lines.push(`${state} / - / state: captured on one side only (${side})`);
+        }
+    }
     const report = (state, discrepancy) => lines.push(`${state} / ${discrepancy.path} / ${discrepancy.message}`);
 
     for (const state of states) {
@@ -344,7 +353,7 @@ async function main() {
     console.log(`ref: ${refDir}`);
     console.log(`cur: ${curDir}`);
     console.log(`states: ${states.length}${args.scope ? ` (scope #${args.scope})` : ''}`);
-    if (skipped.length > 0) console.log(`note: not compared (captured on one side): ${skipped.join(', ')}`);
+    if (skipped.length > 0 && args.scope) console.log(`note: not compared (captured on one side): ${skipped.join(', ')}`);
     for (const line of lines) console.log(line);
 
     if (lines.length === 0) {

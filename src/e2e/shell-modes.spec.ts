@@ -6,7 +6,8 @@ import { test, expect } from '@playwright/test';
  * of silently accepted.
  *
  * The assertions read the restored legacy frame (`#container` data attributes,
- * `#btn-start` text, the badge row) instead of the retired `#shell-*` hooks.
+ * `#btn-start` text, the badge row) instead of the retired hooks of the redesigned
+ * shell.
  */
 test.describe('reactive shell: stereopsis and vergence', () => {
     test.skip(({ browserName }) => browserName !== 'chromium', 'WebGL canvas verification runs on Chromium');

@@ -90,7 +90,8 @@ test.describe('reactive shell: binocular 3D setup and calibration', () => {
         await expect(page.locator('#pause-watermark')).toHaveClass(/active/);
 
         await page.keyboard.press('Escape');
-        await expect(page.locator('#settings-modal')).toHaveCount(0);
+        await expect(page.locator('#settings-modal')).not.toHaveClass(/modal-open/);
+        await expect(page.locator('#settings-modal')).toBeHidden();
         await expect(page.locator('#container')).toHaveAttribute('data-paused', 'false');
 
         expect(errors).toEqual([]);
@@ -249,7 +250,8 @@ test.describe('reactive shell: binocular 3D setup and calibration', () => {
         await expect(strongSlider(page)).toBeFocused();
 
         await page.keyboard.press('Escape');
-        await expect(page.locator('#settings-modal')).toHaveCount(0);
+        await expect(page.locator('#settings-modal')).not.toHaveClass(/modal-open/);
+        await expect(page.locator('#settings-modal')).toBeHidden();
         await expect(page.locator('#container')).toHaveAttribute('data-paused', 'false');
 
         await enterBinocular(page);

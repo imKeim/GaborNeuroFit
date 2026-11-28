@@ -198,7 +198,8 @@ test.describe('reactive shell: legacy patient dashboard', () => {
         await expect(page.locator('#leaderboard-list-synop')).toContainText('Идеальное слияние 100%');
 
         await page.click('#btn-close-stats');
-        await expect(page.locator('#stats-modal')).toHaveCount(0);
+        await expect(page.locator('#stats-modal')).not.toHaveClass(/modal-open/);
+        await expect(page.locator('#stats-modal')).toBeHidden();
         await expect(page.locator('body')).not.toHaveClass(/modal-is-open/);
     });
 
@@ -475,7 +476,8 @@ test.describe('reactive shell: legacy patient dashboard', () => {
         await expect(page.locator('#info-safety-list')).toContainText('спазм аккомодации');
 
         await page.click('#btn-close-modal');
-        await expect(page.locator('#info-modal')).toHaveCount(0);
+        await expect(page.locator('#info-modal')).not.toHaveClass(/modal-open/);
+        await expect(page.locator('#info-modal')).toBeHidden();
         await expect(page.locator('body')).not.toHaveClass(/modal-is-open/);
     });
 });
