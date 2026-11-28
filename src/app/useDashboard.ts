@@ -13,13 +13,16 @@ import { createRepositoryAdapter } from '../adapters/repository.adapter';
 import type { PatientProfile } from '../ports/repository.port';
 import type { SessionCore } from '../core/types/sessions';
 import { buildChart, type ChartKind, type ChartModel } from '../core/dashboard/progress-series';
-import { parseSessionsCsv, sessionsToCsv, type CsvImportError } from '../core/dashboard/session-csv';
+import { parseSessionsCsv, sessionsToCsv, type CsvImportError, type ImportedSession } from '../core/dashboard/session-csv';
 
 export type ProfileResult = 'ok' | 'empty' | 'exists' | 'last';
 
-/** Outcome of a CSV import: how many sessions were stored, and why if none was. */
-export interface DashboardImportResult {
-    readonly imported: number;
+/**
+ * A parsed report that has not been written anywhere: the UI asks the clinician
+ * before it hands these sessions to `applyImport`.
+ */
+export interface CsvPreview {
+    readonly sessions: ImportedSession[];
     readonly error: CsvImportError | null;
 }
 
@@ -36,7 +39,10 @@ export interface DashboardFacade {
     deleteProfile(): ProfileResult;
     clearHistory(): void;
     exportCsv(modeLabel: (protocol: string) => string): string;
-    importCsv(text: string): DashboardImportResult;
+    /** Parse only. Writes nothing, so the import can be refused after the fact. */
+    previewCsv(text: string): CsvPreview;
+    /** The single write path of an import; the repository UPSERTs by session id. */
+    applyImport(sessions: readonly ImportedSession[]): { imported: number };
 }
 
 let facade: DashboardFacade | null = null;
@@ -116,10 +122,8 @@ function createDashboard(): DashboardFacade {
         return sessionsToCsv(sessions.value, { modeLabel });
     }
 
-    function importCsv(text: string): DashboardImportResult {
-        const result = parseSessionsCsv(text);
-        // A refused file already carries zero sessions; storing nothing is the whole point.
-        for (const session of result.sessions) {
+    function applyImport(sessions: readonly ImportedSession[]): { imported: number } {
+        for (const session of sessions) {
             repository.saveSession({
                 sessionId: session.sessionId,
                 timestamp: session.timestamp,
@@ -147,7 +151,13 @@ function createDashboard(): DashboardFacade {
             });
         }
         refresh();
-        return { imported: result.sessions.length, error: result.error };
+        // Every row of the batch was accepted: a repeated report UPSERTs the same ids
+        // instead of cloning them, so the count is `main`'s `parsedSessions.length`.
+        return { imported: sessions.length };
+    }
+
+    function previewCsv(text: string): CsvPreview {
+        return parseSessionsCsv(text);
     }
 
     return {
@@ -163,6 +173,7 @@ function createDashboard(): DashboardFacade {
         deleteProfile,
         clearHistory,
         exportCsv,
-        importCsv,
+        previewCsv,
+        applyImport,
     };
 }

@@ -208,14 +208,26 @@ async function onFile(event: Event): Promise<void> {
   const text = await file.text()
   input.value = ''
 
-  // `main:parseAndImportCSV` reports both outcomes through the same alert node:
-  // a refused file adds nothing, an accepted one lands before the message.
-  const result = dashboard.importCsv(text)
-  if (result.error) {
+  // `main:parseAndImportCSV`: parse first, ask `msgImportConfirm`, and write only on
+  // Yes. Importing adds sessions to the active patient's record, so the refusal path
+  // must not touch the repository at all.
+  const preview = dashboard.previewCsv(text)
+  if (preview.error) {
     session.showAlert(t('titleWarning'), t('msgImportError'))
     return
   }
-  session.showAlert(t('titleImportConfirm'), t('msgImportSuccess', { count: result.imported }))
+
+  const profile = dashboard.profiles.value.find((entry) => entry.id === dashboard.activeProfileId.value)
+  const confirmed = await session.askConfirm(
+    t('titleImportConfirm'),
+    t('msgImportConfirm', { count: preview.sessions.length, name: profile?.name ?? 'Patient' }),
+    t('confirmYes'),
+    t('confirmNo')
+  )
+  if (!confirmed) return
+
+  const { imported } = dashboard.applyImport(preview.sessions)
+  session.showAlert(t('titleImportConfirm'), t('msgImportSuccess', { count: imported }))
 }
 </script>
 

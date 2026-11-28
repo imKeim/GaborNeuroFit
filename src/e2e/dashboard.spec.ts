@@ -116,11 +116,20 @@ const openDashboard = async (page: Page): Promise<void> => {
 
 type ImportFile = string | { name: string; mimeType: string; buffer: Buffer };
 
-/** An accepted report lands, then `main:parseAndImportCSV` speaks through the alert. */
-const importAccepted = async (page: Page, file: ImportFile): Promise<void> => {
+/**
+ * A report is parsed, then `main:msgImportConfirm` names the count and the active
+ * profile; the sessions land only after Yes.
+ */
+const importAccepted = async (page: Page, file: ImportFile, count: number, profile = 'Тестовый пациент'): Promise<void> => {
     await page.setInputFiles('#input-import-csv', file);
+    await expect(page.locator('#custom-confirm-modal')).toHaveClass(/modal-open/);
+    await expect(page.locator('#custom-confirm-title')).toContainText('Импорт тренировок');
+    await expect(page.locator('#custom-confirm-text')).toContainText(
+        `импортировать ${count} сессий в активный профиль текущего пациента "${profile}"`
+    );
+    await page.click('#btn-confirm-yes');
     await expect(page.locator('#custom-alert-modal')).toHaveClass(/modal-open/);
-    await expect(page.locator('#custom-alert-text')).toContainText('Успешно импортировано');
+    await expect(page.locator('#custom-alert-text')).toContainText(`Успешно импортировано ${count} сессий`);
     await page.click('#btn-close-custom-alert');
     await expect(page.locator('#custom-alert-modal')).not.toHaveClass(/modal-open/);
 };
@@ -330,7 +339,7 @@ test.describe('reactive shell: legacy patient dashboard', () => {
         expect(lines[3]).toContain('45%');
 
         // The import lands and is acknowledged before the dashboard is usable again.
-        await importAccepted(page, path as string);
+        await importAccepted(page, path as string, 4);
         await expect(page.locator('#leaderboard-list .leaderboard-item')).toHaveCount(4);
 
         await page.click('#tab-rds');
@@ -339,11 +348,47 @@ test.describe('reactive shell: legacy patient dashboard', () => {
         await expect(page.locator('#leaderboard-list-synop .leaderboard-item')).toHaveCount(2);
 
         // Deterministic identifiers: importing the same report again does not clone rows.
-        await importAccepted(page, path as string);
+        await importAccepted(page, path as string, 4);
         await page.waitForTimeout(250);
         await expect(page.locator('#leaderboard-list-synop .leaderboard-item')).toHaveCount(2);
         await page.click('#tab-gabor');
         await expect(page.locator('#leaderboard-list .leaderboard-item')).toHaveCount(4);
+    });
+
+    test('asks before a csv import writes to the patient history', async ({ page }) => {
+        await seed(page, [gabor('g1', 1, 55, 6)]);
+        await openDashboard(page);
+
+        const downloadPromise = page.waitForEvent('download');
+        await page.click('#btn-export-csv');
+        const path = await (await downloadPromise).path();
+
+        // An empty history, so an accepted import is unmistakable.
+        await page.click('#btn-clear-history');
+        await page.click('#btn-confirm-yes');
+        await expect(page.locator('#leaderboard-list')).toContainText('История пуста');
+
+        // No: the confirmation names the count and the profile, and writes nothing.
+        await page.setInputFiles('#input-import-csv', path as string);
+        await expect(page.locator('#custom-confirm-modal')).toHaveClass(/modal-open/);
+        await expect(page.locator('#custom-confirm-title')).toContainText('Импорт тренировок');
+        await expect(page.locator('#custom-confirm-text')).toHaveText(
+            'Вы действительно хотите импортировать 1 сессий в активный профиль текущего пациента "Тестовый пациент"?'
+        );
+        await page.click('#btn-confirm-no');
+        await expect(page.locator('#custom-confirm-modal')).not.toHaveClass(/modal-open/);
+        await expect(page.locator('#custom-alert-modal')).not.toHaveClass(/modal-open/);
+        await expect(page.locator('#leaderboard-list')).toContainText('История пуста');
+
+        // Yes: the same file lands and the success alert reports the count.
+        await page.setInputFiles('#input-import-csv', path as string);
+        await page.click('#btn-confirm-yes');
+        await expect(page.locator('#custom-alert-text')).toHaveText(
+            'Успешно импортировано 1 сессий в активный профиль текущего пациента!'
+        );
+        await page.click('#btn-close-custom-alert');
+        await expect(page.locator('#leaderboard-list .leaderboard-item')).toHaveCount(1);
+        await expect(page.locator('#leaderboard-list')).toContainText('Счет: 6/10');
     });
 
     test('imports the legacy Russian export and refuses unknown files', async ({ page }) => {
@@ -375,7 +420,7 @@ test.describe('reactive shell: legacy patient dashboard', () => {
 
         // Baseline: the canonical English report into an empty history.
         await clearHistory();
-        await importAccepted(page, path as string);
+        await importAccepted(page, path as string, 3);
         await expect(page.locator('#leaderboard-list .leaderboard-item')).toHaveCount(2);
         const english = await summaries();
 
@@ -385,7 +430,7 @@ test.describe('reactive shell: legacy patient dashboard', () => {
             name: 'legacy.csv',
             mimeType: 'text/csv',
             buffer: Buffer.from(legacy, 'utf8'),
-        });
+        }, 3);
         await expect(page.locator('#leaderboard-list .leaderboard-item')).toHaveCount(2);
         expect(await summaries()).toEqual(english);
         // The dates written in the file survive the import: the seed is from October 2025, not today.
