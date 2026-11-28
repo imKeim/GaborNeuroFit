@@ -187,6 +187,28 @@ rds:                 trigger 'rdsRandomizeVertical' && randomizeVertical → flo
 
 ---
 
+### Задача 3c: Шаблон пресета при загрузке и входе в Gabor
+
+`main` переприменяет шаблон активного пресета при загрузке (`main:src/store.ts:493`) и когда вкладка Gabor становится активной (`main:src/controller/settings.ts:224`, `updatePresetUI`). У нас шаблон применяется только по клику на карточку, поэтому дефолтное дерево (`preset='occlusion'` + `hardware.anaglyph=true`) и возврат из RDS (режим принудительно ставит `anaglyph=true`) дают `custom` после первой же ручной правки. Ревью 3b подтвердило: это вне границ 3b, но наследуется задачами 4–6.
+
+**Файлы:**
+- Изменить `src/core/settings/presets.ts`: `export function restorePreset(settings: SettingsV2): SettingsV2` — `preset === 'custom' ? settings : applyPreset(settings, settings.gabor.preset)`.
+- Изменить `src/app/useSession.ts`: инициализация `settings` через `restorePreset(settingsRepository.load())`; в `setMode` до early-return при `next === mode.value`: если `next === 'gabor'`, применить `restorePreset(settings.value)` через `updateSettings`.
+- Изменить `src/e2e/settings.spec.ts`: сценарии из шага 3.
+- Тест: `src/__tests__/settings-semantics.test.ts` (дополнить).
+
+**Шаги:**
+
+- [ ] **Шаг 1.** Unit RED: `restorePreset` не трогает `custom`; применяет `occlusion` к дереву с `anaglyph=true` (становится `false`); идемпотентен; не меняет `sessionLimit`/`timerLimitMinutes` (они не входят в шаблон).
+- [ ] **Шаг 2.** Реализовать `restorePreset` и привязку в `useSession`; unit зелёные.
+- [ ] **Шаг 3.** E2E: (a) сменить лимит сессий (не шаблонное поле) → карточка остаётся `occlusion`, не `custom`; (b) Gabor → RDS → Gabor → шаблон восстановлен (`anaglyph` снова по шаблону), пресет не `custom`; (c) `custom` переживает переключение режимов.
+- [ ] **Шаг 4.** Проверка: `npm run type-check`, unit, settings e2e; `capture settings-gabor` + `diff --scope "#settings-modal"` — пиксели 0; `npm run audit:css`.
+- [ ] **Шаг 5.** Коммит: `fix(settings): reapply the active preset template on load and gabor entry`.
+
+**Границы:** шаблоны и пороги не меняются; меняется только момент их применения.
+
+---
+
 ### Задача 4: Настройки — Gabor & Complexity
 
 **Файлы:**
