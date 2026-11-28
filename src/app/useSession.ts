@@ -30,7 +30,7 @@ import { createRenderAdapter } from '../adapters/canvas/render.adapter';
 import { createAudioAdapter } from '../adapters/audio.adapter';
 import { createRepositoryAdapter } from '../adapters/repository.adapter';
 import { normalizeSettings } from '../core/settings/normalize';
-import { restorePreset } from '../core/settings/presets';
+import { restorePreset, restorePresetForMode } from '../core/settings/presets';
 import type { AppMode, EyeSide } from '../core/types/clinical';
 import type { GaborPhase, RdsPhase, SessionSnapshot, SynopPhase } from '../core/types/runtime';
 
@@ -77,6 +77,8 @@ export interface DialogModel {
 
 interface ModeDriver {
     dispatch(event: AnyEvent): void;
+    /** Returns the machine to idle even while the runtime is paused (sheet open). */
+    abort(): void;
     pause(): void;
     resume(): void;
     dispose(): void;
@@ -125,6 +127,11 @@ export interface SessionFacade {
     resetTarget(): void;
     togglePause(): void;
     toggleMute(): void;
+    /**
+     * `main:Store.resetSessionProgress`: clears the live block and rotates its id so
+     * the next answer can never land on the patient that was on screen before.
+     */
+    resetSessionProgress(): void;
     openOverlay(name: 'settings' | 'stats' | 'info'): void;
     closeOverlay(): void;
     resize(): void;
@@ -150,10 +157,14 @@ function createFacade(): SessionFacade {
     const settingsRepository = new SettingsRepository(createLocalStorageAdapter());
     /**
      * `main:src/store.ts:493 → loadSettings` finishes with
-     * `applyPresetTemplate(this.state.presetMode)`. Without it the shipped tree
-     * (`preset='occlusion'` + `anaglyph` default `true`) contradicts its own card.
+     * `applyPresetTemplate(this.state.presetMode)`, but only on its Gabor branch:
+     * booting into RDS pins `anaglyph` and the synoptophore keeps the stored tree.
+     * Applying the template unconditionally used to clear the 3D flag in memory and
+     * in every session saved afterwards.
      */
-    const settings = ref<SettingsV2>(restorePreset(settingsRepository.load()));
+    const loadedSettings = settingsRepository.load();
+    const mode = ref<AppMode>(readInitialMode(loadedSettings));
+    const settings = ref<SettingsV2>(restorePresetForMode(loadedSettings, mode.value));
 
     const audio = createAudioAdapter(() => settings.value);
     const repository = createRepositoryAdapter();
@@ -161,7 +172,6 @@ function createFacade(): SessionFacade {
     repository.migrateLegacyDatabase();
     const arena = shallowRef<ArenaElements | null>(null);
 
-    const mode = ref<AppMode>(readInitialMode(settings.value));
     const paused = ref(false);
     const completed = ref(false);
     const hintKey = ref<string | null>(null);
@@ -235,6 +245,17 @@ function createFacade(): SessionFacade {
     let flankerPhase = 0;
     let rdsNoiseAt = 0;
     let driver: ModeDriver | null = null;
+
+    /**
+     * Identity of the therapy block being written. `main:Store` kept one `sessionId`
+     * per block and rotated it on a reset and on every mode/preset change, so each
+     * answer UPSERTs the same record instead of appending a row per attempt.
+     */
+    let liveSessionId = `session_${browserClock.now()}`;
+
+    function rotateSessionId(): void {
+        liveSessionId = `session_${browserClock.now()}`;
+    }
 
     const renderPort = () =>
         createRenderAdapter({
@@ -355,6 +376,18 @@ function createFacade(): SessionFacade {
         return { distance: synopDistance.value, pullSpeed: settings.value.synop.pullSpeed };
     }
 
+    /**
+     * `dispatch` is refused while the runtime is paused, and the dashboard resets the
+     * block with its sheet open (the sheet pauses the shell). Freeze the pause state,
+     * let the abort through, and put the runtime back exactly as it was.
+     */
+    function abortRuntime<S extends string, E extends string, C>(runtime: SessionRuntime<S, E, C>, event: E): void {
+        const wasPaused = runtime.isPaused;
+        if (wasPaused) runtime.resume();
+        runtime.dispatch(event);
+        if (wasPaused) runtime.pause();
+    }
+
     function createDriver(next: AppMode): ModeDriver {
         if (next === 'rds') {
             const runtime = new SessionRuntime<RdsPhase, RdsEvent, RdsContext>({
@@ -375,6 +408,7 @@ function createFacade(): SessionFacade {
             });
             return {
                 dispatch: (event) => runtime.dispatch(event as RdsEvent),
+                abort: () => abortRuntime(runtime, 'ABORT'),
                 pause: () => runtime.pause(),
                 resume: () => runtime.resume(),
                 dispose: () => runtime.dispose(),
@@ -403,6 +437,7 @@ function createFacade(): SessionFacade {
             });
             return {
                 dispatch: (event) => runtime.dispatch(event as SynopEvent),
+                abort: () => abortRuntime(runtime, 'ABORT'),
                 pause: () => runtime.pause(),
                 resume: () => runtime.resume(),
                 dispose: () => runtime.dispose(),
@@ -422,6 +457,7 @@ function createFacade(): SessionFacade {
         });
         return {
             dispatch: (event) => runtime.dispatch(event as GaborEvent),
+            abort: () => abortRuntime(runtime, 'ABORT'),
             pause: () => runtime.pause(),
             resume: () => runtime.resume(),
             dispose: () => runtime.dispose(),
@@ -683,7 +719,7 @@ function createFacade(): SessionFacade {
 
         if (mode.value === 'rds') {
             repository.saveSession({
-                sessionId: `session_${browserClock.now()}`,
+                sessionId: liveSessionId,
                 protocol: 'rds',
                 score: rdsScore.value,
                 total: rdsTotal.value,
@@ -702,7 +738,7 @@ function createFacade(): SessionFacade {
 
         if (mode.value === 'synoptophore') {
             repository.saveSession({
-                sessionId: `session_${browserClock.now()}`,
+                sessionId: liveSessionId,
                 protocol: 'synoptophore',
                 speed: settings.value.synop.pullSpeed,
                 isAnaglyph: settings.value.hardware.anaglyph,
@@ -718,7 +754,7 @@ function createFacade(): SessionFacade {
         }
 
         repository.saveSession({
-            sessionId: `session_${browserClock.now()}`,
+            sessionId: liveSessionId,
             score: gaborScore.value,
             total: gaborTotal.value,
             level: gaborLevel.value,
@@ -925,6 +961,19 @@ function createFacade(): SessionFacade {
         stopLoop();
         stopTimer();
         timerRemaining.value = settings.value.gabor.timerLimitMinutes * 60;
+        rotateSessionId();
+    }
+
+    /**
+     * `main:Store.resetSessionProgress`: clears the volatile block and rotates its id.
+     * The dashboard calls it on every profile swap and every history change, so an
+     * answered trial can never be persisted under the patient who just came on
+     * screen. The driver is reused — only the machine is forced back to idle.
+     */
+    function resetSessionProgress(): void {
+        driver?.abort();
+        resetSessionState();
+        renderIdle();
     }
 
     function stopLoop(): void {
@@ -1157,6 +1206,10 @@ function createFacade(): SessionFacade {
                 ? { ...normalized, hardware: { ...normalized.hardware, anaglyph: true } }
                 : normalized;
 
+        // `main:Store.updateState` rotates the id when `presetMode` really changes:
+        // a new therapy protocol is a new block, never a continuation of the old one.
+        if (enforced.gabor.preset !== settings.value.gabor.preset) rotateSessionId();
+
         settings.value = enforced;
         settingsRepository.save(enforced);
         if (!timerRunning) timerRemaining.value = enforced.gabor.timerLimitMinutes * 60;
@@ -1348,6 +1401,7 @@ function createFacade(): SessionFacade {
         resetTarget,
         togglePause,
         toggleMute,
+        resetSessionProgress,
         openOverlay,
         closeOverlay,
         resize: () => renderPort().resize(),

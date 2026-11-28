@@ -119,17 +119,19 @@ watch(
   { flush: 'post' }
 )
 
-/** `main:DashboardController.refreshStatsUI` reset the running session on a profile swap. */
-function resetRunningSession(): void {
-  session.setMode(session.mode.value)
-}
-
-/** Two-way bridge: the select must follow the active profile after a deletion. */
+/**
+ * Two-way bridge: the select must follow the active profile after a deletion.
+ *
+ * `main:DashboardController.refreshStatsUI` reset the running block on every action
+ * that swaps the patient or rewrites the history: the volatile counters, the live
+ * machine and the block id all start over, so the next answer can never be written
+ * under the patient who was on screen before the swap.
+ */
 const activeProfile = computed({
   get: () => dashboard.activeProfileId.value ?? '',
   set: (id: string) => {
     dashboard.selectProfile(id)
-    resetRunningSession()
+    session.resetSessionProgress()
   },
 })
 
@@ -148,7 +150,7 @@ async function addProfile(): Promise<void> {
     return
   }
   newName.value = ''
-  resetRunningSession()
+  session.resetSessionProgress()
 }
 
 /** The reference refuses the last profile before it asks, and asks before it deletes. */
@@ -167,7 +169,7 @@ async function deleteProfile(): Promise<void> {
     t('confirmNo')
   )
   if (!confirmed) return
-  if (dashboard.deleteProfile() === 'ok') resetRunningSession()
+  if (dashboard.deleteProfile() === 'ok') session.resetSessionProgress()
 }
 
 async function clearHistory(): Promise<void> {
@@ -179,7 +181,7 @@ async function clearHistory(): Promise<void> {
   )
   if (!confirmed) return
   dashboard.clearHistory()
-  resetRunningSession()
+  session.resetSessionProgress()
 }
 
 /** `main` used the compact preset label in the Mode column. */
@@ -187,6 +189,31 @@ function modeLabel(protocol: string): string {
   const key = `lblCompactPreset${protocol.charAt(0).toUpperCase()}${protocol.slice(1)}`
   return t(key) || protocol
 }
+
+/**
+ * Reverse of {@link modeLabel}: the CSV import reads the same labels the export
+ * writes, so a report keeps its clinical preset through a round trip. The app layer
+ * owns this because the vocabulary is i18n; the core never hardcodes a translation.
+ */
+const MODE_PROTOCOLS = [
+  'occlusion',
+  'binocular',
+  'peripheral',
+  'blitz',
+  'flicker',
+  'custom',
+  'rds',
+  'synoptophore',
+] as const
+
+function protocolForLabel(label: string): string | null {
+  for (const protocol of MODE_PROTOCOLS) {
+    if (modeLabel(protocol) === label) return protocol
+  }
+  return null
+}
+
+const importVocabulary = { modeLabel, protocolForLabel }
 
 function exportCsv(): void {
   if (dashboard.sessions.value.length === 0) return
@@ -217,7 +244,7 @@ async function onFile(event: Event): Promise<void> {
   // `main:parseAndImportCSV`: parse first, ask `msgImportConfirm`, and write only on
   // Yes. Importing adds sessions to the active patient's record, so the refusal path
   // must not touch the repository at all.
-  const preview = dashboard.previewCsv(text)
+  const preview = dashboard.previewCsv(text, importVocabulary)
   if (preview.error) {
     session.showAlert(t('titleWarning'), t('msgImportError'))
     return
@@ -233,6 +260,7 @@ async function onFile(event: Event): Promise<void> {
   if (!confirmed) return
 
   const { imported } = dashboard.applyImport(preview.sessions)
+  session.resetSessionProgress()
   session.showAlert(t('titleImportConfirm'), t('msgImportSuccess', { count: imported }))
 }
 </script>

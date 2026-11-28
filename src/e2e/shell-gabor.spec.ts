@@ -109,4 +109,35 @@ test.describe('reactive Gabor shell', () => {
         await expect(start(page)).toHaveClass(/start-pulse/);
         await expect(start(page)).toHaveText(/Start/);
     });
+
+    test('leaves Space and Enter to the focused HUD button', async ({ page }) => {
+        await page.goto('/');
+        await expect(start(page)).toHaveText(/Start/);
+
+        // `main:controls.ts` lets the browser activate a focused button. Enter on the
+        // settings trigger opens the sheet instead of starting a trial behind it.
+        await page.focus('#btn-settings');
+        await page.keyboard.press('Enter');
+        await expect(page.locator('#settings-modal')).toHaveClass(/modal-open/);
+        await expect(page.locator('#score-text')).toContainText('Total: 0');
+        await expect(page.locator('#container')).toHaveAttribute('data-curtain-active', 'true');
+
+        await page.keyboard.press('Escape');
+        await expect(page.locator('#settings-modal')).not.toHaveClass(/modal-open/);
+        await expect(page.locator('#btn-settings')).toBeFocused();
+
+        // Space on the mute trigger toggles the sound and does nothing else.
+        const muted = () =>
+            page.evaluate(() => {
+                const raw = localStorage.getItem('gnf.settings.v2');
+                return raw ? (JSON.parse(raw) as { system: { muted: boolean } }).system.muted : null;
+            });
+        const before = await muted();
+        await page.focus('#btn-mute');
+        await page.keyboard.press(' ');
+        await expect.poll(muted).toBe(!before);
+        await expect(start(page)).toHaveText(/Start/);
+        await expect(page.locator('#score-text')).toContainText('Total: 0');
+        await expect(container(page)).toHaveAttribute('data-curtain-active', 'true');
+    });
 });

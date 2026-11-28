@@ -13,8 +13,9 @@
 import { describe, expect, it } from 'vitest';
 import { resolveConflicts, type SettingTrigger } from '../core/settings/conflicts';
 import { normalizeSettings } from '../core/settings/normalize';
-import { applyPreset, detectPreset, restorePreset } from '../core/settings/presets';
+import { applyPreset, detectPreset, restorePreset, restorePresetForMode } from '../core/settings/presets';
 import { createDefaultSettings, type SettingsV2 } from '../core/settings/schema';
+import type { AppMode } from '../core/types/clinical';
 
 type TemplateName = 'occlusion' | 'binocular' | 'peripheral' | 'blitz' | 'flicker';
 
@@ -372,6 +373,78 @@ describe('restorePreset', () => {
         restorePreset(settings);
 
         expect(settings).toEqual(snapshot);
+    });
+});
+
+// ======================= restorePresetForMode =======================
+
+/**
+ * `main:src/store.ts → loadSettings` applies the template only on the Gabor branch.
+ * A stereogram boot pins `anaglyph` (RDS needs 3D) and the synoptophore keeps the
+ * stored tree; restoring the occlusion template in either mode would silently turn
+ * the 3D split off in memory and in every session saved afterwards.
+ */
+describe('restorePresetForMode: boot semantics of loadSettings', () => {
+    const clone = (): SettingsV2 => structuredClone(createDefaultSettings());
+
+    /** The occlusion card in storage, with the schema's `anaglyph=true` never restored. */
+    const stored = (): SettingsV2 => {
+        const settings = clone();
+        settings.gabor.preset = 'occlusion';
+        settings.hardware.anaglyph = true;
+        settings.gabor.fusionLock = true;
+        return settings;
+    };
+
+    it('applies the template when the app boots into Gabor', () => {
+        const result = restorePresetForMode(stored(), 'gabor');
+
+        expect(result.gabor.preset).toBe('occlusion');
+        expect(result.hardware.anaglyph).toBe(false);
+        expect(result.gabor.fusionLock).toBe(false);
+        expect(detectPreset(result)).toBe('occlusion');
+    });
+
+    it('pins anaglyph and leaves the template untouched when booting into RDS', () => {
+        const result = restorePresetForMode(stored(), 'rds');
+
+        expect(result.hardware.anaglyph).toBe(true);
+        // Not the Gabor branch: the card and its dependent flags stay as loaded.
+        expect(result.gabor.preset).toBe('occlusion');
+        expect(result.gabor.fusionLock).toBe(true);
+    });
+
+    it('pins anaglyph in RDS even when storage turned 3D off', () => {
+        const settings = stored();
+        settings.hardware.anaglyph = false;
+
+        expect(restorePresetForMode(settings, 'rds').hardware.anaglyph).toBe(true);
+    });
+
+    it('leaves the synoptophore tree exactly as loaded', () => {
+        const settings = stored();
+        const result = restorePresetForMode(settings, 'synoptophore');
+
+        expect(result).toBe(settings);
+        expect(result.hardware.anaglyph).toBe(true);
+        expect(result.gabor.preset).toBe('occlusion');
+        expect(result.gabor.fusionLock).toBe(true);
+    });
+
+    it('keeps a custom Gabor tree untouched, like restorePreset', () => {
+        const settings = stored();
+        settings.gabor.preset = 'custom';
+
+        expect(restorePresetForMode(settings, 'gabor')).toBe(settings);
+    });
+
+    it('covers every mode with the same input', () => {
+        const modes: AppMode[] = ['gabor', 'rds', 'synoptophore'];
+        for (const mode of modes) {
+            const result = restorePresetForMode(stored(), mode);
+            expect(result.gabor.preset).toBe('occlusion');
+            expect(result.hardware.anaglyph).toBe(mode === 'gabor' ? false : true);
+        }
     });
 });
 

@@ -28,6 +28,22 @@ test.describe('reactive shell: legacy settings sheet', () => {
         await expect(page.locator('#container')).toHaveAttribute('data-paused', 'false');
     });
 
+    test('boots into RDS and the synoptophore without clearing the 3D flag', async ({ page }) => {
+        // `main:loadSettings` restores the Gabor template only on the Gabor branch;
+        // booting into a 3D module must not flip `anaglyph` off behind the card.
+        for (const mode of ['rds', 'synoptophore']) {
+            await page.goto(`/?mode=${mode}`);
+            await openSheet(page);
+
+            await expect(activePill(page, 'select-anaglyph', 'true')).toHaveClass(/active/);
+            await expect(activePill(page, 'select-anaglyph', 'false')).not.toHaveClass(/active/);
+            // The stored card is untouched: it is not the Gabor branch.
+            await expect(
+                page.locator('#select-preset-mode .preset-card[data-value="occlusion"]')
+            ).toHaveClass(/active/);
+        }
+    });
+
     test('switches the interface language live and keeps it after reload', async ({ page }) => {
         await page.goto('/');
         await openSheet(page);

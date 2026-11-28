@@ -13,7 +13,7 @@ import { createRepositoryAdapter } from '../adapters/repository.adapter';
 import type { PatientProfile } from '../ports/repository.port';
 import type { SessionCore } from '../core/types/sessions';
 import { buildChart, type ChartKind, type ChartModel } from '../core/dashboard/progress-series';
-import { parseSessionsCsv, sessionsToCsv, type CsvImportError, type ImportedSession } from '../core/dashboard/session-csv';
+import { parseSessionsCsv, sessionsToCsv, type CsvImportError, type CsvVocabulary, type ImportedSession } from '../core/dashboard/session-csv';
 
 export type ProfileResult = 'ok' | 'empty' | 'exists' | 'last';
 
@@ -40,7 +40,7 @@ export interface DashboardFacade {
     clearHistory(): void;
     exportCsv(modeLabel: (protocol: string) => string): string;
     /** Parse only. Writes nothing, so the import can be refused after the fact. */
-    previewCsv(text: string): CsvPreview;
+    previewCsv(text: string, vocabulary?: CsvVocabulary): CsvPreview;
     /** The single write path of an import; the repository UPSERTs by session id. */
     applyImport(sessions: readonly ImportedSession[]): { imported: number };
 }
@@ -127,7 +127,7 @@ function createDashboard(): DashboardFacade {
             repository.saveSession({
                 sessionId: session.sessionId,
                 timestamp: session.timestamp,
-                protocol: session.protocol === 'gabor' ? 'custom' : session.protocol,
+                protocol: session.protocol === 'gabor' ? session.preset : session.protocol,
                 score: session.score,
                 total: session.total,
                 level: session.level,
@@ -156,8 +156,8 @@ function createDashboard(): DashboardFacade {
         return { imported: sessions.length };
     }
 
-    function previewCsv(text: string): CsvPreview {
-        return parseSessionsCsv(text);
+    function previewCsv(text: string, vocabulary?: CsvVocabulary): CsvPreview {
+        return parseSessionsCsv(text, vocabulary);
     }
 
     return {

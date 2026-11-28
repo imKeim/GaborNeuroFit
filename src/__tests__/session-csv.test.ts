@@ -169,3 +169,63 @@ describe('clinical session CSV', () => {
         expect(first).toEqual(second);
     });
 });
+
+/**
+ * `main:src/controller/dashboard.ts → parseAndImportCSV` read the compact preset
+ * label of the Mode column, so a report exported by the app kept its therapy after
+ * a round trip. The vocabulary is the same one export uses, passed by the app layer:
+ * the core never hardcodes a localized string.
+ */
+describe('clinical session CSV: Mode vocabulary', () => {
+    const LABELS: Record<string, string> = {
+        occlusion: '🩹 Повязка',
+        binocular: '🕶️ 3D Баланс',
+        peripheral: '🎯 3D Перифер.',
+        blitz: '⚡ Блиц',
+        flicker: '🌀 3D Фликкер',
+        custom: '⚙️ Ручной',
+        rds: '🧊 Стереограмма',
+        synoptophore: '🧲 Вергенция',
+    };
+
+    const labelled: CsvVocabulary = {
+        modeLabel: (protocol) => LABELS[protocol] ?? protocol,
+        protocolForLabel: (label) => Object.keys(LABELS).find((protocol) => LABELS[protocol] === label) ?? null,
+    };
+
+    const withPreset = (preset: GaborSession['protocol']): GaborSession => ({ ...gabor, id: `g_${preset}`, protocol: preset });
+
+    it.each(['occlusion', 'binocular', 'peripheral', 'blitz', 'flicker', 'custom'] as const)(
+        'restores the %s preset from its compact label',
+        (preset) => {
+            const result = parseSessionsCsv(sessionsToCsv([withPreset(preset)], labelled), labelled);
+
+            expect(result.error).toBeNull();
+            expect(result.sessions[0]).toMatchObject({ protocol: 'gabor', preset, score: 7, total: 10 });
+        }
+    );
+
+    it('restores the RDS and synoptophore protocols from their labels', () => {
+        const result = parseSessionsCsv(sessionsToCsv([rds, synop], labelled), labelled);
+
+        expect(result.sessions.map((session) => session.protocol)).toEqual(['rds', 'synoptophore']);
+    });
+
+    it('keeps the label on export and returns an unknown label to the column inference', () => {
+        const csv = sessionsToCsv([withPreset('blitz')], labelled);
+        expect(csv).toContain('⚡ Блиц');
+
+        // A foreign exporter named the mode something the vocabulary does not know:
+        // the modality still comes from the columns, the preset becomes custom.
+        const foreign = csv.replace('⚡ Блиц', 'OCCLUDER');
+        const result = parseSessionsCsv(foreign, labelled);
+        expect(result.sessions[0]).toMatchObject({ protocol: 'gabor', preset: 'custom' });
+    });
+
+    it('produces a stable identifier that includes the preset', () => {
+        const occlusion = parseSessionsCsv(sessionsToCsv([withPreset('occlusion')], labelled), labelled).sessions[0];
+        const blitz = parseSessionsCsv(sessionsToCsv([withPreset('blitz')], labelled), labelled).sessions[0];
+
+        expect(occlusion.sessionId).not.toBe(blitz.sessionId);
+    });
+});

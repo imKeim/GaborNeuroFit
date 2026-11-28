@@ -7,7 +7,7 @@
  * @license GNU GPL v3
  */
 
-import type { GaborPreset } from '../types/clinical';
+import type { GaborPreset, AppMode } from '../types/clinical';
 import { normalizeSettings } from './normalize';
 import type { SettingsV2 } from './schema';
 
@@ -141,6 +141,22 @@ export function applyPreset(settings: SettingsV2, preset: GaborPreset): Settings
  */
 export function restorePreset(settings: SettingsV2): SettingsV2 {
     return settings.gabor.preset === 'custom' ? settings : applyPreset(settings, settings.gabor.preset);
+}
+
+/**
+ * Template application at boot, mirroring `main:src/store.ts → loadSettings`: the
+ * preset is restored only on the Gabor branch. A stereogram boot pins `anaglyph`
+ * (entering RDS does the same, because 3D is not optional there), and the
+ * synoptophore keeps the stored tree untouched. Applying the Gabor template in
+ * either mode used to clear `anaglyph` in memory and in every saved session while
+ * the interface showed a 3D module.
+ */
+export function restorePresetForMode(settings: SettingsV2, mode: AppMode): SettingsV2 {
+    if (mode === 'rds') {
+        return settings.hardware.anaglyph ? settings : { ...settings, hardware: { ...settings.hardware, anaglyph: true } };
+    }
+    if (mode === 'gabor') return restorePreset(settings);
+    return settings;
 }
 
 /**

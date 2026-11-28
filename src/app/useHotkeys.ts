@@ -34,6 +34,17 @@ function isTextEntry(target: EventTarget | null): boolean {
     return false;
 }
 
+/**
+ * `main:src/ui/controls.ts:353-357`: a focused button other than the primary
+ * trigger keeps its native Space/Enter activation. Starting a trial from under a
+ * focused HUD control would mean the button never fires and the shell acts behind
+ * the user's back.
+ */
+function isFocusedButtonOtherThanStart(): boolean {
+    const active = document.activeElement;
+    return active instanceof HTMLButtonElement && active.id !== 'btn-start';
+}
+
 export function useHotkeys(actions: HotkeyActions): void {
     const onKeyDown = (event: KeyboardEvent): void => {
         if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -76,6 +87,9 @@ export function useHotkeys(actions: HotkeyActions): void {
         }
 
         if (key === ' ' || key === 'enter') {
+            // The focused button activates itself; `#btn-start` needs the explicit
+            // path because `preventDefault` suppresses its native click.
+            if (isFocusedButtonOtherThanStart()) return;
             event.preventDefault();
             actions.primary();
         }

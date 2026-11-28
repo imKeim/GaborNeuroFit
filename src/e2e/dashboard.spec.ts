@@ -114,6 +114,46 @@ const openDashboard = async (page: Page): Promise<void> => {
     await expect(page.locator('#stats-modal')).toBeVisible();
 };
 
+/** Seeds a multi-patient database; the single-profile `seed` above cannot. */
+const seedProfiles = async (
+    page: Page,
+    profiles: { id: string; name: string }[],
+    active: string,
+    sessions: unknown[] = []
+): Promise<void> => {
+    await page.addInitScript(
+        ({ patients, activeId, storedSessions, settings }) => {
+            localStorage.setItem('gabor_lang', 'ru');
+            localStorage.setItem('gabor_db_profiles', JSON.stringify(patients));
+            localStorage.setItem('gabor_db_active_uid', activeId);
+            localStorage.setItem('gabor_db_sessions', JSON.stringify(storedSessions));
+            localStorage.setItem('gnf.settings.v2', JSON.stringify(settings));
+        },
+        {
+            patients: profiles.map((patient, index) => ({ ...patient, createdAt: EPOCH + index })),
+            activeId: active,
+            storedSessions: sessions,
+            settings: {
+                version: 2,
+                system: { mode: 'gabor', lang: 'ru', muted: true, monoAudio: false },
+                gabor: { timerLimitMinutes: 0 },
+            },
+        }
+    );
+};
+
+/** The persisted sessions, straight from the database the dashboard and CSV read. */
+const storedSessions = (page: Page): Promise<Record<string, unknown>[]> =>
+    page.evaluate(() => JSON.parse(localStorage.getItem('gabor_db_sessions') ?? '[]'));
+
+/** The reference build pulses the idle trigger, so a plain click never stabilises. */
+const clickStart = (page: Page) => page.locator('#btn-start').click({ force: true });
+
+/** Dashboard fixtures boot in Russian; the HUD labels follow the dictionary. */
+const REFLASH = /Re-Flash|Повторить вспышку/;
+const NEXT_FLASH = /Next Flash|Далее вспышка/;
+const totals = (value: number) => new RegExp(`Total: ${value}|Всего: ${value}\\b`);
+
 type ImportFile = string | { name: string; mimeType: string; buffer: Buffer };
 
 /**
@@ -454,6 +494,120 @@ test.describe('reactive shell: legacy patient dashboard', () => {
         });
         await expect(page.locator('#leaderboard-list .leaderboard-item')).toHaveCount(2);
         expect(await summaries()).toEqual(english);
+    });
+
+    test('switching the patient resets the live run into the new profile', async ({ page }) => {
+        const patientA = { id: 'usr_a', name: 'Пациент А' };
+        const patientB = { id: 'usr_b', name: 'Пациент Б' };
+        await seedProfiles(page, [patientA, patientB], patientA.id);
+
+        await page.goto('/');
+
+        // One attempt is answered for A, then the sheet is opened from the next trial.
+        await clickStart(page);
+        await expect(page.locator('#btn-start')).toHaveText(REFLASH, { timeout: 4000 });
+        await page.click('#btn-left');
+        await expect(page.locator('#score-text')).toContainText(totals(1));
+        await expect(page.locator('#btn-start')).toHaveText(REFLASH, { timeout: 6000 });
+
+        // A profile switch must not carry A's running trial into B's record.
+        await page.click('#btn-stats');
+        await page.selectOption('#select-active-profile', patientB.id);
+        await expect(page.locator('#score-text')).toContainText(totals(0));
+        await page.click('#btn-close-stats');
+
+        await clickStart(page);
+        await expect(page.locator('#btn-start')).toHaveText(REFLASH, { timeout: 4000 });
+        await page.click('#btn-left');
+        await expect(page.locator('#score-text')).toContainText(totals(1));
+
+        const rows = await storedSessions(page);
+        const forA = rows.filter((row) => row.userId === patientA.id);
+        const forB = rows.filter((row) => row.userId === patientB.id);
+        expect(forA).toHaveLength(1);
+        expect(forA[0].total).toBe(1);
+        expect(forB).toHaveLength(1);
+        // B's row is a fresh block: A's answered trial was not re-scored for B.
+        expect(forB[0].total).toBe(1);
+    });
+
+    test('keeps one history row per live block and accumulates its totals', async ({ page }) => {
+        await seed(page, []);
+        await page.goto('/');
+
+        await clickStart(page);
+        await expect(page.locator('#btn-start')).toHaveText(REFLASH, { timeout: 4000 });
+        await page.click('#btn-left');
+        await expect(page.locator('#btn-start')).toHaveText(NEXT_FLASH, { timeout: 3000 });
+
+        await expect(page.locator('#btn-start')).toHaveText(REFLASH, { timeout: 6000 });
+        await page.click('#btn-left');
+        await expect(page.locator('#score-text')).toContainText(totals(2));
+
+        // Two attempts, one session: the repository UPSERTs the rotated-at-reset id.
+        const rows = await storedSessions(page);
+        expect(rows).toHaveLength(1);
+        expect(rows[0].total).toBe(2);
+
+        // The dashboard treats the block as one row, exactly like CSV and the chart.
+        await page.click('#btn-stats');
+        await expect(page.locator('#leaderboard-list .leaderboard-item')).toHaveCount(1);
+    });
+
+    test('keeps the Gabor preset through export and import', async ({ page }) => {
+        await seed(page, [gabor('g1', 1, 55, 6), { ...gabor('g2', 2, 45, 8), protocol: 'blitz' }]);
+        await openDashboard(page);
+
+        const downloadPromise = page.waitForEvent('download');
+        await page.click('#btn-export-csv');
+        const path = await (await downloadPromise).path();
+        const csv = await fs.readFile(path as string, 'utf8');
+        expect(csv).toContain('Повязка');
+        expect(csv).toContain('Блиц');
+
+        // Into an empty history, so the labels after the import are the imported ones.
+        await page.click('#btn-clear-history');
+        await page.click('#btn-confirm-yes');
+        await expect(page.locator('#leaderboard-list')).toContainText('История пуста');
+
+        await importAccepted(page, path as string, 2);
+        const rows = page.locator('#leaderboard-list .leaderboard-item');
+        await expect(rows).toHaveCount(2);
+        await expect(page.locator('#leaderboard-list')).toContainText('Блиц');
+        await expect(page.locator('#leaderboard-list')).toContainText('Повязка');
+        await expect(page.locator('#leaderboard-list')).not.toContainText('Ручной');
+    });
+
+    test('renders a profile name as text, never as markup', async ({ page }) => {
+        const hostile = {
+            id: 'usr_xss',
+            name: 'Ann <b>Bold</b> & <img src=x onerror="window.__profileInjected = true">',
+        };
+        await seedProfiles(page, [hostile, { id: 'usr_other', name: 'Второй' }], hostile.id);
+        await page.goto('/');
+        await page.click('#btn-stats');
+
+        // A duplicate name speaks the name back: the alert must show it literally.
+        await page.fill('#input-new-profile', hostile.name);
+        await page.click('#btn-add-profile');
+        const alert = page.locator('#custom-alert-text');
+        await expect(page.locator('#custom-alert-modal')).toHaveClass(/modal-open/);
+        await expect(alert).toHaveText(`Профиль пациента с именем "${hostile.name}" уже существует!`);
+        await expect(alert.locator('b')).toHaveCount(0);
+        await expect(alert.locator('img')).toHaveCount(0);
+        expect(await page.evaluate(() => (window as unknown as Record<string, unknown>).__profileInjected)).toBeUndefined();
+
+        await page.click('#btn-close-custom-alert');
+
+        // The confirmation of the deletion repeats the same user data in its body.
+        await page.click('#btn-delete-profile');
+        const confirm = page.locator('#custom-confirm-text');
+        await expect(page.locator('#custom-confirm-modal')).toHaveClass(/modal-open/);
+        await expect(confirm).toContainText(hostile.name);
+        await expect(confirm.locator('b')).toHaveCount(0);
+        await expect(confirm.locator('img')).toHaveCount(0);
+        expect(await page.evaluate(() => (window as unknown as Record<string, unknown>).__profileInjected)).toBeUndefined();
+        await page.click('#btn-confirm-no');
     });
 
     test('opens the clinical handbook', async ({ page }) => {

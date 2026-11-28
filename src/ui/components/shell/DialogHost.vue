@@ -26,6 +26,11 @@ const confirmRoot = ref<HTMLElement | null>(null)
  * `main` rewrites the one node of each kind and never clears it on close: the last
  * text and its parsed emoji stay in the closed node. Keeping them here reproduces
  * that, so a closed dialog looks the same in a DOM snapshot as in the reference.
+ *
+ * The title and the body are text, never markup: the body interpolates a profile
+ * name typed by the clinician, and `main`'s `innerHTML` would have rendered it as
+ * HTML (`Ann <b>Bold</b>` became bold, `<img onerror>` ran). Only the handbook and
+ * the `help*` dictionary entries are trusted HTML.
  */
 const lastAlert = ref<{ title: string; text: string } | null>(null)
 const lastConfirm = ref<{ title: string; text: string; yes: string; no: string } | null>(null)
@@ -104,9 +109,9 @@ watch(
     tabindex="-1"
   >
     <div class="modal-content modal-content--compact">
-      <h2 id="custom-alert-title" class="modal-title--compact" :style="{ color: alertColor() }" v-html="alertTitle()"></h2>
+      <h2 id="custom-alert-title" class="modal-title--compact" :style="{ color: alertColor() }">{{ alertTitle() }}</h2>
       <div class="modal-scroll-body modal-scroll-body--compact">
-        <p id="custom-alert-text" style="margin: 0;" v-html="alertText()"></p>
+        <p id="custom-alert-text" style="margin: 0;">{{ alertText() }}</p>
       </div>
       <button type="button" id="btn-close-custom-alert" class="close-btn close-btn--compact" @click="session.resolveDialog(true)">OK</button>
     </div>
@@ -125,9 +130,9 @@ watch(
     tabindex="-1"
   >
     <div class="modal-content modal-content--compact">
-      <h2 id="custom-confirm-title" class="modal-title--compact" :style="{ color: confirmColor() }" v-html="confirmTitle()"></h2>
+      <h2 id="custom-confirm-title" class="modal-title--compact" :style="{ color: confirmColor() }">{{ confirmTitle() }}</h2>
       <div class="modal-scroll-body modal-scroll-body--compact">
-        <p id="custom-confirm-text" style="margin: 0;" v-html="confirmText()"></p>
+        <p id="custom-confirm-text" style="margin: 0;">{{ confirmText() }}</p>
       </div>
       <div class="confirm-btn-group">
         <button type="button" id="btn-confirm-yes" class="close-btn confirm-btn-yes" data-i18n="confirmYes" @click="session.resolveDialog(true)">{{ confirmYes() }}</button>

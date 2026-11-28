@@ -11,7 +11,7 @@
  * @license GNU GPL v3
  */
 
-import type { EyeSide } from '../types/clinical';
+import type { EyeSide, GaborPreset } from '../types/clinical';
 import type { GaborSession, RdsSession, SessionCore, SynoptophoreSession } from '../types/sessions';
 import { parseCSV, serializeCSV } from '../io/csv';
 
@@ -91,12 +91,24 @@ export interface CsvImportResult {
 export interface CsvVocabulary {
     /** Localized protocol label written into the Mode column. */
     readonly modeLabel: (protocol: string) => string;
+    /**
+     * Reverse of {@link CsvVocabulary.modeLabel}, supplied by the app layer because
+     * the labels live in i18n. `main:parseAndImportCSV` read the Mode column back,
+     * so a report exported by the app kept its therapy through a round trip; without
+     * it every Gabor row would degrade to `custom`.
+     */
+    readonly protocolForLabel?: (label: string) => string | null;
 }
+
+/** Gabor protocols carried by {@link ImportedSession.preset}. */
+const GABOR_PRESETS: readonly GaborPreset[] = ['occlusion', 'binocular', 'peripheral', 'blitz', 'flicker', 'custom'];
 
 export interface ImportedSession {
     readonly sessionId: string;
     readonly timestamp: number;
     readonly protocol: 'gabor' | 'rds' | 'synoptophore';
+    /** Gabor preset recovered from the Mode column; `custom` for the other modalities. */
+    readonly preset: GaborPreset;
     readonly score: number;
     readonly total: number;
     readonly level: number;
@@ -202,8 +214,12 @@ function resolveColumns(headers: readonly string[]): Map<string, number> | null 
  * headers, the legacy English spelling and the exact legacy Russian vocabulary;
  * refuses any other schema and skips rows without a parseable date or without the
  * minimum data for a modality (as `main` did) rather than inventing a session.
+ *
+ * When the app supplies {@link CsvVocabulary.protocolForLabel}, the Mode cell names
+ * the protocol and the Gabor preset. An unknown label falls back to the column
+ * inference, exactly like a foreign exporter that never knew the vocabulary.
  */
-export function parseSessionsCsv(text: string): CsvImportResult {
+export function parseSessionsCsv(text: string, vocabulary?: CsvVocabulary): CsvImportResult {
     const rows = parseCSV(text.replace(/^\uFEFF/, ''));
     if (rows.length === 0 || rows[0].every((cell) => cell === '')) return { sessions: [], error: 'empty' };
 
@@ -229,11 +245,34 @@ export function parseSessionsCsv(text: string): CsvImportResult {
 
         const synopX = cell(row, 'Synop Deviation X (px)');
         const rdsSize = cell(row, 'RDS Dot Size (px)');
+
+        /** The modality still needs its own data, whatever the Mode cell claims. */
+        const hasCoreData = (protocol: ImportedSession['protocol']): boolean =>
+            protocol === 'synoptophore'
+                ? synopX !== ''
+                : protocol === 'rds'
+                  ? rdsSize !== ''
+                  : cellScore !== '' && cellContrast !== '';
+
         // Gabor is the fallback only for a row that carries both of its core values,
         // so a truncated line cannot become a 0/0 session with default contrast.
-        const protocol: ImportedSession['protocol'] | null =
+        const inferred: ImportedSession['protocol'] | null =
             synopX !== '' ? 'synoptophore' : rdsSize !== '' ? 'rds' : cellScore !== '' && cellContrast !== '' ? 'gabor' : null;
+
+        const labelledRaw = vocabulary?.protocolForLabel?.(cell(row, 'Mode')) ?? null;
+        const labelledProtocol: ImportedSession['protocol'] | null =
+            labelledRaw === 'rds' || labelledRaw === 'synoptophore'
+                ? labelledRaw
+                : labelledRaw !== null && GABOR_PRESETS.includes(labelledRaw as GaborPreset)
+                  ? 'gabor'
+                  : null;
+
+        const protocol =
+            labelledProtocol !== null && hasCoreData(labelledProtocol) ? labelledProtocol : inferred;
         if (protocol === null) continue;
+
+        const preset: GaborPreset =
+            protocol === 'gabor' && labelledProtocol === 'gabor' ? (labelledRaw as GaborPreset) : 'custom';
 
         const contrastRaw = cellContrast.replace('%', '');
         const contrast = contrastRaw === '' ? 0.5 : (Number.parseInt(contrastRaw, 10) || 50) / 100;
@@ -249,12 +288,13 @@ export function parseSessionsCsv(text: string): CsvImportResult {
         const outcomeRaw = cell(row, 'Outcome').toLowerCase();
 
         const rdsDisparity = rdsSize === '' ? null : Number.parseInt(cell(row, 'RDS Disparity (px)'), 10) || null;
-        const id = `imported_${timestamp}_${protocol}_${score}_${total}_${rdsDisparity ?? 0}`;
+        const id = `imported_${timestamp}_${protocol}_${preset}_${score}_${total}_${rdsDisparity ?? 0}`;
 
         sessions.push({
             sessionId: id,
             timestamp,
             protocol,
+            preset,
             score,
             total,
             level: Number.parseInt(cell(row, 'Gabor Stage'), 10) || 1,
