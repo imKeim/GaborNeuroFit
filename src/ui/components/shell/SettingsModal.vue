@@ -161,8 +161,12 @@ function setCrowding(patch: Partial<SettingsV2['gabor']['crowding']>, trigger: S
   setGabor({ crowding: { ...settings.value.gabor.crowding, ...patch } }, trigger)
 }
 
-function setSynop(patch: Partial<SettingsV2['synop']>): void {
-  update({ ...settings.value, synop: { ...settings.value.synop, ...patch } })
+/**
+ * The synoptophore locks are the same class of exclusive pair, so they go through
+ * the resolver too: the lock switched on last wins, everything else is copied.
+ */
+function setSynop(patch: Partial<SettingsV2['synop']>, trigger: SettingTrigger = null): void {
+  update(resolveConflicts({ ...settings.value, synop: { ...settings.value.synop, ...patch } }, trigger))
 }
 
 function setRds(patch: Partial<SettingsV2['rds']>, trigger: SettingTrigger = null): void {
@@ -619,8 +623,8 @@ function setRds(patch: Partial<SettingsV2['rds']>, trigger: SettingTrigger = nul
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
                                 <span class="settings-label" data-i18n="lblSettingSynopLockY">{{ t('lblSettingSynopLockY') }}</span>
                                 <div id="select-synop-lock-y" class="pill-group" style="max-width: 45%;">
-                                    <button type="button" class="pill-btn" data-value="true" :class="{ active: isActive(settings.synop.lockVertical, 'true') }" @click="setSynop({ lockVertical: true })" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
-                                    <button type="button" class="pill-btn" data-value="false" :class="{ active: isActive(settings.synop.lockVertical, 'false') }" @click="setSynop({ lockVertical: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
+                                    <button type="button" class="pill-btn" data-value="true" :class="{ active: isActive(settings.synop.lockVertical, 'true') }" @click="setSynop({ lockVertical: true }, 'synopLockY')" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
+                                    <button type="button" class="pill-btn" data-value="false" :class="{ active: isActive(settings.synop.lockVertical, 'false') }" @click="setSynop({ lockVertical: false }, 'synopLockY')" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
                             </div>
                             <span class="settings-help" data-i18n-html="helpSynopLockY" v-html="t('helpSynopLockY')"></span>
@@ -629,8 +633,8 @@ function setRds(patch: Partial<SettingsV2['rds']>, trigger: SettingTrigger = nul
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
                                 <span class="settings-label" data-i18n="lblSettingSynopLockX">{{ t('lblSettingSynopLockX') }}</span>
                                 <div id="select-synop-lock-x" class="pill-group" style="max-width: 45%;">
-                                    <button type="button" class="pill-btn" data-value="true" :class="{ active: isActive(settings.synop.lockHorizontal, 'true') }" @click="setSynop({ lockHorizontal: true })" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
-                                    <button type="button" class="pill-btn" data-value="false" :class="{ active: isActive(settings.synop.lockHorizontal, 'false') }" @click="setSynop({ lockHorizontal: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
+                                    <button type="button" class="pill-btn" data-value="true" :class="{ active: isActive(settings.synop.lockHorizontal, 'true') }" @click="setSynop({ lockHorizontal: true }, 'synopLockX')" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
+                                    <button type="button" class="pill-btn" data-value="false" :class="{ active: isActive(settings.synop.lockHorizontal, 'false') }" @click="setSynop({ lockHorizontal: false }, 'synopLockX')" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
                             </div>
                             <span class="settings-help" data-i18n-html="helpSynopLockX" v-html="t('helpSynopLockX')"></span>

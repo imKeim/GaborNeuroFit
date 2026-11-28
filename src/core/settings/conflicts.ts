@@ -23,15 +23,21 @@ export type SettingTrigger =
     | 'flicker'
     | 'rdsRandomizeVertical'
     | 'rdsIsFloating'
+    | 'synopLockY'
+    | 'synopLockX'
     | null;
 
 /**
- * Resolves the three mutually exclusive pairs the way `main` did:
+ * Resolves the four mutually exclusive pairs the way `main` did:
  * - Crowding (flankers) and peripheral capture never run together; the control
  *   that was switched on wins, otherwise crowding is the one that yields.
  * - 10 Hz flicker requires a permanent patch, so it pins Static; switching Static
  *   off therefore switches Flicker off too.
  * - RDS vertical randomization and floating pursuit are exclusive the same way.
+ * - Only one Synoptophore axis may be locked; the lock switched on last wins, so
+ *   with the horizontal lock on, switching the vertical lock on releases the
+ *   horizontal one instead of leaving the click dead. Without a lock trigger the
+ *   `normalizeSettings` rule applies: the vertical lock yields.
  */
 export function resolveConflicts(settings: SettingsV2, trigger: SettingTrigger): SettingsV2 {
     const gabor = settings.gabor;
@@ -43,6 +49,8 @@ export function resolveConflicts(settings: SettingsV2, trigger: SettingTrigger):
     let flicker = gabor.flicker;
     let randomizeVertical = rds.randomizeVertical;
     let floating = rds.floating;
+    let lockVertical = settings.synop.lockVertical;
+    let lockHorizontal = settings.synop.lockHorizontal;
 
     if (trigger === 'peripheral') {
         if (peripheral) crowding = false;
@@ -68,6 +76,14 @@ export function resolveConflicts(settings: SettingsV2, trigger: SettingTrigger):
         floating = false;
     }
 
+    if (trigger === 'synopLockY') {
+        if (lockVertical) lockHorizontal = false;
+    } else if (trigger === 'synopLockX') {
+        if (lockHorizontal) lockVertical = false;
+    } else if (lockVertical && lockHorizontal) {
+        lockVertical = false;
+    }
+
     return {
         ...settings,
         gabor: {
@@ -82,6 +98,7 @@ export function resolveConflicts(settings: SettingsV2, trigger: SettingTrigger):
                 dynamic: crowding ? gabor.crowding.dynamic : false,
             },
         },
+        synop: { ...settings.synop, lockVertical, lockHorizontal },
         rds: { ...rds, randomizeVertical, floating },
     };
 }

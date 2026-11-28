@@ -12,6 +12,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { resolveConflicts, type SettingTrigger } from '../core/settings/conflicts';
+import { normalizeSettings } from '../core/settings/normalize';
 import { applyPreset, detectPreset, restorePreset } from '../core/settings/presets';
 import { createDefaultSettings, type SettingsV2 } from '../core/settings/schema';
 
@@ -564,6 +565,74 @@ describe('resolveConflicts: RDS vertical randomization and floating pursuit', ()
     });
 });
 
+describe('resolveConflicts: synoptophore axis locks', () => {
+    const bothLocks = (): SettingsV2 =>
+        state((s) => {
+            s.synop.lockVertical = true;
+            s.synop.lockHorizontal = true;
+        });
+
+    it('clears the horizontal lock when the vertical lock is the trigger', () => {
+        const result = resolveConflicts(bothLocks(), 'synopLockY');
+
+        expect(result.synop.lockVertical).toBe(true);
+        expect(result.synop.lockHorizontal).toBe(false);
+    });
+
+    it('clears the vertical lock when the horizontal lock is the trigger', () => {
+        const result = resolveConflicts(bothLocks(), 'synopLockX');
+
+        expect(result.synop.lockHorizontal).toBe(true);
+        expect(result.synop.lockVertical).toBe(false);
+    });
+
+    it('leaves the horizontal lock alone when the vertical trigger switched it off', () => {
+        const settings = state((s) => {
+            s.synop.lockVertical = false;
+            s.synop.lockHorizontal = true;
+        });
+        const result = resolveConflicts(settings, 'synopLockY');
+
+        expect(result.synop.lockVertical).toBe(false);
+        expect(result.synop.lockHorizontal).toBe(true);
+    });
+
+    it('leaves the vertical lock alone when the horizontal trigger switched it off', () => {
+        const settings = state((s) => {
+            s.synop.lockVertical = true;
+            s.synop.lockHorizontal = false;
+        });
+        const result = resolveConflicts(settings, 'synopLockX');
+
+        expect(result.synop.lockVertical).toBe(true);
+        expect(result.synop.lockHorizontal).toBe(false);
+    });
+
+    it('falls back to the normalize rule when there is no lock trigger', () => {
+        expect(resolveConflicts(bothLocks(), null).synop).toMatchObject({ lockVertical: false, lockHorizontal: true });
+        expect(resolveConflicts(bothLocks(), 'static').synop).toMatchObject({ lockVertical: false, lockHorizontal: true });
+        expect(resolveConflicts(bothLocks(), 'synopLockX').synop).toEqual(normalizeSettings(bothLocks()).synop);
+    });
+
+    it('keeps the lock fallback identical to normalizeSettings for every trigger', () => {
+        const fallback = normalizeSettings(bothLocks()).synop;
+        for (const trigger of ['peripheral', 'rdsIsFloating', 'flicker'] as const) {
+            expect(resolveConflicts(bothLocks(), trigger).synop).toEqual(fallback);
+        }
+    });
+
+    it('leaves the other synoptophore fields untouched', () => {
+        const settings = bothLocks();
+        settings.synop.pullSpeed = 1500;
+        settings.synop.lazyGrid = true;
+        settings.synop.strongGrid = true;
+        settings.synop.flicker = true;
+        const result = resolveConflicts(settings, 'synopLockY');
+
+        expect(result.synop).toMatchObject({ pullSpeed: 1500, lazyGrid: true, strongGrid: true, flicker: true });
+    });
+});
+
 describe('resolveConflicts: purity', () => {
     const triggers: SettingTrigger[] = [
         null,
@@ -573,6 +642,8 @@ describe('resolveConflicts: purity', () => {
         'flicker',
         'rdsRandomizeVertical',
         'rdsIsFloating',
+        'synopLockY',
+        'synopLockX',
     ];
 
     it('never mutates its input and always returns a new tree', () => {
@@ -595,10 +666,11 @@ describe('resolveConflicts: purity', () => {
             expect(result.gabor).not.toBe(settings.gabor);
             expect(result.gabor.crowding).not.toBe(settings.gabor.crowding);
             expect(result.rds).not.toBe(settings.rds);
+            expect(result.synop).not.toBe(settings.synop);
         }
     });
 
-    it('leaves fields outside the three conflict pairs untouched', () => {
+    it('leaves fields outside the conflict pairs untouched', () => {
         const settings = state((s) => {
             s.gabor.startLevel = 4;
             s.gabor.flashDuration = '350';

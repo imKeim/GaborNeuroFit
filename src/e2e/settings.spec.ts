@@ -409,19 +409,30 @@ test.describe('reactive shell: legacy settings sheet', () => {
         await page.click('#accordion-header-5');
         await expect(page.locator('#accordion-content-5')).toBeVisible();
 
-        const lazyOff = activePill(page, 'select-synop-lazy-grid', 'false');
-        await lazyOff.click();
-        await expect(lazyOff).toHaveClass(/active/);
+        const lazyOn = activePill(page, 'select-synop-lazy-grid', 'true');
+        await lazyOn.click();
+        await expect(lazyOn).toHaveClass(/active/);
+        await expect(activePill(page, 'select-synop-lazy-grid', 'false')).not.toHaveClass(/active/);
         await activePill(page, 'select-synop-strong-grid', 'true').click();
         await activePill(page, 'select-synop-flicker', 'true').click();
 
-        // The core normalizes the both-true lock pair: horizontal wins, so the
-        // vertical pill drops back to Off even though it was clicked first.
+        // Only one axis may be locked, and the click that came last wins:
+        // horizontal on, then vertical on — horizontal drops to Off.
+        await activePill(page, 'select-synop-lock-x', 'true').click();
+        await expect(activePill(page, 'select-synop-lock-x', 'true')).toHaveClass(/active/);
         await activePill(page, 'select-synop-lock-y', 'true').click();
         await expect(activePill(page, 'select-synop-lock-y', 'true')).toHaveClass(/active/);
+        await expect(activePill(page, 'select-synop-lock-x', 'false')).toHaveClass(/active/);
+
+        // And the other direction: with the vertical lock on, horizontal wins.
         await activePill(page, 'select-synop-lock-x', 'true').click();
         await expect(activePill(page, 'select-synop-lock-x', 'true')).toHaveClass(/active/);
         await expect(activePill(page, 'select-synop-lock-y', 'false')).toHaveClass(/active/);
+
+        // Leave the vertical lock on for the reload check.
+        await activePill(page, 'select-synop-lock-y', 'true').click();
+        await expect(activePill(page, 'select-synop-lock-y', 'true')).toHaveClass(/active/);
+        await expect(activePill(page, 'select-synop-lock-x', 'false')).toHaveClass(/active/);
 
         await page.click('#btn-close-settings');
         await page.reload();
@@ -433,11 +444,11 @@ test.describe('reactive shell: legacy settings sheet', () => {
         await expect(activePill(page, 'select-target-size', '45')).toHaveClass(/active/);
 
         await page.click('#accordion-header-5');
-        await expect(activePill(page, 'select-synop-lazy-grid', 'false')).toHaveClass(/active/);
+        await expect(activePill(page, 'select-synop-lazy-grid', 'true')).toHaveClass(/active/);
         await expect(activePill(page, 'select-synop-strong-grid', 'true')).toHaveClass(/active/);
         await expect(activePill(page, 'select-synop-flicker', 'true')).toHaveClass(/active/);
-        await expect(activePill(page, 'select-synop-lock-x', 'true')).toHaveClass(/active/);
-        await expect(activePill(page, 'select-synop-lock-y', 'false')).toHaveClass(/active/);
+        await expect(activePill(page, 'select-synop-lock-y', 'true')).toHaveClass(/active/);
+        await expect(activePill(page, 'select-synop-lock-x', 'false')).toHaveClass(/active/);
     });
 
     test('binds the stereogram pills and keeps them after reload', async ({ page }) => {
@@ -461,6 +472,13 @@ test.describe('reactive shell: legacy settings sheet', () => {
         await activePill(page, 'select-rds-dynamic', 'false').click();
         await expect(activePill(page, 'select-rds-dynamic', 'false')).toHaveClass(/active/);
 
+        // The floating speed is only reachable while floating is on, and it has
+        // to survive the reload next to the flag that un-dims it.
+        await activePill(page, 'select-rds-floating', 'true').click();
+        await expect(activePill(page, 'select-rds-floating', 'true')).toHaveClass(/active/);
+        await activePill(page, 'select-rds-float-speed', 'fast').click();
+        await expect(activePill(page, 'select-rds-float-speed', 'fast')).toHaveClass(/active/);
+
         await page.click('#btn-close-settings');
         await page.reload();
         await openSheet(page);
@@ -474,6 +492,8 @@ test.describe('reactive shell: legacy settings sheet', () => {
         await page.click('#accordion-header-6');
         await expect(activePill(page, 'select-rds-permanent-cross', 'false')).toHaveClass(/active/);
         await expect(activePill(page, 'select-rds-dynamic', 'false')).toHaveClass(/active/);
+        await expect(activePill(page, 'select-rds-floating', 'true')).toHaveClass(/active/);
+        await expect(activePill(page, 'select-rds-float-speed', 'fast')).toHaveClass(/active/);
     });
 
     test('dims and disables the floating-speed row until floating is on', async ({ page }) => {
