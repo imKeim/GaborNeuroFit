@@ -330,6 +330,9 @@ rds:                 trigger 'rdsRandomizeVertical' && randomizeVertical → flo
 - Данные остаются из `dashboard` в `useSession()`: профили, сессии по режимам, активный профиль.
 - Разметка: `#stats-modal` целиком, включая `#select-active-profile`, `#form-add-profile`, `#btn-delete-profile`, `#btn-export-csv`, `#btn-import-csv`, `#btn-clear-history`, табы `#tab-gabor|synop|rds`, контейнеры графиков и лидерборды.
 - График: `main` рисует SVG в `#progress-chart-container`; порт функции переносится в `src/ui/charts/progress-chart.ts` с сигнатурой `renderProgressChart(container: HTMLElement, points: { value: number }[], emptyText: string): void`.
+- Три графика: Gabor (контраст, `#progress-chart-container`), Synoptophore (призменные диоптрии, `#synop-chart-container`), RDS (диспаратность, `#rds-chart-container`) — порт рендереров из `main:src/ui/screen.ts:33-200`; структура SVG (линии, круги, подписи) обязана совпасть с эталоном.
+- Лидерборды: порт `updateLeaderboard` / `updateSynopLeaderboard` / `updateRdsLeaderboard` и `getCompactPresetLabel` из `main:src/ui/screen.ts:375-560`, тексты и форматирование — из словаря.
+- **R3:** до задачи 8 удаление профиля и очистка истории работают двухкликовым подтверждением, как в текущем шелле; задача 8 переводит их на `askConfirm`.
 
 **Шаги:**
 
