@@ -2,7 +2,8 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSession } from '../../../app/useSession'
-import { applyPreset } from '../../../core/settings/presets'
+import { resolveConflicts, type SettingTrigger } from '../../../core/settings/conflicts'
+import { applyPreset, detectPreset } from '../../../core/settings/presets'
 import type { SettingsV2 } from '../../../core/settings/schema'
 import type { GaborPreset } from '../../../core/types/clinical'
 import { parseEmoji } from '../../theme/twemoji'
@@ -104,9 +105,15 @@ function toggleAccordion(id: number): void {
   }, 220)
 }
 
-/** W3C a11y bridge of the reference build: Enter and Space activate the header. */
+/**
+ * W3C a11y bridge of the reference build: Enter and Space activate the header.
+ * A header dimmed by the reference (`pointer-events: none`) is a disabled control,
+ * so it swallows the keyboard too — the click can never reach it.
+ */
 function onAccordionKey(event: KeyboardEvent, id: number): void {
   if (event.key !== 'Enter' && event.key !== ' ') return
+  const header = event.currentTarget as HTMLElement | null
+  if (header?.style.pointerEvents === 'none') return
   event.preventDefault()
   toggleAccordion(id)
 }
@@ -118,7 +125,9 @@ function onPresetKey(event: KeyboardEvent, preset: GaborPreset): void {
   choosePreset(preset)
 }
 
+/** `main:src/controller/settings.ts:404`: an already active card is inert. */
 function choosePreset(preset: GaborPreset): void {
+  if (settings.value.gabor.preset === preset) return
   update(applyPreset(settings.value, preset))
 }
 
@@ -130,12 +139,25 @@ function setSystem(patch: Partial<SettingsV2['system']>): void {
   update({ ...settings.value, system: { ...settings.value.system, ...patch } })
 }
 
-function setGabor(patch: Partial<SettingsV2['gabor']>): void {
-  update({ ...settings.value, gabor: { ...settings.value.gabor, ...patch } })
+/**
+ * `main:src/controller/settings.ts → syncStateFromUI`: the touched control resolves
+ * its conflicts first, then the preset is re-derived from the resolved flags. The
+ * legacy guard is kept: a manual edit made inside `custom` never snaps back to a
+ * template, because `main` only re-detects while `presetMode !== 'custom'`.
+ */
+function withGaborChange(patch: Partial<SettingsV2['gabor']>, trigger: SettingTrigger): SettingsV2 {
+  const patched: SettingsV2 = { ...settings.value, gabor: { ...settings.value.gabor, ...patch } }
+  const resolved = resolveConflicts(patched, trigger)
+  if (mode.value !== 'gabor' || resolved.gabor.preset === 'custom') return resolved
+  return { ...resolved, gabor: { ...resolved.gabor, preset: detectPreset(resolved) } }
 }
 
-function setRds(patch: Partial<SettingsV2['rds']>): void {
-  update({ ...settings.value, rds: { ...settings.value.rds, ...patch } })
+function setGabor(patch: Partial<SettingsV2['gabor']>, trigger: SettingTrigger = null): void {
+  update(withGaborChange(patch, trigger))
+}
+
+function setRds(patch: Partial<SettingsV2['rds']>, trigger: SettingTrigger = null): void {
+  update(resolveConflicts({ ...settings.value, rds: { ...settings.value.rds, ...patch } }, trigger))
 }
 </script>
 
@@ -373,8 +395,8 @@ function setRds(patch: Partial<SettingsV2['rds']>): void {
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
                                 <span class="settings-label" data-i18n="lblSettingStatic">{{ t('lblSettingStatic') }}</span>
                                 <div id="select-static" class="pill-group" style="max-width: 45%;">
-                                    <button type="button" class="pill-btn" data-value="true" :class="{ active: isActive(gabor.static, 'true') }" @click="setGabor({ static: true })" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
-                                    <button type="button" class="pill-btn" data-value="false" :class="{ active: isActive(gabor.static, 'false') }" @click="setGabor({ static: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
+                                    <button type="button" class="pill-btn" data-value="true" :class="{ active: isActive(gabor.static, 'true') }" @click="setGabor({ static: true }, 'static')" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
+                                    <button type="button" class="pill-btn" data-value="false" :class="{ active: isActive(gabor.static, 'false') }" @click="setGabor({ static: false }, 'static')" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
                             </div>
                             <span class="settings-help" data-i18n-html="helpStatic" v-html="t('helpStatic')"></span>
@@ -383,8 +405,8 @@ function setRds(patch: Partial<SettingsV2['rds']>): void {
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
                                 <span class="settings-label" data-i18n="lblSettingFlicker">{{ t('lblSettingFlicker') }}</span>
                                 <div id="select-flicker" class="pill-group" style="max-width: 45%;" :style="{ pointerEvents: flickerRowEnabled ? 'auto' : 'none' }">
-                                    <button type="button" class="pill-btn" data-value="true" :class="{ active: isActive(gabor.flicker, 'true') }" :disabled="!flickerRowEnabled" @click="setGabor({ flicker: true })" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
-                                    <button type="button" class="pill-btn" data-value="false" :class="{ active: isActive(gabor.flicker, 'false') }" :disabled="!flickerRowEnabled" @click="setGabor({ flicker: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
+                                    <button type="button" class="pill-btn" data-value="true" :class="{ active: isActive(gabor.flicker, 'true') }" :disabled="!flickerRowEnabled" @click="setGabor({ flicker: true }, 'flicker')" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
+                                    <button type="button" class="pill-btn" data-value="false" :class="{ active: isActive(gabor.flicker, 'false') }" :disabled="!flickerRowEnabled" @click="setGabor({ flicker: false }, 'flicker')" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
                             </div>
                             <span class="settings-help" data-i18n-html="helpFlicker" v-html="t('helpFlicker')"></span>

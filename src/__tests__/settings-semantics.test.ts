@@ -1,0 +1,522 @@
+/**
+ * @file settings-semantics.test.ts
+ * @description Behaviour restored from `main:src/store.ts` (design decision 11):
+ * directional conflict resolution (`resolveConflicts`, legacy lines 361-390) and
+ * preset detection (`detectMatchingPreset`, legacy lines 576-584).
+ *
+ * The port is verbatim, so this file is the specification: one case per branch of
+ * the resolver and one case per field of every detection template. No thresholds,
+ * timings or staircase values are involved.
+ */
+
+import { describe, expect, it } from 'vitest';
+import { resolveConflicts, type SettingTrigger } from '../core/settings/conflicts';
+import { detectPreset } from '../core/settings/presets';
+import { createDefaultSettings, type SettingsV2 } from '../core/settings/schema';
+
+type TemplateName = 'occlusion' | 'binocular' | 'peripheral' | 'blitz' | 'flicker';
+
+const fresh = (): SettingsV2 => createDefaultSettings();
+
+/** Builds a tree, lets the test set the flags it cares about. */
+function state(init: (settings: SettingsV2) => void): SettingsV2 {
+    const settings = fresh();
+    init(settings);
+    return settings;
+}
+
+// ======================= detectPreset =======================
+
+/**
+ * Legacy fields flattened to `SettingsV2` names. `anaglyph` lives in `hardware`,
+ * `flankerDistance` in `gabor.crowding`, everything else in `gabor`.
+ */
+interface Shape {
+    stageAdvance: boolean;
+    flashDuration: SettingsV2['gabor']['flashDuration'];
+    peripheral: boolean;
+    crowding: boolean;
+    orthogonal: boolean;
+    dynamic: boolean;
+    static: boolean;
+    anaglyph: boolean;
+    dynamicLevelDrift: boolean;
+    densityVariance: boolean;
+    shapeVariance: boolean;
+    flicker: boolean;
+    fusionLock: boolean;
+    flankerDistance: SettingsV2['gabor']['crowding']['flankerDistance'];
+}
+
+function build(shape: Shape): SettingsV2 {
+    const settings = fresh();
+    return {
+        ...settings,
+        hardware: { ...settings.hardware, anaglyph: shape.anaglyph },
+        gabor: {
+            ...settings.gabor,
+            stageAdvance: shape.stageAdvance,
+            flashDuration: shape.flashDuration,
+            peripheral: shape.peripheral,
+            static: shape.static,
+            flicker: shape.flicker,
+            fusionLock: shape.fusionLock,
+            dynamicLevelDrift: shape.dynamicLevelDrift,
+            densityVariance: shape.densityVariance,
+            shapeVariance: shape.shapeVariance,
+            crowding: {
+                ...settings.gabor.crowding,
+                enabled: shape.crowding,
+                flankerDistance: shape.flankerDistance,
+                orthogonal: shape.orthogonal,
+                dynamic: shape.dynamic,
+            },
+        },
+    };
+}
+
+/** `main:src/store.ts:594-599`, transcribed one template at a time. */
+const OCCLUSION: Shape = {
+    stageAdvance: true,
+    flashDuration: 'adaptive',
+    peripheral: false,
+    crowding: false,
+    orthogonal: false,
+    dynamic: false,
+    static: false,
+    anaglyph: false,
+    dynamicLevelDrift: false,
+    densityVariance: false,
+    shapeVariance: false,
+    flicker: false,
+    fusionLock: false,
+    flankerDistance: 2,
+};
+const BINOCULAR: Shape = { ...OCCLUSION, crowding: true, anaglyph: true, fusionLock: true };
+const PERIPHERAL: Shape = { ...BINOCULAR, flashDuration: '200', peripheral: true, crowding: false };
+const BLITZ: Shape = {
+    ...OCCLUSION,
+    flashDuration: '100',
+    dynamicLevelDrift: true,
+    densityVariance: true,
+    shapeVariance: true,
+};
+const FLICKER: Shape = { ...BINOCULAR, static: true, flicker: true };
+
+const TEMPLATES: Record<TemplateName, Shape> = {
+    occlusion: OCCLUSION,
+    binocular: BINOCULAR,
+    peripheral: PERIPHERAL,
+    blitz: BLITZ,
+    flicker: FLICKER,
+};
+
+/**
+ * Fields each template actually checks, in legacy order. `flankerDistance` is
+ * deliberately absent from `occlusion` and `blitz`: `main` does not test it there.
+ */
+const CONDITIONS: Record<TemplateName, readonly (keyof Shape)[]> = {
+    occlusion: [
+        'stageAdvance',
+        'flashDuration',
+        'peripheral',
+        'crowding',
+        'orthogonal',
+        'dynamic',
+        'static',
+        'anaglyph',
+        'dynamicLevelDrift',
+        'densityVariance',
+        'shapeVariance',
+        'flicker',
+        'fusionLock',
+    ],
+    binocular: [
+        'flankerDistance',
+        'stageAdvance',
+        'flashDuration',
+        'peripheral',
+        'crowding',
+        'orthogonal',
+        'dynamic',
+        'static',
+        'anaglyph',
+        'dynamicLevelDrift',
+        'densityVariance',
+        'shapeVariance',
+        'flicker',
+        'fusionLock',
+    ],
+    peripheral: [
+        'flankerDistance',
+        'stageAdvance',
+        'flashDuration',
+        'peripheral',
+        'crowding',
+        'orthogonal',
+        'dynamic',
+        'static',
+        'anaglyph',
+        'dynamicLevelDrift',
+        'densityVariance',
+        'shapeVariance',
+        'flicker',
+        'fusionLock',
+    ],
+    blitz: [
+        'stageAdvance',
+        'flashDuration',
+        'peripheral',
+        'crowding',
+        'orthogonal',
+        'dynamic',
+        'static',
+        'anaglyph',
+        'dynamicLevelDrift',
+        'densityVariance',
+        'shapeVariance',
+        'flicker',
+        'fusionLock',
+    ],
+    flicker: [
+        'flankerDistance',
+        'stageAdvance',
+        'flashDuration',
+        'peripheral',
+        'crowding',
+        'orthogonal',
+        'dynamic',
+        'static',
+        'anaglyph',
+        'dynamicLevelDrift',
+        'densityVariance',
+        'shapeVariance',
+        'flicker',
+        'fusionLock',
+    ],
+};
+
+/** One single-field deviation per detection field. */
+const FLIPS: Record<keyof Shape, (shape: Shape) => void> = {
+    stageAdvance: (shape) => {
+        shape.stageAdvance = !shape.stageAdvance;
+    },
+    flashDuration: (shape) => {
+        shape.flashDuration = '350';
+    },
+    peripheral: (shape) => {
+        shape.peripheral = !shape.peripheral;
+    },
+    crowding: (shape) => {
+        shape.crowding = !shape.crowding;
+    },
+    orthogonal: (shape) => {
+        shape.orthogonal = true;
+    },
+    dynamic: (shape) => {
+        shape.dynamic = true;
+    },
+    static: (shape) => {
+        shape.static = !shape.static;
+    },
+    anaglyph: (shape) => {
+        shape.anaglyph = !shape.anaglyph;
+    },
+    dynamicLevelDrift: (shape) => {
+        shape.dynamicLevelDrift = !shape.dynamicLevelDrift;
+    },
+    densityVariance: (shape) => {
+        shape.densityVariance = !shape.densityVariance;
+    },
+    shapeVariance: (shape) => {
+        shape.shapeVariance = !shape.shapeVariance;
+    },
+    flicker: (shape) => {
+        shape.flicker = !shape.flicker;
+    },
+    fusionLock: (shape) => {
+        shape.fusionLock = !shape.fusionLock;
+    },
+    flankerDistance: (shape) => {
+        shape.flankerDistance = 4;
+    },
+};
+
+describe('detectPreset', () => {
+    for (const name of Object.keys(TEMPLATES) as TemplateName[]) {
+        it(`recognises the ${name} template`, () => {
+            expect(detectPreset(build(TEMPLATES[name]))).toBe(name);
+        });
+    }
+
+    it('falls back to custom when any single detection field deviates', () => {
+        const misses: string[] = [];
+        for (const name of Object.keys(TEMPLATES) as TemplateName[]) {
+            for (const field of CONDITIONS[name]) {
+                const shape: Shape = { ...TEMPLATES[name] };
+                FLIPS[field](shape);
+                if (detectPreset(build(shape)) !== 'custom') misses.push(`${name}.${field}`);
+            }
+        }
+        expect(misses).toEqual([]);
+    });
+
+    it('breaks binocular, peripheral and flicker at flankerDistance 4', () => {
+        for (const name of ['binocular', 'peripheral', 'flicker'] as const) {
+            expect(detectPreset(build({ ...TEMPLATES[name], flankerDistance: 4 }))).toBe('custom');
+        }
+    });
+
+    it('ignores flankerDistance for occlusion and blitz, exactly like main', () => {
+        expect(detectPreset(build({ ...OCCLUSION, flankerDistance: 4 }))).toBe('occlusion');
+        expect(detectPreset(build({ ...BLITZ, flankerDistance: 4 }))).toBe('blitz');
+    });
+
+    it('reports custom for the shipped default tree, as main does after loadSettings', () => {
+        expect(detectPreset(fresh())).toBe('custom');
+    });
+});
+
+// ======================= resolveConflicts =======================
+
+describe('resolveConflicts: peripheral and crowding', () => {
+    it('lets peripheral win when peripheral is the trigger', () => {
+        const settings = state((s) => {
+            s.gabor.peripheral = true;
+            s.gabor.crowding.enabled = true;
+            s.gabor.crowding.orthogonal = true;
+            s.gabor.crowding.dynamic = true;
+        });
+        const result = resolveConflicts(settings, 'peripheral');
+
+        expect(result.gabor.peripheral).toBe(true);
+        expect(result.gabor.crowding).toMatchObject({ enabled: false, orthogonal: false, dynamic: false });
+    });
+
+    it('lets crowding win when crowding is the trigger and keeps its sub-options', () => {
+        const settings = state((s) => {
+            s.gabor.peripheral = true;
+            s.gabor.crowding.enabled = true;
+            s.gabor.crowding.orthogonal = true;
+            s.gabor.crowding.dynamic = true;
+        });
+        const result = resolveConflicts(settings, 'crowding');
+
+        expect(result.gabor.peripheral).toBe(false);
+        expect(result.gabor.crowding).toMatchObject({ enabled: true, orthogonal: true, dynamic: true });
+    });
+
+    it('leaves crowding alone when the peripheral trigger switched peripheral off', () => {
+        const settings = state((s) => {
+            s.gabor.peripheral = false;
+            s.gabor.crowding.enabled = true;
+            s.gabor.crowding.orthogonal = true;
+        });
+        const result = resolveConflicts(settings, 'peripheral');
+
+        expect(result.gabor.crowding).toMatchObject({ enabled: true, orthogonal: true });
+    });
+
+    it('leaves peripheral alone when the crowding trigger switched crowding off', () => {
+        const settings = state((s) => {
+            s.gabor.peripheral = true;
+            s.gabor.crowding.enabled = false;
+            s.gabor.crowding.orthogonal = true;
+            s.gabor.crowding.dynamic = true;
+        });
+        const result = resolveConflicts(settings, 'crowding');
+
+        expect(result.gabor.peripheral).toBe(true);
+        expect(result.gabor.crowding).toMatchObject({ enabled: false, orthogonal: false, dynamic: false });
+    });
+
+    it('clears crowding when both are on and no trigger says otherwise', () => {
+        const settings = state((s) => {
+            s.gabor.peripheral = true;
+            s.gabor.crowding.enabled = true;
+        });
+        expect(resolveConflicts(settings, null).gabor.peripheral).toBe(true);
+        expect(resolveConflicts(settings, null).gabor.crowding.enabled).toBe(false);
+        expect(resolveConflicts(settings, 'static').gabor.crowding.enabled).toBe(false);
+        expect(resolveConflicts(settings, 'rdsIsFloating').gabor.crowding.enabled).toBe(false);
+    });
+
+    it('always clears orthogonal and dynamic flankers when crowding is off', () => {
+        const settings = state((s) => {
+            s.gabor.crowding.enabled = false;
+            s.gabor.crowding.orthogonal = true;
+            s.gabor.crowding.dynamic = true;
+        });
+        const result = resolveConflicts(settings, 'flicker');
+        expect(result.gabor.crowding).toMatchObject({ orthogonal: false, dynamic: false });
+    });
+});
+
+describe('resolveConflicts: static and flicker', () => {
+    it('turns flicker off together with static', () => {
+        const settings = state((s) => {
+            s.gabor.static = false;
+            s.gabor.flicker = true;
+        });
+        const result = resolveConflicts(settings, 'static');
+
+        expect(result.gabor.static).toBe(false);
+        expect(result.gabor.flicker).toBe(false);
+    });
+
+    it('pins static when flicker is switched on', () => {
+        const settings = state((s) => {
+            s.gabor.static = false;
+            s.gabor.flicker = true;
+        });
+        const result = resolveConflicts(settings, 'flicker');
+
+        expect(result.gabor.static).toBe(true);
+        expect(result.gabor.flicker).toBe(true);
+    });
+
+    it('does not pin static when the flicker trigger switched flicker off', () => {
+        const settings = state((s) => {
+            s.gabor.static = false;
+            s.gabor.flicker = false;
+        });
+        expect(resolveConflicts(settings, 'flicker').gabor.static).toBe(false);
+    });
+
+    it('keeps flicker when static is switched on', () => {
+        const settings = state((s) => {
+            s.gabor.static = true;
+            s.gabor.flicker = true;
+        });
+        expect(resolveConflicts(settings, 'static').gabor.flicker).toBe(true);
+    });
+
+    it('pins static under flicker when there is no trigger', () => {
+        const settings = state((s) => {
+            s.gabor.static = false;
+            s.gabor.flicker = true;
+        });
+        const result = resolveConflicts(settings, null);
+
+        expect(result.gabor.static).toBe(true);
+        expect(result.gabor.flicker).toBe(true);
+    });
+
+    it('leaves both flags off when they are switched off', () => {
+        const settings = state((s) => {
+            s.gabor.static = false;
+            s.gabor.flicker = false;
+        });
+        const result = resolveConflicts(settings, null);
+        expect([result.gabor.static, result.gabor.flicker]).toEqual([false, false]);
+    });
+});
+
+describe('resolveConflicts: RDS vertical randomization and floating pursuit', () => {
+    it('clears floating when vertical randomization is the trigger', () => {
+        const settings = state((s) => {
+            s.rds.randomizeVertical = true;
+            s.rds.floating = true;
+        });
+        const result = resolveConflicts(settings, 'rdsRandomizeVertical');
+
+        expect(result.rds.randomizeVertical).toBe(true);
+        expect(result.rds.floating).toBe(false);
+    });
+
+    it('clears vertical randomization when floating is the trigger', () => {
+        const settings = state((s) => {
+            s.rds.randomizeVertical = true;
+            s.rds.floating = true;
+        });
+        const result = resolveConflicts(settings, 'rdsIsFloating');
+
+        expect(result.rds.floating).toBe(true);
+        expect(result.rds.randomizeVertical).toBe(false);
+    });
+
+    it('leaves floating alone when the floating trigger switched floating off', () => {
+        const settings = state((s) => {
+            s.rds.randomizeVertical = true;
+            s.rds.floating = false;
+        });
+        const result = resolveConflicts(settings, 'rdsIsFloating');
+
+        expect(result.rds.randomizeVertical).toBe(true);
+        expect(result.rds.floating).toBe(false);
+    });
+
+    it('leaves vertical randomization alone when the vertical trigger switched it off', () => {
+        const settings = state((s) => {
+            s.rds.randomizeVertical = false;
+            s.rds.floating = true;
+        });
+        const result = resolveConflicts(settings, 'rdsRandomizeVertical');
+
+        expect(result.rds.randomizeVertical).toBe(false);
+        expect(result.rds.floating).toBe(true);
+    });
+
+    it('clears floating when both are on and there is no trigger', () => {
+        const settings = state((s) => {
+            s.rds.randomizeVertical = true;
+            s.rds.floating = true;
+        });
+        expect(resolveConflicts(settings, null).rds.floating).toBe(false);
+        expect(resolveConflicts(settings, 'peripheral').rds.floating).toBe(false);
+    });
+});
+
+describe('resolveConflicts: purity', () => {
+    const triggers: SettingTrigger[] = [
+        null,
+        'peripheral',
+        'crowding',
+        'static',
+        'flicker',
+        'rdsRandomizeVertical',
+        'rdsIsFloating',
+    ];
+
+    it('never mutates its input and always returns a new tree', () => {
+        for (const trigger of triggers) {
+            const settings = state((s) => {
+                s.gabor.peripheral = true;
+                s.gabor.crowding.enabled = true;
+                s.gabor.crowding.orthogonal = true;
+                s.gabor.crowding.dynamic = true;
+                s.gabor.static = false;
+                s.gabor.flicker = true;
+                s.rds.randomizeVertical = true;
+                s.rds.floating = true;
+            });
+            const snapshot = structuredClone(settings);
+            const result = resolveConflicts(settings, trigger);
+
+            expect(settings).toEqual(snapshot);
+            expect(result).not.toBe(settings);
+            expect(result.gabor).not.toBe(settings.gabor);
+            expect(result.gabor.crowding).not.toBe(settings.gabor.crowding);
+            expect(result.rds).not.toBe(settings.rds);
+        }
+    });
+
+    it('leaves fields outside the three conflict pairs untouched', () => {
+        const settings = state((s) => {
+            s.gabor.startLevel = 4;
+            s.gabor.flashDuration = '350';
+            s.synop.flicker = true;
+            s.synop.pullSpeed = 4000;
+            s.rds.dotSize = 6;
+            s.rds.density = 0.65;
+        });
+        const result = resolveConflicts(settings, 'static');
+
+        expect(result.gabor.startLevel).toBe(4);
+        expect(result.gabor.flashDuration).toBe('350');
+        expect(result.synop.flicker).toBe(true);
+        expect(result.synop.pullSpeed).toBe(4000);
+        expect(result.rds.dotSize).toBe(6);
+        expect(result.rds.density).toBe(0.65);
+    });
+});

@@ -87,6 +87,107 @@ test.describe('reactive shell: legacy settings sheet', () => {
         await expect(page.locator('#select-stage-advance .pill-btn[data-value="true"]')).toHaveClass(/active/);
     });
 
+    test('turns Flicker off together with Static', async ({ page }) => {
+        await page.goto('/');
+        await openSheet(page);
+        await page.click('#accordion-header-2');
+
+        const staticOn = page.locator('#select-static .pill-btn[data-value="true"]');
+        const staticOff = page.locator('#select-static .pill-btn[data-value="false"]');
+        const flickerOn = page.locator('#select-flicker .pill-btn[data-value="true"]');
+        const flickerOff = page.locator('#select-flicker .pill-btn[data-value="false"]');
+
+        // Flicker needs a permanent patch first: the row is inert until Static is on.
+        await staticOn.click();
+        await expect(page.locator('#row-flicker')).toHaveCSS('opacity', '1');
+        await flickerOn.click();
+        await expect(flickerOn).toHaveClass(/active/);
+
+        await staticOff.click();
+        await expect(staticOff).toHaveClass(/active/);
+        await expect(flickerOff).toHaveClass(/active/);
+        await expect(flickerOn).not.toHaveClass(/active/);
+        await expect(page.locator('#row-flicker')).toHaveCSS('opacity', '0.5');
+    });
+
+    test('moves the preset highlight to custom after a manual edit', async ({ page }) => {
+        await page.goto('/');
+        await openSheet(page);
+        await page.click('#accordion-header-2');
+
+        const occlusion = page.locator('#select-preset-mode .preset-card[data-value="occlusion"]');
+        const custom = page.locator('#select-preset-mode .preset-card[data-value="custom"]');
+        await expect(occlusion).toHaveClass(/active/);
+
+        await page.locator('#select-flash-duration .pill-btn[data-value="350"]').click();
+
+        await expect(custom).toHaveClass(/active/);
+        await expect(custom).toHaveAttribute('aria-pressed', 'true');
+        await expect(occlusion).not.toHaveClass(/active/);
+        await expect(occlusion).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    test('leaves manual edits intact when the active preset card is clicked', async ({ page }) => {
+        await page.goto('/');
+        await openSheet(page);
+        await page.click('#accordion-header-2');
+
+        const custom = page.locator('#select-preset-mode .preset-card[data-value="custom"]');
+        const flash350 = page.locator('#select-flash-duration .pill-btn[data-value="350"]');
+        const staticOff = page.locator('#select-static .pill-btn[data-value="false"]');
+
+        await flash350.click();
+        await expect(custom).toHaveClass(/active/);
+
+        // The card is already active, so the click must be inert: no template re-apply.
+        await custom.click();
+        await expect(custom).toHaveClass(/active/);
+        await expect(flash350).toHaveClass(/active/);
+        await expect(staticOff).toHaveClass(/active/);
+    });
+
+    test('dims and disables the flicker row until the patch is static', async ({ page }) => {
+        await page.goto('/');
+        await openSheet(page);
+        await page.click('#accordion-header-2');
+
+        const row = page.locator('#row-flicker');
+        const flickerOn = page.locator('#select-flicker .pill-btn[data-value="true"]');
+        const flickerOff = page.locator('#select-flicker .pill-btn[data-value="false"]');
+
+        await expect(row).toHaveCSS('opacity', '0.5');
+        await expect(flickerOn).toBeDisabled();
+        await expect(flickerOff).toBeDisabled();
+
+        await page.locator('#select-static .pill-btn[data-value="true"]').click();
+        await expect(row).toHaveCSS('opacity', '1');
+        await expect(flickerOn).toBeEnabled();
+        await expect(flickerOff).toBeEnabled();
+    });
+
+    test('keeps the highlight on custom when a manual edit is undone', async ({ page }) => {
+        await page.goto('/');
+        await openSheet(page);
+        await page.click('#accordion-header-2');
+
+        const blitz = page.locator('#select-preset-mode .preset-card[data-value="blitz"]');
+        const custom = page.locator('#select-preset-mode .preset-card[data-value="custom"]');
+        const flash = (value: string) => page.locator(`#select-flash-duration .pill-btn[data-value="${value}"]`);
+
+        await blitz.click();
+        await expect(blitz).toHaveClass(/active/);
+
+        // Any deviation moves the highlight to custom...
+        await flash('350').click();
+        await expect(custom).toHaveClass(/active/);
+
+        // ...and `main` re-detects only while `presetMode !== 'custom'`, so putting
+        // every flag back by hand does not resurrect the template highlight.
+        await flash('100').click();
+        await expect(custom).toHaveClass(/active/);
+        await expect(blitz).not.toHaveClass(/active/);
+    });
+
     test('switches the modality from the tabs and keeps it after reload', async ({ page }) => {
         await page.goto('/');
         await openSheet(page);

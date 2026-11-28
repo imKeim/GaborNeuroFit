@@ -131,3 +131,113 @@ export function applyPreset(settings: SettingsV2, preset: GaborPreset): Settings
         },
     });
 }
+
+/**
+ * Port of `main:src/store.ts:576-584 → detectMatchingPreset`. Evaluates the live
+ * flags against the template rules, so a manual edit moves the highlight to the
+ * matching template or to `custom` instead of leaving it stale.
+ *
+ * The comparison is verbatim: `binocular`, `peripheral` and `flicker` also require
+ * `crowding.flankerDistance === 2`; `occlusion` and `blitz` ignore it, exactly as
+ * the legacy predicate did.
+ */
+export function detectPreset(settings: SettingsV2): GaborPreset {
+    const gabor = settings.gabor;
+    const anaglyph = settings.hardware.anaglyph;
+    const crowding = gabor.crowding;
+
+    if (
+        gabor.stageAdvance === true &&
+        gabor.flashDuration === 'adaptive' &&
+        gabor.peripheral === false &&
+        crowding.enabled === false &&
+        crowding.orthogonal === false &&
+        crowding.dynamic === false &&
+        gabor.static === false &&
+        anaglyph === false &&
+        gabor.dynamicLevelDrift === false &&
+        gabor.densityVariance === false &&
+        gabor.shapeVariance === false &&
+        gabor.flicker === false &&
+        gabor.fusionLock === false
+    ) {
+        return 'occlusion';
+    }
+
+    if (
+        crowding.flankerDistance === 2 &&
+        gabor.stageAdvance === true &&
+        gabor.flashDuration === 'adaptive' &&
+        gabor.peripheral === false &&
+        crowding.enabled === true &&
+        crowding.orthogonal === false &&
+        crowding.dynamic === false &&
+        gabor.static === false &&
+        anaglyph === true &&
+        gabor.dynamicLevelDrift === false &&
+        gabor.densityVariance === false &&
+        gabor.shapeVariance === false &&
+        gabor.flicker === false &&
+        gabor.fusionLock === true
+    ) {
+        return 'binocular';
+    }
+
+    if (
+        crowding.flankerDistance === 2 &&
+        gabor.stageAdvance === true &&
+        gabor.flashDuration === '200' &&
+        gabor.peripheral === true &&
+        crowding.enabled === false &&
+        crowding.orthogonal === false &&
+        crowding.dynamic === false &&
+        gabor.static === false &&
+        anaglyph === true &&
+        gabor.dynamicLevelDrift === false &&
+        gabor.densityVariance === false &&
+        gabor.shapeVariance === false &&
+        gabor.flicker === false &&
+        gabor.fusionLock === true
+    ) {
+        return 'peripheral';
+    }
+
+    if (
+        gabor.stageAdvance === true &&
+        gabor.flashDuration === '100' &&
+        gabor.peripheral === false &&
+        crowding.enabled === false &&
+        crowding.orthogonal === false &&
+        crowding.dynamic === false &&
+        gabor.static === false &&
+        anaglyph === false &&
+        gabor.dynamicLevelDrift === true &&
+        gabor.densityVariance === true &&
+        gabor.shapeVariance === true &&
+        gabor.flicker === false &&
+        gabor.fusionLock === false
+    ) {
+        return 'blitz';
+    }
+
+    if (
+        crowding.flankerDistance === 2 &&
+        gabor.stageAdvance === true &&
+        gabor.flashDuration === 'adaptive' &&
+        gabor.peripheral === false &&
+        crowding.enabled === true &&
+        crowding.orthogonal === false &&
+        crowding.dynamic === false &&
+        gabor.static === true &&
+        anaglyph === true &&
+        gabor.dynamicLevelDrift === false &&
+        gabor.densityVariance === false &&
+        gabor.shapeVariance === false &&
+        gabor.flicker === true &&
+        gabor.fusionLock === true
+    ) {
+        return 'flicker';
+    }
+
+    return 'custom';
+}
