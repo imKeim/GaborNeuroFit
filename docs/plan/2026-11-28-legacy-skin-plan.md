@@ -141,7 +141,7 @@
 - [ ] **Шаг 4.** Фильтрация строк по `data-visible-in` — вычисляемое множество видимых строк по `snapshot.mode`.
 - [ ] **Шаг 5.** Реализовать аккордеоны: клик и `Enter`/`Space` на заголовке, класс `open`, сохранение состояния при переключении вкладки внутри открытой шторки.
 - [ ] **Шаг 6.** Обновить `src/e2e/settings.spec.ts` под новые селекторы (`#btn-close-settings` вместо `#settings-ok`).
-- [ ] **Шаг 7.** Проверка: `diff.mjs --states settings-gabor` — 0 расхождений; `npx playwright test src/e2e/settings.spec.ts` — зелёные.
+- [ ] **Шаг 7.** Проверка: `capture.mjs --states settings-gabor,settings-synop,settings-rds,settings-bottom` и `diff.mjs --scope "#settings-modal"`. Гейт задачи 3: `settings-gabor` — пиксели 0, DOM равен эталону во всём, кроме узлов аккордеонов 3–6 (задачи 4–6); в остальных трёх состояниях допускаются только эти же узлы и пиксели ниже уже перенесённых блоков. Полный гейт `#settings-modal` — в задаче 6. `npx playwright test src/e2e/settings.spec.ts src/e2e/settings-mobile.spec.ts` — зелёные.
 - [ ] **Шаг 8.** Тест мобильной шторки: `src/e2e/settings-mobile.spec.ts` — вьюпорт 390×844, шторка открыта, `#btn-close-settings` достижим прокруткой внутри `.modal-scroll-body`, `document.scrollingElement.scrollTop` равен 0.
 - [ ] **Шаг 9.** Тест аккордеона: в том же файле — `#accordion-header-2` открывает содержимое, `aria-expanded="true"`, содержимое видимо; повторный клик закрывает.
 - [ ] **Шаг 10.** Коммит: `feat(ui): restore the legacy settings sheet`.
@@ -267,6 +267,7 @@
 **Шаги:**
 
 - [ ] **Шаг 1.** Удалить баннер завершения, `#shell-rotate`, `#shell-root`, `data-feedback` и прочие новые идентификаторы; завершение показывается как в `main` (`Reset Session` + `victory-pulse`).
+- [ ] **Шаг 1a.** Портал диалогов: фокус-ловушка Tab внутри открытого диалога и `aria-hidden="true"` на `#app-wrapper` с возвратом при закрытии, как в `main:src/ui/modal.ts`. Общий механизм для всех модалок, не по одному компоненту.
 - [ ] **Шаг 2.** `grep`-проверка: `#shell-` в `src` и `styles.css` отсутствует; `npm run audit:css` — код 0 (14 модулей совпадают с `a77e82e:styles.css`, в `src/ui` нет ни одного `<style>`).
 - [ ] **Шаг 3.** Полный прогон: `npm run type-check`, `npx vitest run`, `npx playwright test`, `npm run build`.
 - [ ] **Шаг 4.** Снять все состояния: `capture.mjs --states all --out docs/research/skin/cur`; `diff.mjs --ref docs/research/skin/ref --cur docs/research/skin/cur` → 0 необъяснённых расхождений по всему `body` (без `<script>`); `--scope` здесь не используется: модалки уже перенесены в задачах 3–8. Единственное разрешённое расхождение — данные сессии в `completed` (счёт, этап, скорость): кадр вне полосы счёта обязан совпасть попиксельно, DOM — кроме `data-level` (решение 9 дизайна).
