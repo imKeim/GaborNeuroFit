@@ -281,14 +281,17 @@ rds:                 trigger 'rdsRandomizeVertical' && randomizeVertical → flo
 - `select-fusion-lock` → `gabor.fusionLock`.
 - Слайдеры калибровки: `#slider-left-r` → `hardware.calibrators.r` (или `synopCalibrators.r` в режиме синоптофора), `#slider-right-g` → `.g`, `#slider-right-b` → `.b`; диапазон 0–255; значения выводятся в `#val-calib-r`, `#val-calib-g`, `#val-calib-b` в формате `main` (`R: N`).
 - `#btn-fusion-test` открывает тот же оверлей калибровки, что сейчас (`fusionTestActive`), но шторка получает класс `calibration-mode`.
-- Кнопки `.nudge-btn` меняют значение на `data-nudge-step` с учётом `data-nudge-dir`, с ограничением по `min`/`max` инпута.
+- Кнопки `.nudge-btn`: pointerdown сразу меняет значение на `data-nudge-step` в направлении `data-nudge-dir` с ограничением по `min`/`max`; удержание 350 мс включает автоповтор каждые 45 мс; pointerup/pointerleave снимают таймеры; Enter/Space — один шаг. После изменения — `input`-событие слайдера.
+- `#anaglyph-settings-panel`: всегда `display: block`; при `!hardware.anaglyph && mode` не `synoptophore`/`rds` — `opacity: 0.4`, контролы `disabled`, `.pill-group` `pointer-events: none`; иначе `1`/`auto`.
+- `#accordion-header-4`: при `!hardware.anaglyph` и пресете `occlusion`/`blitz` вне синоптофора/RDS — `opacity: 0.35`, `pointer-events: none`, `tabindex=-1`, контент закрыт, стрелка без `active`; иначе `1`/`auto`/`tabindex=0`.
 
 **Шаги:**
 
 - [ ] **Шаг 1.** `diff.mjs --states calibration`. Ожидание: FAIL.
 - [ ] **Шаг 2.** Перенести блок 699–795 дословно: строки анаглифа, стороны красного и ленивого глаза, баланс сильного глаза, fusion lock, панель `#anaglyph-settings-panel` с тремя слайдерами и кнопкой теста.
 - [ ] **Шаг 3.** Привязать контролы и реализовать `calibration-mode`: класс на `#settings-modal`, скрытие лишних строк — существующим CSS, без новых правил.
-- [ ] **Шаг 4.** Реализовать `.nudge-btn` и связку процентов с коэффициентом, включая выбор поля по режиму.
+- [ ] **Шаг 3a.** Реализовать гашение панели анаглифа и заголовка аккордеона 4 по правилам из «Интерфейсов»; проверить, что закрытый аккордеон нельзя открыть кликом и с клавиатуры.
+- [ ] **Шаг 4.** Реализовать `.nudge-btn` (мгновенный шаг, автоповтор 350/45 мс, клавиатура) и связку процентов с коэффициентом, включая выбор поля по режиму.
 - [ ] **Шаг 5.** Проверка: `diff.mjs --states calibration` — 0.
 - [ ] **Шаг 6.** Тест: `src/e2e/calibration.spec.ts` — клавиша `#btn-fusion-test` открывает калибровку, лишние строки скрыты, «+» на `#range-strong-attenuation` даёт ровно +5 %, значение не превышает 100 %, ползунок в режиме синоптофора пишет в `synopCalibrators`, `Esc` закрывает. Вернуть покрытие fusion-теста, снятое в задаче 3: `panel--translucent` и реальная отрисовка арены (`paintedPixels > 5000`).
 - [ ] **Шаг 7.** Коммит: `feat(ui): restore the calibration panel and 3d setup group`.
