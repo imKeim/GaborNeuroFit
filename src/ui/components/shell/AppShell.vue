@@ -21,7 +21,12 @@ useHotkeys({
   answer: (direction) => session.answer(direction),
   togglePause: () => session.togglePause(),
   toggleMute: () => session.toggleMute(),
-  closeOverlay: () => session.closeOverlay(),
+  // `main:onEscape`: inside the L/R test the first Escape leaves the test and keeps
+  // the sheet, the next one closes the sheet itself.
+  closeOverlay: () => {
+    if (fusionTestActive.value) session.toggleFusionTest()
+    else session.closeOverlay()
+  },
   isOverlayOpen: () => overlay.value !== null,
 })
 

@@ -208,9 +208,37 @@ export const STATES = [
         description: 'L/R alignment test over a cleared backdrop',
         // The fusion test only unlocks inside an anaglyph preset, so this state
         // boots in the 3D Balance preset instead of the default monochrome one.
+        // The legacy scalars drive `main`; the versioned object has to carry the
+        // same preset and its dependent fields, or the restored shell boots the
+        // default occlusion tree and the sheet is shot with 3D disabled (R27).
         storage: {
             gabor_preset_mode: 'binocular',
             gabor_last_gabor_preset: 'binocular',
+            'gnf.settings.v2': JSON.stringify({
+                version: 2,
+                system: { mode: 'gabor', lang: 'ru', muted: true, monoAudio: false },
+                hardware: { anaglyph: true },
+                gabor: {
+                    preset: 'binocular',
+                    timerLimitMinutes: 0,
+                    stageAdvance: true,
+                    flashDuration: 'adaptive',
+                    peripheral: false,
+                    static: false,
+                    flicker: false,
+                    fusionLock: true,
+                    dynamicLevelDrift: false,
+                    densityVariance: false,
+                    shapeVariance: false,
+                    crowding: {
+                        enabled: true,
+                        mode: 'vertical',
+                        flankerDistance: 2,
+                        orthogonal: false,
+                        dynamic: false,
+                    },
+                },
+            }),
         },
         steps: [
             { click: '#btn-settings' },

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSession } from '../../../app/useSession'
 import { resolveConflicts, type SettingTrigger } from '../../../core/settings/conflicts'
@@ -9,7 +9,7 @@ import type { GaborPreset } from '../../../core/types/clinical'
 import { parseEmoji } from '../../theme/twemoji'
 
 const session = useSession()
-const { settings, mode } = session
+const { settings, mode, fusionTestActive } = session
 const { t, locale } = useI18n()
 
 /** The reference build writes the language of the settings object into the app. */
@@ -91,6 +91,9 @@ function isAccordionOpen(id: number): boolean {
 }
 
 function toggleAccordion(id: number): void {
+  // A header dimmed by the reference is a disabled control: the click guard lives
+  // in `main` as `pointer-events: none`, so a programmatic click must be refused too.
+  if (id === 4 && accordion4Disabled.value) return
   const wasOpen = openAccordion.value === id
   openAccordion.value = wasOpen ? null : id
   if (wasOpen) return
@@ -172,6 +175,156 @@ function setSynop(patch: Partial<SettingsV2['synop']>, trigger: SettingTrigger =
 function setRds(patch: Partial<SettingsV2['rds']>, trigger: SettingTrigger = null): void {
   update(resolveConflicts({ ...settings.value, rds: { ...settings.value.rds, ...patch } }, trigger))
 }
+
+/**
+ * The 3D group lives in `hardware`, but `main:src/controller/settings.ts` ran the
+ * same conflict pass and preset re-detection for its pills as for the Gabor flags
+ * (`syncStateFromUI`), so switching anaglyph off inside a 3D preset must move the
+ * card.
+ */
+function setHardware(patch: Partial<SettingsV2['hardware']>, trigger: SettingTrigger = null): void {
+  const patched: SettingsV2 = { ...settings.value, hardware: { ...settings.value.hardware, ...patch } }
+  const resolved = resolveConflicts(patched, trigger)
+  if (mode.value !== 'gabor' || resolved.gabor.preset === 'custom') {
+    update(resolved)
+    return
+  }
+  update({ ...resolved, gabor: { ...resolved.gabor, preset: detectPreset(resolved) } })
+}
+
+/**
+ * `main:src/controller/settings.ts → updateVisibilityPanels`: the calibration panel
+ * is never removed, it is greyed out and inert while 3D glasses are not in play.
+ * Synoptophore and stereogram always need dichoptic channels.
+ */
+const anaglyphPanelActive = computed(
+  () => settings.value.hardware.anaglyph || mode.value === 'synoptophore' || mode.value === 'rds'
+)
+
+/**
+ * Same function: a monocular preset with 3D off makes the whole 3D group a dead
+ * end, so its header is dimmed, unfocusable and the panel is collapsed.
+ */
+const accordion4Disabled = computed(() => {
+  const preset = settings.value.gabor.preset
+  const monocular = preset === 'occlusion' || preset === 'blitz'
+  return !settings.value.hardware.anaglyph && monocular && mode.value !== 'synoptophore' && mode.value !== 'rds'
+})
+
+watch(accordion4Disabled, (disabled) => {
+  if (disabled && openAccordion.value === 4) openAccordion.value = null
+})
+
+/** The strong-eye balancer reads the field of the module on screen. */
+const strongPercent = computed(() =>
+  Math.round(
+    (mode.value === 'synoptophore'
+      ? settings.value.synop.strongEyeContrastFactor
+      : settings.value.hardware.strongEyeContrastFactor) * 100
+  )
+)
+
+/** The calibrators do the same, like `main:syncStateFromUI` did. */
+const calibrators = computed(() =>
+  mode.value === 'synoptophore' ? settings.value.hardware.synopCalibrators : settings.value.hardware.calibrators
+)
+
+/** `main:updateCalibrationLabels`: the anchors are relative to the 127 midpoint. */
+function signedCalibration(value: number): string {
+  return (value - 127 > 0 ? '+' : '') + (value - 127)
+}
+
+/** `main:updateSliderTrackGradient`: the filled part of the track, min-aware. */
+function trackPercent(value: number, min: number, max: number): string {
+  const ratio = max === min ? 0 : (value - min) / (max - min)
+  return `${ratio * 100}%`
+}
+
+function onStrongPercentInput(event: Event): void {
+  const raw = (event.target as HTMLInputElement).value
+  const percent = Math.max(10, Math.min(100, Math.round(Number(raw))))
+  const factor = percent / 100
+  if (mode.value === 'synoptophore') {
+    update({ ...settings.value, synop: { ...settings.value.synop, strongEyeContrastFactor: factor } })
+    return
+  }
+  update({ ...settings.value, hardware: { ...settings.value.hardware, strongEyeContrastFactor: factor } })
+}
+
+function setCalibrator(channel: 'r' | 'g' | 'b', event: Event): void {
+  const value = Math.max(0, Math.min(255, Math.round(Number((event.target as HTMLInputElement).value))))
+  const target = mode.value === 'synoptophore' ? 'synopCalibrators' : 'calibrators'
+  update({
+    ...settings.value,
+    hardware: {
+      ...settings.value.hardware,
+      [target]: { ...settings.value.hardware[target], [channel]: value },
+    },
+  })
+}
+
+/**
+ * `.nudge-btn` of `main:bindSettingsInteractions`: one step on press, then a 350 ms
+ * hold delay before a 45 ms repeat, clamped by the slider's own bounds. The legacy
+ * contract dispatches a bubbling `input` event, so the update flows through the
+ * same handler as a manual drag.
+ */
+interface NudgeTimers {
+  timeout: number
+  interval: number | null
+}
+
+const nudgeTimers = new Map<HTMLElement, NudgeTimers>()
+
+function clearNudgeTimers(button: HTMLElement): void {
+  const timers = nudgeTimers.get(button)
+  if (!timers) return
+  window.clearTimeout(timers.timeout)
+  if (timers.interval !== null) window.clearInterval(timers.interval)
+  nudgeTimers.delete(button)
+}
+
+function performNudge(button: HTMLElement): void {
+  const targetId = button.dataset.nudgeTarget
+  if (!targetId) return
+  const slider = document.getElementById(targetId) as HTMLInputElement | null
+  if (!slider) return
+  const step = parseInt(button.dataset.nudgeStep ?? '1', 10) || 1
+  const dir = parseInt(button.dataset.nudgeDir ?? '1', 10) || 1
+  const min = parseInt(slider.min, 10) || 0
+  const max = parseInt(slider.max, 10) || 255
+  const current = parseInt(slider.value, 10) || 0
+  slider.value = Math.max(min, Math.min(max, current + dir * step)).toString()
+  slider.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
+function onNudgePointerDown(event: PointerEvent): void {
+  event.preventDefault()
+  const button = event.currentTarget as HTMLElement
+  clearNudgeTimers(button)
+  performNudge(button)
+  const timers: NudgeTimers = {
+    timeout: window.setTimeout(() => {
+      timers.interval = window.setInterval(() => performNudge(button), 45)
+    }, 350),
+    interval: null,
+  }
+  nudgeTimers.set(button, timers)
+}
+
+function onNudgeRelease(event: PointerEvent): void {
+  clearNudgeTimers(event.currentTarget as HTMLElement)
+}
+
+function onNudgeKey(event: KeyboardEvent): void {
+  if (event.key !== 'Enter' && event.key !== ' ') return
+  event.preventDefault()
+  performNudge(event.currentTarget as HTMLElement)
+}
+
+onBeforeUnmount(() => {
+  for (const button of [...nudgeTimers.keys()]) clearNudgeTimers(button)
+})
 </script>
 
 <template>
@@ -179,7 +332,7 @@ function setRds(patch: Partial<SettingsV2['rds']>, trigger: SettingTrigger = nul
             id="settings-modal"
             ref="root"
             class="modal"
-            :class="{ 'modal-open': isOpen }"
+            :class="{ 'modal-open': isOpen, 'modal-clear-backdrop': fusionTestActive, 'calibration-mode': fusionTestActive }"
             role="dialog" aria-modal="true" aria-labelledby="settingsTitle" tabindex="-1">
             <div class="modal-content">
                 <h2 id="settingsTitle" data-i18n="settingsTitle">{{ t('settingsTitle') }}</h2>
@@ -751,6 +904,104 @@ function setRds(patch: Partial<SettingsV2['rds']>, trigger: SettingTrigger = nul
                             <span class="settings-help" data-i18n-html="helpRdsFloatSpeed" v-html="t('helpRdsFloatSpeed')"></span>
                         </div>
                     </div>
+                    <!-- Group: Hardware & Calibration -->
+                    <div class="accordion-header" id="accordion-header-4" :tabindex="accordion4Disabled ? -1 : 0" role="button" :aria-expanded="String(isAccordionOpen(4))" aria-controls="accordion-content-4" :style="{ opacity: accordion4Disabled ? '0.35' : '1', pointerEvents: accordion4Disabled ? 'none' : 'auto' }" @click="toggleAccordion(4)" @keydown="onAccordionKey($event, 4)">
+                        <span data-i18n="lblSettingGroup4">{{ t('lblSettingGroup4') }}</span>
+                        <span class="accordion-arrow" :class="{ active: isAccordionOpen(4) }" id="accordion-arrow-4" aria-hidden="true">›</span>
+                    </div>
+                    <div class="accordion-content" :class="{ open: isAccordionOpen(4) }" id="accordion-content-4" role="region" aria-labelledby="accordion-header-4">
+                        <div class="settings-row" id="row-anaglyph-toggle" data-visible-in="gabor" v-show="visibleIn('gabor')" style="flex-direction: column; align-items: flex-start; gap: 4px;">
+                            <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
+                                <span class="settings-label" data-i18n="lblSettingAnaglyph">{{ t('lblSettingAnaglyph') }}</span>
+                                <div id="select-anaglyph" class="pill-group" style="max-width: 45%;">
+                                    <button type="button" class="pill-btn" data-value="true" :class="{ active: isActive(settings.hardware.anaglyph, 'true') }" @click="setHardware({ anaglyph: true })" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
+                                    <button type="button" class="pill-btn" data-value="false" :class="{ active: isActive(settings.hardware.anaglyph, 'false') }" @click="setHardware({ anaglyph: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
+                                </div>
+                            </div>
+                            <span class="settings-help" data-i18n-html="helpAnaglyph" id="help-anaglyph" v-html="t('helpAnaglyph')"></span>
+                        </div>
+
+                        <!-- TS Reactivity Link: anaglyph-settings-panel state is controlled by SettingsController -->
+                        <div id="anaglyph-settings-panel" class="calibration-panel" :style="{ display: 'block', opacity: anaglyphPanelActive ? '1' : '0.4' }">
+                            <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.03); padding-bottom: 8px; margin-bottom: 8px;">
+                                <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
+                                    <span class="settings-label" data-i18n="lblSettingRedSide" style="color: #cbd5e1;">{{ t('lblSettingRedSide') }}</span>
+                                    <div id="select-red-side" class="pill-group" :style="{ pointerEvents: anaglyphPanelActive ? 'auto' : 'none' }">
+                                        <button type="button" class="pill-btn" data-value="left" :class="{ active: isActive(settings.hardware.redEyeSide, 'left') }" :disabled="!anaglyphPanelActive" @click="setHardware({ redEyeSide: 'left' })" data-i18n="optSideLeft">{{ t('optSideLeft') }}</button>
+                                        <button type="button" class="pill-btn" data-value="right" :class="{ active: isActive(settings.hardware.redEyeSide, 'right') }" :disabled="!anaglyphPanelActive" @click="setHardware({ redEyeSide: 'right' })" data-i18n="optSideRight">{{ t('optSideRight') }}</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.03); padding-bottom: 8px; margin-bottom: 8px;">
+                                <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
+                                    <span class="settings-label" data-i18n="lblSettingLazySide" style="color: #cbd5e1;">{{ t('lblSettingLazySide') }}</span>
+                                    <div id="select-lazy-side" class="pill-group" :style="{ pointerEvents: anaglyphPanelActive ? 'auto' : 'none' }">
+                                        <button type="button" class="pill-btn" data-value="left" :class="{ active: isActive(settings.hardware.lazyEyeSide, 'left') }" :disabled="!anaglyphPanelActive" @click="setHardware({ lazyEyeSide: 'left' })" data-i18n="optSideLeft">{{ t('optSideLeft') }}</button>
+                                        <button type="button" class="pill-btn" data-value="right" :class="{ active: isActive(settings.hardware.lazyEyeSide, 'right') }" :disabled="!anaglyphPanelActive" @click="setHardware({ lazyEyeSide: 'right' })" data-i18n="optSideRight">{{ t('optSideRight') }}</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="settings-row" id="row-strong-attenuation" data-visible-in="gabor,synoptophore" v-show="visibleIn('gabor,synoptophore')" style="flex-direction: column; align-items: flex-start; gap: 4px;">
+                                <div style="display: flex; justify-content: space-between; width: 100%;">
+                                    <label data-i18n="lblSettingStrongAttenuation" for="range-strong-attenuation">{{ t('lblSettingStrongAttenuation') }}</label>
+                                    <span id="val-strong-attenuation" style="color: #3b90ff; font-weight: bold;" aria-hidden="true">{{ strongPercent }}%</span>
+                                </div>
+                                <div class="slider-row" style="display: flex; align-items: center; width: 100%; gap: 8px;">
+                                    <button type="button" class="nudge-btn" data-nudge-target="range-strong-attenuation" data-nudge-step="5" data-nudge-dir="-1" aria-label="Decrease attenuation" :disabled="!anaglyphPanelActive" @pointerdown="onNudgePointerDown" @pointerup="onNudgeRelease" @pointerleave="onNudgeRelease" @pointercancel="onNudgeRelease" @keydown="onNudgeKey">−</button>
+                                    <input type="range" id="range-strong-attenuation" min="10" max="100" step="5" :value="strongPercent" :style="{ flex: 1, accentColor: '#007aff', cursor: 'pointer', marginTop: '6px', '--percent': trackPercent(strongPercent, 10, 100) }" :disabled="!anaglyphPanelActive" @input="onStrongPercentInput">
+                                    <button type="button" class="nudge-btn" data-nudge-target="range-strong-attenuation" data-nudge-step="5" data-nudge-dir="1" aria-label="Increase attenuation" :disabled="!anaglyphPanelActive" @pointerdown="onNudgePointerDown" @pointerup="onNudgeRelease" @pointerleave="onNudgeRelease" @pointercancel="onNudgeRelease" @keydown="onNudgeKey">+</button>
+                                </div>
+                                <span class="settings-help" data-i18n-html="helpStrongAttenuation" v-html="t('helpStrongAttenuation')"></span>
+                            </div>
+                            <div class="settings-row" id="row-fusion-lock" data-visible-in="gabor" v-show="visibleIn('gabor')" style="flex-direction: column; align-items: flex-start; gap: 4px;">
+                                <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
+                                    <span class="settings-label" data-i18n="lblSettingFusionLock">{{ t('lblSettingFusionLock') }}</span>
+                                    <div id="select-fusion-lock" class="pill-group" style="max-width: 45%;" :style="{ pointerEvents: anaglyphPanelActive ? 'auto' : 'none' }">
+                                        <button type="button" class="pill-btn" data-value="true" :class="{ active: isActive(gabor.fusionLock, 'true') }" :disabled="!anaglyphPanelActive" @click="setGabor({ fusionLock: true })" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
+                                        <button type="button" class="pill-btn" data-value="false" :class="{ active: isActive(gabor.fusionLock, 'false') }" :disabled="!anaglyphPanelActive" @click="setGabor({ fusionLock: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
+                                    </div>
+                                </div>
+                                <span class="settings-help" data-i18n-html="helpFusionLock" id="help-fusion-lock" v-html="t('helpFusionLock')"></span>
+                            </div>
+                            <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 8px;">
+                                <div style="display: flex; justify-content: space-between; width: 100%; align-items: center;">
+                                    <span data-i18n-html="lblSettingLeftColor" style="font-size: 13px; font-weight: 500;" v-html="t('lblSettingLeftColor')"></span>
+                                    <span id="val-calib-r" style="color: #ef4444; font-weight: bold; font-size: 13px;" aria-hidden="true">{{ signedCalibration(calibrators.r) }}</span>
+                                </div>
+                                <div class="slider-row">
+                                        <span style="width: 12px; font-size: 11px; font-weight: bold; color: #ef4444;" aria-hidden="true">R</span>
+                                        <button type="button" class="nudge-btn" data-nudge-target="slider-left-r" data-nudge-step="1" data-nudge-dir="-1" aria-label="Decrease Red Amplitude" :disabled="!anaglyphPanelActive" @pointerdown="onNudgePointerDown" @pointerup="onNudgeRelease" @pointerleave="onNudgeRelease" @pointercancel="onNudgeRelease" @keydown="onNudgeKey">−</button>
+                                        <input type="range" id="slider-left-r" min="0" max="255" :value="calibrators.r" :style="{ '--slider-thumb-color': '#ef4444', flex: 1, height: '4px', cursor: 'pointer', '--percent': trackPercent(calibrators.r, 0, 255) }" :disabled="!anaglyphPanelActive" @input="setCalibrator('r', $event)">
+                                        <button type="button" class="nudge-btn" data-nudge-target="slider-left-r" data-nudge-step="1" data-nudge-dir="1" aria-label="Increase Red Amplitude" :disabled="!anaglyphPanelActive" @pointerdown="onNudgePointerDown" @pointerup="onNudgeRelease" @pointerleave="onNudgeRelease" @pointercancel="onNudgeRelease" @keydown="onNudgeKey">+</button>
+                                </div>
+                            </div>
+                            <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 8px; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
+                                <div style="display: flex; justify-content: space-between; width: 100%; align-items: center;">
+                                    <span data-i18n-html="lblSettingRightColor" style="font-size: 13px; font-weight: 500;" v-html="t('lblSettingRightColor')"></span>
+                                    <div style="display: flex; gap: 8px; font-size: 13px; font-weight: bold;" aria-hidden="true">
+                                        <span style="color: #22c55e;">G: <span id="val-calib-g">{{ signedCalibration(calibrators.g) }}</span></span>
+                                        <span style="color: #3b82f6;">B: <span id="val-calib-b">{{ signedCalibration(calibrators.b) }}</span></span>
+                                    </div>
+                                </div>
+                                <div style="width: 100%; display: flex; flex-direction: column; gap: 6px;">
+                                    <div class="slider-row">
+                                        <span style="width: 12px; font-size: 11px; font-weight: bold; color: #22c55e;" aria-hidden="true">G</span>
+                                        <button type="button" class="nudge-btn" data-nudge-target="slider-right-g" data-nudge-step="1" data-nudge-dir="-1" aria-label="Decrease Green Amplitude" :disabled="!anaglyphPanelActive" @pointerdown="onNudgePointerDown" @pointerup="onNudgeRelease" @pointerleave="onNudgeRelease" @pointercancel="onNudgeRelease" @keydown="onNudgeKey">−</button>
+                                        <input type="range" id="slider-right-g" min="0" max="255" :value="calibrators.g" :style="{ '--slider-thumb-color': '#22c55e', flex: 1, height: '4px', cursor: 'pointer', '--percent': trackPercent(calibrators.g, 0, 255) }" :disabled="!anaglyphPanelActive" @input="setCalibrator('g', $event)">
+                                        <button type="button" class="nudge-btn" data-nudge-target="slider-right-g" data-nudge-step="1" data-nudge-dir="1" aria-label="Increase Green Amplitude" :disabled="!anaglyphPanelActive" @pointerdown="onNudgePointerDown" @pointerup="onNudgeRelease" @pointerleave="onNudgeRelease" @pointercancel="onNudgeRelease" @keydown="onNudgeKey">+</button>
+                                    </div>
+                                    <div class="slider-row">
+                                        <span style="width: 12px; font-size: 11px; font-weight: bold; color: #3b82f6;" aria-hidden="true">B</span>
+                                        <button type="button" class="nudge-btn" data-nudge-target="slider-right-b" data-nudge-step="1" data-nudge-dir="-1" aria-label="Decrease Blue Amplitude" :disabled="!anaglyphPanelActive" @pointerdown="onNudgePointerDown" @pointerup="onNudgeRelease" @pointerleave="onNudgeRelease" @pointercancel="onNudgeRelease" @keydown="onNudgeKey">−</button>
+                                        <input type="range" id="slider-right-b" min="0" max="255" :value="calibrators.b" :style="{ '--slider-thumb-color': '#3b82f6', flex: 1, height: '4px', cursor: 'pointer', '--percent': trackPercent(calibrators.b, 0, 255) }" :disabled="!anaglyphPanelActive" @input="setCalibrator('b', $event)">
+                                        <button type="button" class="nudge-btn" data-nudge-target="slider-right-b" data-nudge-step="1" data-nudge-dir="1" aria-label="Increase Blue Amplitude" :disabled="!anaglyphPanelActive" @pointerdown="onNudgePointerDown" @pointerup="onNudgeRelease" @pointerleave="onNudgeRelease" @pointercancel="onNudgeRelease" @keydown="onNudgeKey">+</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <button type="button" id="btn-fusion-test" class="close-btn" :class="{ active: fusionTestActive }" data-i18n="btnFusionTestLabel" :disabled="!anaglyphPanelActive" @click="session.toggleFusionTest()">{{ t('btnFusionTestLabel') }}</button>
+                        </div>
+                    </div>
+
                 </div>
                 <button type="button" id="btn-close-settings" class="close-btn" aria-label="Save and Close Settings" @click="session.closeOverlay()">OK</button>
             </div>

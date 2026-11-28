@@ -169,6 +169,7 @@ onBeforeUnmount(() => {
         dragging,
         'success-pulse': feedback === 'success',
         'error-shake': feedback === 'error',
+        'calibration-active': fusionTestActive,
       }"
       @click="onArenaClick"
       @pointerdown="onPointerDown"
@@ -184,7 +185,7 @@ onBeforeUnmount(() => {
       <!-- Logic: Protective Rest Shutter (Melts dynamically to avoid visual shock) -->
       <div id="calibration-curtain" :class="{ active: snapshot.curtainActive }" aria-hidden="true"></div>
 
-      <div id="pause-watermark" :class="{ active: snapshot.paused }" data-i18n="pauseWatermark" aria-hidden="true">{{ t('pauseWatermark') }}</div>
+      <div id="pause-watermark" :class="{ active: snapshot.paused && !fusionTestActive }" data-i18n="pauseWatermark" aria-hidden="true">{{ t('pauseWatermark') }}</div>
 
       <div id="cross" class="cross-dimmed" aria-hidden="true">
         <div class="cross-line-h"></div>

@@ -1189,6 +1189,11 @@ function createFacade(): SessionFacade {
             wasPausedBeforeFusion = false;
         }
 
+        // `main:Store.updateState('appMode')` only rotates the session id: the open
+        // settings sheet keeps the pause it put on the shell. Resetting the session
+        // below clears the flag, so remember it and restore it after the swap.
+        const wasPaused = paused.value;
+
         driver?.dispose();
         stopLoop();
 
@@ -1207,6 +1212,10 @@ function createFacade(): SessionFacade {
 
         resetSessionState();
         driver = createDriver(next);
+        if (wasPaused) {
+            paused.value = true;
+            driver.pause();
+        }
         renderIdle();
     }
 
