@@ -30,6 +30,7 @@ import { createRenderAdapter } from '../adapters/canvas/render.adapter';
 import { createAudioAdapter } from '../adapters/audio.adapter';
 import { createRepositoryAdapter } from '../adapters/repository.adapter';
 import { normalizeSettings } from '../core/settings/normalize';
+import { restorePreset } from '../core/settings/presets';
 import type { AppMode, EyeSide } from '../core/types/clinical';
 import type { GaborPhase, RdsPhase, SessionSnapshot, SynopPhase } from '../core/types/runtime';
 
@@ -122,7 +123,12 @@ function createFacade(): SessionFacade {
     const ui = useShellUi();
 
     const settingsRepository = new SettingsRepository(createLocalStorageAdapter());
-    const settings = ref<SettingsV2>(settingsRepository.load());
+    /**
+     * `main:src/store.ts:493 → loadSettings` finishes with
+     * `applyPresetTemplate(this.state.presetMode)`. Without it the shipped tree
+     * (`preset='occlusion'` + `anaglyph` default `true`) contradicts its own card.
+     */
+    const settings = ref<SettingsV2>(restorePreset(settingsRepository.load()));
 
     const audio = createAudioAdapter(() => settings.value);
     const repository = createRepositoryAdapter();
@@ -1159,8 +1165,24 @@ function createFacade(): SessionFacade {
         if (fusionTest.value) renderPort().fusionTest(mode.value);
     }
 
+    /**
+     * `main:src/controller/settings.ts:224 → updatePresetUI` re-applies the active
+     * template every time Gabor is (or becomes) the module on screen. RDS forces
+     * `anaglyph=true` and the template owns that flag, so without this the round trip
+     * leaves the card on `custom`. `custom` is the user's own mode: no write at all.
+     */
+    function reapplyActivePreset(): void {
+        const restored = restorePreset(settings.value);
+        if (restored !== settings.value) updateSettings(restored);
+    }
+
     function setMode(next: AppMode): void {
-        if (next === mode.value) return;
+        if (next === mode.value) {
+            // `main` re-applies the template on the tab click even when that tab is
+            // already active; the `custom` guard lives inside `restorePreset`.
+            if (next === 'gabor') reapplyActivePreset();
+            return;
+        }
 
         if (fusionTest.value) {
             fusionTest.value = false;
@@ -1179,6 +1201,10 @@ function createFacade(): SessionFacade {
         }
 
         mode.value = next;
+        // After the swap, not before: `updateSettings` pins `anaglyph` while RDS is
+        // still the active mode, which would undo the template's `anaglyph=false`.
+        if (next === 'gabor') reapplyActivePreset();
+
         resetSessionState();
         driver = createDriver(next);
         renderIdle();

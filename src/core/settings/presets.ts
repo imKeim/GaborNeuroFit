@@ -133,6 +133,17 @@ export function applyPreset(settings: SettingsV2, preset: GaborPreset): Settings
 }
 
 /**
+ * Re-applies the template named by `settings.gabor.preset`. `main` does this on
+ * load and every time Gabor becomes the active tab (`main:src/store.ts:493`,
+ * `main:src/controller/settings.ts:224`), which keeps the preset card honest
+ * without any click on it. `custom` is a user decision, so it passes through
+ * untouched — and by reference, so callers can skip a pointless write.
+ */
+export function restorePreset(settings: SettingsV2): SettingsV2 {
+    return settings.gabor.preset === 'custom' ? settings : applyPreset(settings, settings.gabor.preset);
+}
+
+/**
  * Port of `main:src/store.ts:576-584 → detectMatchingPreset`. Evaluates the live
  * flags against the template rules, so a manual edit moves the highlight to the
  * matching template or to `custom` instead of leaving it stale.

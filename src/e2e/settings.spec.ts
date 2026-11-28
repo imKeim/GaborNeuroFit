@@ -188,6 +188,70 @@ test.describe('reactive shell: legacy settings sheet', () => {
         await expect(blitz).not.toHaveClass(/active/);
     });
 
+    test('keeps the occlusion card after a non-template change such as the session limit', async ({ page }) => {
+        await page.goto('/');
+        await openSheet(page);
+
+        const occlusion = page.locator('#select-preset-mode .preset-card[data-value="occlusion"]');
+        const custom = page.locator('#select-preset-mode .preset-card[data-value="custom"]');
+        await expect(occlusion).toHaveClass(/active/);
+
+        // The session limit is not a template field, so the card must not move.
+        await activePill(page, 'select-session-limit', '40').click();
+        await expect(activePill(page, 'select-session-limit', '40')).toHaveClass(/active/);
+        await expect(occlusion).toHaveClass(/active/);
+        await expect(custom).not.toHaveClass(/active/);
+    });
+
+    test('re-applies the occlusion template when Gabor becomes active again', async ({ page }) => {
+        await page.goto('/');
+        await openSheet(page);
+
+        const occlusion = page.locator('#select-preset-mode .preset-card[data-value="occlusion"]');
+        const custom = page.locator('#select-preset-mode .preset-card[data-value="custom"]');
+        /** `hardware.anaglyph` has no pill before Task 6, so the persisted tree is the witness. */
+        const storedAnaglyph = () =>
+            page.evaluate(
+                () => (JSON.parse(localStorage.getItem('gnf.settings.v2') ?? '{}') as { hardware?: { anaglyph?: boolean } })
+                    .hardware?.anaglyph,
+            );
+
+        await page.click('#settings-tab-rds');
+        await expect(page.locator('#container')).toHaveAttribute('data-app-mode', 'rds');
+        // Entering RDS pins the 3D mode...
+        await expect.poll(storedAnaglyph).toBe(true);
+
+        await page.click('#settings-tab-gabor');
+        await expect(page.locator('#container')).toHaveAttribute('data-app-mode', 'gabor');
+        // ...and the occlusion template owns that flag, so the return clears it.
+        await expect.poll(storedAnaglyph).toBe(false);
+        await expect(occlusion).toHaveClass(/active/);
+        await expect(custom).not.toHaveClass(/active/);
+
+        // Observable consequence: the next manual edit no longer falls out of the preset.
+        await activePill(page, 'select-session-limit', '40').click();
+        await expect(occlusion).toHaveClass(/active/);
+    });
+
+    test('keeps a custom preset across mode switches', async ({ page }) => {
+        await page.goto('/');
+        await openSheet(page);
+
+        const occlusion = page.locator('#select-preset-mode .preset-card[data-value="occlusion"]');
+        const custom = page.locator('#select-preset-mode .preset-card[data-value="custom"]');
+        await custom.click();
+        await expect(custom).toHaveClass(/active/);
+
+        await page.click('#settings-tab-rds');
+        await expect(page.locator('#container')).toHaveAttribute('data-app-mode', 'rds');
+        await page.click('#settings-tab-gabor');
+        await expect(page.locator('#container')).toHaveAttribute('data-app-mode', 'gabor');
+
+        await expect(custom).toHaveClass(/active/);
+        await expect(custom).toHaveAttribute('aria-pressed', 'true');
+        await expect(occlusion).not.toHaveClass(/active/);
+    });
+
     test('switches the modality from the tabs and keeps it after reload', async ({ page }) => {
         await page.goto('/');
         await openSheet(page);

@@ -1,8 +1,9 @@
 /**
  * @file settings-semantics.test.ts
  * @description Behaviour restored from `main:src/store.ts` (design decision 11):
- * directional conflict resolution (`resolveConflicts`, legacy lines 361-390) and
- * preset detection (`detectMatchingPreset`, legacy lines 576-584).
+ * directional conflict resolution (`resolveConflicts`, legacy lines 361-390),
+ * preset detection (`detectMatchingPreset`, legacy lines 576-584) and the template
+ * re-application on load / Gabor entry (`applyPresetTemplate`, legacy line 493).
  *
  * The port is verbatim, so this file is the specification: one case per branch of
  * the resolver and one case per field of every detection template. No thresholds,
@@ -11,7 +12,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { resolveConflicts, type SettingTrigger } from '../core/settings/conflicts';
-import { detectPreset } from '../core/settings/presets';
+import { applyPreset, detectPreset, restorePreset } from '../core/settings/presets';
 import { createDefaultSettings, type SettingsV2 } from '../core/settings/schema';
 
 type TemplateName = 'occlusion' | 'binocular' | 'peripheral' | 'blitz' | 'flicker';
@@ -272,8 +273,104 @@ describe('detectPreset', () => {
         expect(detectPreset(build({ ...BLITZ, flankerDistance: 4 }))).toBe('blitz');
     });
 
-    it('reports custom for the shipped default tree, as main does after loadSettings', () => {
+    it('reports custom for the raw default tree, before any template is applied', () => {
         expect(detectPreset(fresh())).toBe('custom');
+    });
+});
+
+// ======================= restorePreset =======================
+
+/**
+ * `main` re-applies the active template whenever settings load and whenever the
+ * Gabor tab becomes active (`store.ts:493`, `controller/settings.ts:224`). The
+ * shipped tree carries `preset='occlusion'` with the schema default
+ * `anaglyph=true`, so without that re-application the very first manual edit
+ * flips the card to `custom`.
+ */
+describe('restorePreset', () => {
+    /**
+     * `createDefaultSettings()` hands out the shared `DEFAULTS` sections for every
+     * absent section (zod `.catch`), so these cases work on a deep clone: they must
+     * neither mutate the defaults nor depend on a neighbour's edits.
+     */
+    const clone = (): SettingsV2 => structuredClone(createDefaultSettings());
+
+    /** The shipped shape: `preset='occlusion'` with the schema's `anaglyph=true`. */
+    const defaultLike = (): SettingsV2 => {
+        const settings = clone();
+        settings.gabor.preset = 'occlusion';
+        settings.hardware.anaglyph = true;
+        settings.gabor.fusionLock = true;
+        return settings;
+    };
+
+    it('leaves a custom tree untouched, same reference and same flags', () => {
+        const settings = defaultLike();
+        settings.gabor.preset = 'custom';
+        const snapshot = structuredClone(settings);
+        const result = restorePreset(settings);
+
+        expect(result).toBe(settings);
+        expect(result).toEqual(snapshot);
+    });
+
+    it('applies the occlusion template to a default-like tree', () => {
+        const settings = defaultLike();
+
+        const result = restorePreset(settings);
+
+        expect(result.hardware.anaglyph).toBe(false);
+        expect(result.gabor.fusionLock).toBe(false);
+        expect(result.gabor.preset).toBe('occlusion');
+        expect(detectPreset(result)).toBe('occlusion');
+    });
+
+    it('applies whichever template the preset names, not a hard-coded one', () => {
+        const settings = defaultLike();
+        settings.gabor.preset = 'binocular';
+        settings.hardware.anaglyph = false;
+        settings.gabor.static = true;
+
+        const result = restorePreset(settings);
+
+        expect(result.hardware.anaglyph).toBe(true);
+        expect(result.gabor.crowding.enabled).toBe(true);
+        expect(result.gabor.fusionLock).toBe(true);
+        expect(result.gabor.static).toBe(false);
+        expect(detectPreset(result)).toBe('binocular');
+    });
+
+    it('is idempotent: restoring twice equals restoring once', () => {
+        const once = restorePreset(defaultLike());
+        const twice = restorePreset(once);
+
+        expect(twice).toEqual(once);
+        expect(twice).toEqual(applyPreset(defaultLike(), 'occlusion'));
+    });
+
+    it('keeps the fields the template does not own', () => {
+        const settings = defaultLike();
+        settings.gabor.sessionLimit = 40;
+        settings.gabor.timerLimitMinutes = 5;
+        settings.gabor.startLevel = 4;
+        settings.synop.pullSpeed = 4000;
+        settings.rds.dotSize = 6;
+
+        const result = restorePreset(settings);
+
+        expect(result.gabor.sessionLimit).toBe(40);
+        expect(result.gabor.timerLimitMinutes).toBe(5);
+        expect(result.gabor.startLevel).toBe(4);
+        expect(result.synop.pullSpeed).toBe(4000);
+        expect(result.rds.dotSize).toBe(6);
+    });
+
+    it('does not mutate its input', () => {
+        const settings = defaultLike();
+        const snapshot = structuredClone(settings);
+        restorePreset(settings);
+
+        expect(settings).toEqual(snapshot);
     });
 });
 
