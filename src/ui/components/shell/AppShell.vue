@@ -6,11 +6,12 @@ import Arena from './Arena.vue'
 import ScoreBoard from './ScoreBoard.vue'
 import ModeStatusBar from './ModeStatusBar.vue'
 import ControlsDock from './ControlsDock.vue'
+import SettingsModal from './SettingsModal.vue'
 import { useSession } from '../../../app/useSession'
 import { useHotkeys } from '../../../app/useHotkeys'
 
 const session = useSession()
-const { snapshot, overlay } = session
+const { snapshot, overlay, fusionTestActive } = session
 const { t } = useI18n()
 
 const overlayTitle = computed(() => {
@@ -44,6 +45,7 @@ onBeforeUnmount(() => {
     :data-total="snapshot.total"
     :data-paused="snapshot.paused"
     :data-mode="snapshot.mode"
+    :data-fusion="fusionTestActive"
   >
     <TopBar />
 
@@ -57,8 +59,14 @@ onBeforeUnmount(() => {
       <ControlsDock />
     </footer>
 
-    <div v-if="overlay" class="shell__overlay" @click.self="session.closeOverlay()">
-      <section class="shell__panel" role="dialog" aria-modal="true" :aria-label="overlayTitle">
+    <div
+      v-if="overlay"
+      class="shell__overlay"
+      :class="{ 'shell__overlay--clear': fusionTestActive }"
+      @click.self="session.closeOverlay()"
+    >
+      <SettingsModal v-if="overlay === 'settings'" />
+      <section v-else class="shell__panel" role="dialog" aria-modal="true" :aria-label="overlayTitle">
         <h2 class="shell__panel-title">{{ overlayTitle }}</h2>
         <p class="shell__panel-text">{{ t('shellPlaceholder') }}</p>
         <button type="button" class="shell__panel-ok" @click="session.closeOverlay()">OK</button>
@@ -114,6 +122,11 @@ body.shell-next #modal-layer {
   justify-content: center;
   background: rgba(10, 14, 22, 0.72);
   backdrop-filter: blur(6px);
+}
+
+.shell__overlay--clear {
+  background: transparent;
+  backdrop-filter: none;
 }
 
 .shell__panel {

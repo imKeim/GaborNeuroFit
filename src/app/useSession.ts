@@ -29,6 +29,7 @@ import { buildHudModel, type HudModel } from '../core/hud/hud-model';
 import { createRenderAdapter } from '../adapters/canvas/render.adapter';
 import { createAudioAdapter } from '../adapters/audio.adapter';
 import { createRepositoryAdapter } from '../adapters/repository.adapter';
+import { normalizeSettings } from '../core/settings/normalize';
 import type { AppMode, EyeSide } from '../core/types/clinical';
 import type { GaborPhase, RdsPhase, SessionSnapshot, SynopPhase } from '../core/types/runtime';
 
@@ -60,6 +61,10 @@ export interface SessionFacade {
     settings: Ref<SettingsV2>;
     overlay: ComputedRef<'settings' | 'stats' | 'info' | null>;
     hintKey: Ref<string | null>;
+    fusionTestActive: Ref<boolean>;
+    updateSettings(next: SettingsV2): void;
+    toggleFusionTest(): void;
+    adjustStrongBalance(deltaPercent: number): void;
     attachArena(elements: ArenaElements): void;
     detachArena(): void;
     setMode(mode: AppMode): void;
@@ -105,6 +110,9 @@ function createFacade(): SessionFacade {
     const paused = ref(false);
     const completed = ref(false);
     const hintKey = ref<string | null>(null);
+    const fusionTest = ref(false);
+    let wasPausedBeforeFusion = false;
+    let wasPausedBeforeOverlay = false;
     const milestone = ref<'none' | 'mastered' | 'limit'>('none');
 
     // --- Gabor ---
@@ -175,9 +183,9 @@ function createFacade(): SessionFacade {
     const snapshot = computed<SessionSnapshot>(() => {
         const base = {
             paused: paused.value,
-            curtainActive: activePhase.value === 'idle' || activePhase.value === 'completed',
+            curtainActive: !fusionTest.value && (activePhase.value === 'idle' || activePhase.value === 'completed'),
             sessionCompleted: completed.value,
-            fusionTestActive: false,
+            fusionTestActive: fusionTest.value,
         };
 
         if (mode.value === 'rds') {
@@ -874,22 +882,106 @@ function createFacade(): SessionFacade {
     }
 
     function toggleMute(): void {
-        settings.value = {
+        updateSettings({
             ...settings.value,
             system: { ...settings.value.system, muted: !settings.value.system.muted },
-        };
-        settingsRepository.save(settings.value);
+        });
         audio.play('uiClick');
+    }
+
+    /** Single write path for the settings tree: normalize, persist, apply. */
+    function updateSettings(next: SettingsV2): void {
+        const normalized = normalizeSettings(next);
+        const enforced: SettingsV2 =
+            mode.value === 'rds'
+                ? { ...normalized, hardware: { ...normalized.hardware, anaglyph: true } }
+                : normalized;
+
+        settings.value = enforced;
+        settingsRepository.save(enforced);
+    }
+
+    function toggleFusionTest(): void {
+        if (fusionTest.value) {
+            fusionTest.value = false;
+            if (!wasPausedBeforeFusion) {
+                paused.value = false;
+                driver?.resume();
+            }
+            renderIdle();
+            return;
+        }
+
+        wasPausedBeforeFusion = paused.value;
+        if (!paused.value) {
+            paused.value = true;
+            driver?.pause();
+        }
+        stopLoop();
+        fusionTest.value = true;
+        renderPort().resize();
+        renderPort().fusionTest(mode.value);
+    }
+
+    /** Drag in the alignment test: vertical movement attenuates the strong eye. */
+    function adjustStrongBalance(deltaPercent: number): void {
+        const current =
+            mode.value === 'synoptophore'
+                ? settings.value.synop.strongEyeContrastFactor
+                : settings.value.hardware.strongEyeContrastFactor;
+        const percent = Math.max(10, Math.min(100, Math.round(current * 100 + deltaPercent)));
+        const factor = percent / 100;
+
+        if (mode.value === 'synoptophore') {
+            updateSettings({ ...settings.value, synop: { ...settings.value.synop, strongEyeContrastFactor: factor } });
+        } else {
+            updateSettings({ ...settings.value, hardware: { ...settings.value.hardware, strongEyeContrastFactor: factor } });
+        }
+
+        if (fusionTest.value) renderPort().fusionTest(mode.value);
     }
 
     function setMode(next: AppMode): void {
         if (next === mode.value) return;
+
+        if (fusionTest.value) {
+            fusionTest.value = false;
+            wasPausedBeforeFusion = false;
+        }
+
         driver?.dispose();
         stopLoop();
+
+        if (next === 'rds' && !settings.value.hardware.anaglyph) {
+            updateSettings({ ...settings.value, hardware: { ...settings.value.hardware, anaglyph: true } });
+        }
+
         mode.value = next;
         resetSessionState();
         driver = createDriver(next);
         renderIdle();
+    }
+
+    function openOverlay(name: 'settings' | 'stats' | 'info'): void {
+        if (ui.overlay === null) {
+            wasPausedBeforeOverlay = paused.value;
+            if (!paused.value) {
+                paused.value = true;
+                driver?.pause();
+                stopLoop();
+            }
+        }
+        ui.open(name);
+    }
+
+    function closeOverlay(): void {
+        if (fusionTest.value) toggleFusionTest();
+        ui.close();
+        if (!wasPausedBeforeOverlay) {
+            paused.value = false;
+            driver?.resume();
+        }
+        wasPausedBeforeOverlay = false;
     }
 
     driver = createDriver(mode.value);
@@ -902,6 +994,10 @@ function createFacade(): SessionFacade {
         settings,
         overlay: computed(() => ui.overlay),
         hintKey,
+        fusionTestActive: computed(() => fusionTest.value),
+        updateSettings,
+        toggleFusionTest,
+        adjustStrongBalance,
         attachArena(elements) {
             arena.value = elements;
             renderPort().resize();
@@ -921,9 +1017,10 @@ function createFacade(): SessionFacade {
         resetTarget,
         togglePause,
         toggleMute,
-        openOverlay: (name) => ui.open(name),
-        closeOverlay: () => ui.close(),
+        openOverlay,
+        closeOverlay,
         resize: () => renderPort().resize(),
     };
 }
+
 

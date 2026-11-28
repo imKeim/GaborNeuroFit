@@ -272,5 +272,9 @@
   "ariaSettings": "Therapy settings",
   "ariaStats": "Patient dashboard",
   "ariaInfo": "Clinical handbook",
-  "shellPlaceholder": "This panel is rebuilt in the next step. The training itself is fully functional."
+  "shellPlaceholder": "This panel is rebuilt in the next step. The training itself is fully functional.",
+  "langEnglish": "English",
+  "langRussian": "Русский",
+  "btnClose": "Close",
+  "btnFusionTestExit": "Exit Alignment Test"
 }

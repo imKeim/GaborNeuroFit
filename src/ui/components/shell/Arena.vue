@@ -5,7 +5,7 @@ import FixationCross from './FixationCross.vue'
 import { useSession } from '../../../app/useSession'
 
 const session = useSession()
-const { snapshot, settings } = session
+const { snapshot, settings, fusionTestActive } = session
 
 const gaborCanvas = ref<HTMLCanvasElement | null>(null)
 const overlayCanvas = ref<HTMLCanvasElement | null>(null)
@@ -13,6 +13,8 @@ const dragging = ref(false)
 const didDrag = ref(false)
 let dragOriginX = 0
 let dragOriginY = 0
+let fusionDragging = false
+let fusionLastY = 0
 
 const crossSize = computed(() => {
   const sizes: Record<number, number> = { 1: 36, 2: 28, 3: 22, 4: 16, 5: 12 }
@@ -46,6 +48,12 @@ function onResize(): void {
 }
 
 function onPointerDown(event: PointerEvent): void {
+  if (fusionTestActive.value) {
+    fusionDragging = true
+    fusionLastY = event.clientY
+    ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
+    return
+  }
   if (!canDrag.value) return
   dragging.value = true
   didDrag.value = false
@@ -56,6 +64,12 @@ function onPointerDown(event: PointerEvent): void {
 }
 
 function onPointerMove(event: PointerEvent): void {
+  if (fusionDragging) {
+    const delta = (fusionLastY - event.clientY) * 0.4
+    fusionLastY = event.clientY
+    if (delta !== 0) session.adjustStrongBalance(delta)
+    return
+  }
   if (!dragging.value) return
   const element = event.currentTarget as HTMLElement
   const ratio = 256 / Math.max(1, element.clientWidth)
@@ -66,12 +80,17 @@ function onPointerMove(event: PointerEvent): void {
 }
 
 function onPointerUp(): void {
+  if (fusionDragging) {
+    fusionDragging = false
+    return
+  }
   if (!dragging.value) return
   dragging.value = false
   session.endDrag()
 }
 
 function onArenaClick(): void {
+  if (fusionTestActive.value) return
   if (didDrag.value) {
     didDrag.value = false
     return
@@ -107,7 +126,7 @@ onBeforeUnmount(() => {
     <canvas ref="overlayCanvas" class="arena__canvas" width="256" height="256" aria-hidden="true"></canvas>
     <FixationCross :state="crossState" :size="crossSize" />
     <Curtain :active="snapshot.curtainActive" />
-    <div v-if="snapshot.paused" class="arena__watermark">PAUSE</div>
+    <div v-if="snapshot.paused && !fusionTestActive" class="arena__watermark">PAUSE</div>
   </div>
 </template>
 
