@@ -252,6 +252,7 @@ rds:                 trigger 'rdsRandomizeVertical' && randomizeVertical → flo
 **Файлы:**
 - Изменить: `src/ui/components/shell/SettingsModal.vue` — строки 699–795 и класс `calibration-mode`.
 - Изменить: `src/app/useSession.ts` — только там, где калибровка пишет в поля режима (см. интерфейсы).
+- Изменить: `scripts/audit/skin/states.mjs` — в состоянии `calibration` зеркалить `preset: 'binocular'` (и зависимые поля) в `gnf.settings.v2`, иначе фикстура снимает не тот пресет, что эталон.
 
 **Интерфейсы:**
 - `select-anaglyph` → `hardware.anaglyph`; `select-red-side` → `hardware.redEyeSide`; `select-lazy-side` → `hardware.lazyEyeSide`.
