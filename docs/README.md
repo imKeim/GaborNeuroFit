@@ -16,6 +16,7 @@
 | [decisions/](decisions/) | ADR: почему принято именно такое решение |
 | [research/2026-11-28-live-audit.md](research/2026-11-28-live-audit.md) | Как приложение проверялось вживую, что найдено |
 | [research/baseline/](research/baseline/) | Эталонные скриншоты и вывод проверок до рефакторинга |
+| [research/acceptance-2026-11-28.md](research/acceptance-2026-11-28.md) | Приёмка: сравнение с baseline, мобильный чек-лист |
 | [changelog.md](changelog.md) | Что и когда менялось |
 | [todo.md](todo.md) | Текущий статус задач |
 
@@ -29,4 +30,5 @@
 ## Статус
 
 - 2026-11-28: реактивный Vue-шелл включён по умолчанию; legacy DOM-слой (`app.ts`, `store.ts`, `controller/*`, `ui/*`, старые сторы) удалён. Режим тренировки сохраняется в настройках. 152 unit-теста, 14 E2E.
+
 
