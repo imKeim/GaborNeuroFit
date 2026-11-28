@@ -65,8 +65,30 @@ const synop = (id: string, offset: number, x: number, y: number, outcome: 'succe
     synopFlickerActive: false,
 });
 
-const seed = async (page: Page, sessions: unknown[]): Promise<void> => {
-    await page.addInitScript(
+/** `main:public/i18n/ru.json → csvHeaders`: what the legacy build actually wrote. */
+const LEGACY_HEADERS = [
+    'Дата',
+    'Режим',
+    'Ленивый глаз',
+    'Счет/Всего',
+    'Точность %',
+    'Этап Габора',
+    'Порог контраста %',
+    'Балансир контраста %',
+    'Фликкер 10Гц',
+    'Дистракторы',
+    'Периферийный сдвиг',
+    'Постоянный крест',
+    'Девиация Synop X (px)',
+    'Девиация Synop Y (px)',
+    'Начальная дистанция Synop (px)',
+    'Результат',
+    'Размер точки RDS (px)',
+    'Плотность RDS %',
+    'Порог диспаратности RDS (px)',
+];
+
+const seed = async (page: Page, sessions: unknown[]): Promise<void> => {    await page.addInitScript(
         ({ patient, storedSessions, settings }) => {
             localStorage.setItem('gabor_lang', 'ru');
             localStorage.setItem('gabor_db_profiles', JSON.stringify([patient]));
@@ -257,5 +279,59 @@ test.describe('reactive shell: legacy patient dashboard', () => {
         await expect(page.locator('#leaderboard-list-synop .leaderboard-item')).toHaveCount(2);
         await page.click('#tab-gabor');
         await expect(page.locator('#leaderboard-list .leaderboard-item')).toHaveCount(4);
+    });
+
+    test('imports the legacy Russian export and refuses unknown files', async ({ page }) => {
+        await seed(page, [gabor('g1', 1, 55, 6), gabor('g2', 2, 45, 8), rds('r1', 3, 2)]);
+        await openDashboard(page);
+
+        const downloadPromise = page.waitForEvent('download');
+        await page.click('#btn-export-csv');
+        const download = await downloadPromise;
+        const path = await download.path();
+        const csv = await fs.readFile(path as string, 'utf8');
+
+        // The same report relabelled with the headers the legacy build wrote.
+        const [header, ...dataRows] = csv.slice(1).split('\n');
+        expect(header.startsWith('Date,Mode,')).toBe(true);
+        const legacy = '\uFEFF' + [LEGACY_HEADERS.join(','), ...dataRows].join('\n');
+
+        const clearHistory = async (): Promise<void> => {
+            await page.click('#btn-clear-history');
+            await page.click('#btn-clear-history');
+            await expect(page.locator('#leaderboard-list')).toContainText('История пуста');
+        };
+
+        /** Clinical summary line of every row; the leading mode icon is rendered asynchronously. */
+        const summaries = async (): Promise<string[]> =>
+            (await page.locator('#leaderboard-list .leaderboard-item').allInnerTexts()).map(
+                (text) => text.split('\n').find((line) => line.startsWith('Счет:')) ?? ''
+            );
+
+        // Baseline: the canonical English report into an empty history.
+        await clearHistory();
+        await page.setInputFiles('#input-import-csv', path as string);
+        await expect(page.locator('#leaderboard-list .leaderboard-item')).toHaveCount(2);
+        const english = await summaries();
+
+        // A Russian file must land exactly the same sessions.
+        await clearHistory();
+        await page.setInputFiles('#input-import-csv', {
+            name: 'legacy.csv',
+            mimeType: 'text/csv',
+            buffer: Buffer.from(legacy, 'utf8'),
+        });
+        await expect(page.locator('#leaderboard-list .leaderboard-item')).toHaveCount(2);
+        expect(await summaries()).toEqual(english);
+
+        // An unknown schema adds nothing and invents nothing.
+        await page.setInputFiles('#input-import-csv', {
+            name: 'garbage.csv',
+            mimeType: 'text/csv',
+            buffer: Buffer.from('Name,Phone\nИван,123\n', 'utf8'),
+        });
+        await page.waitForTimeout(250);
+        await expect(page.locator('#leaderboard-list .leaderboard-item')).toHaveCount(2);
+        expect(await summaries()).toEqual(english);
     });
 });

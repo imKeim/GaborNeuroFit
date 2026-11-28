@@ -190,6 +190,7 @@ async function onFile(event: Event): Promise<void> {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   if (!file) return
+  // Task 8 turns `{ imported, error }` into a message; until then a refused file adds no sessions.
   dashboard.importCsv(await file.text())
   input.value = ''
 }

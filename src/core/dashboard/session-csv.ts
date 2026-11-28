@@ -2,7 +2,10 @@
  * @file session-csv.ts
  * @description Clinical data interchange for the dashboard. Export uses canonical
  * English headers so a file exported in Russian still imports cleanly; import is
- * schema-driven and never trusts the file.
+ * schema-driven and never trusts the file. The legacy build wrote localized headers
+ * (`main:public/i18n/ru.json → csvHeaders`) but only read English ones, so its own
+ * Russian export produced empty cells and bogus sessions. The legacy vocabulary is
+ * therefore accepted as an exact alias set; anything else is refused outright.
  *
  * @copyright (C) 2026 Pavel Korotkov
  * @license GNU GPL v3
@@ -33,6 +36,48 @@ export const SESSION_CSV_HEADERS = [
     'RDS Dot Density %',
     'RDS Disparity (px)',
 ] as const;
+
+/**
+ * `main:public/i18n/ru.json → csvHeaders`, column for column with
+ * {@link SESSION_CSV_HEADERS}. Exact strings: the old export is the only producer,
+ * so the aliases are matched literally rather than by position.
+ */
+export const LEGACY_RU_HEADERS = [
+    'Дата',
+    'Режим',
+    'Ленивый глаз',
+    'Счет/Всего',
+    'Точность %',
+    'Этап Габора',
+    'Порог контраста %',
+    'Балансир контраста %',
+    'Фликкер 10Гц',
+    'Дистракторы',
+    'Периферийный сдвиг',
+    'Постоянный крест',
+    'Девиация Synop X (px)',
+    'Девиация Synop Y (px)',
+    'Начальная дистанция Synop (px)',
+    'Результат',
+    'Размер точки RDS (px)',
+    'Плотность RDS %',
+    'Порог диспаратности RDS (px)',
+] as const;
+
+/** Every accepted header spelling, mapped to the canonical column name. */
+const COLUMN_ALIASES = new Map<string, string>([
+    ...SESSION_CSV_HEADERS.map((header): [string, string] => [header, header]),
+    ...LEGACY_RU_HEADERS.map((header, position): [string, string] => [header, SESSION_CSV_HEADERS[position]]),
+]);
+
+export type CsvImportError = 'headers' | 'empty';
+
+export interface CsvImportResult {
+    /** Sessions that survived validation; empty whenever `error` is set. */
+    readonly sessions: ImportedSession[];
+    /** `'headers'` — the header row is not a known session schema; `'empty'` — no usable rows. */
+    readonly error: CsvImportError | null;
+}
 
 export interface CsvVocabulary {
     /** Localized protocol label written into the Mode column. */
@@ -126,17 +171,37 @@ export function sessionsToCsv(sessions: readonly SessionCore[], vocabulary: CsvV
     return serializeCSV(SESSION_CSV_HEADERS, sessions.map((session) => rowFor(session, vocabulary)));
 }
 
-/** Parses a clinical CSV into importable payloads. Unknown columns are ignored. */
-export function parseSessionsCsv(text: string): ImportedSession[] {
-    const rows = parseCSV(text);
-    if (rows.length < 2) return [];
+/**
+ * Maps the header row to canonical column positions. The file is accepted only
+ * when every header resolves to a distinct known column and all 19 are present,
+ * so an unknown or truncated schema is refused instead of read as empty cells.
+ */
+function resolveColumns(headers: readonly string[]): Map<string, number> | null {
+    const columns = new Map<string, number>();
 
-    const headers = rows[0];
-    const index = new Map<string, number>();
-    headers.forEach((header, position) => index.set(header, position));
+    for (const [position, header] of headers.entries()) {
+        const canonical = COLUMN_ALIASES.get(header);
+        if (canonical === undefined || columns.has(canonical)) return null;
+        columns.set(canonical, position);
+    }
+
+    return columns.size === SESSION_CSV_HEADERS.length ? columns : null;
+}
+
+/**
+ * Parses a clinical CSV into importable payloads. Accepts the canonical English
+ * headers and the exact legacy Russian vocabulary; refuses any other schema and
+ * skips rows without a parseable date (as `main` did) rather than inventing one.
+ */
+export function parseSessionsCsv(text: string): CsvImportResult {
+    const rows = parseCSV(text.replace(/^\uFEFF/, ''));
+    if (rows.length === 0) return { sessions: [], error: 'empty' };
+
+    const columns = resolveColumns(rows[0]);
+    if (!columns) return { sessions: [], error: 'headers' };
 
     const cell = (row: string[], column: string): string => {
-        const position = index.get(column);
+        const position = columns.get(column);
         return position === undefined ? '' : (row[position] ?? '');
     };
 
@@ -146,9 +211,8 @@ export function parseSessionsCsv(text: string): ImportedSession[] {
         const row = rows[line];
         if (row.length < 3) continue;
 
-        const rawDate = cell(row, 'Date');
-        let timestamp = Date.parse(rawDate.replace(' ', 'T'));
-        if (!Number.isFinite(timestamp)) timestamp = Date.now() - (rows.length - line) * 60000;
+        const timestamp = Date.parse(cell(row, 'Date').replace(' ', 'T'));
+        if (!Number.isFinite(timestamp)) continue;
 
         const [scoreRaw, totalRaw] = cell(row, 'Score/Total').split('/');
         const score = Number.parseInt(scoreRaw ?? '0', 10) || 0;
@@ -195,5 +259,7 @@ export function parseSessionsCsv(text: string): ImportedSession[] {
         });
     }
 
-    return sessions;
+    if (sessions.length === 0) return { sessions: [], error: 'empty' };
+
+    return { sessions, error: null };
 }

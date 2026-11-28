@@ -13,9 +13,15 @@ import { createRepositoryAdapter } from '../adapters/repository.adapter';
 import type { PatientProfile } from '../ports/repository.port';
 import type { SessionCore } from '../core/types/sessions';
 import { buildChart, type ChartKind, type ChartModel } from '../core/dashboard/progress-series';
-import { parseSessionsCsv, sessionsToCsv } from '../core/dashboard/session-csv';
+import { parseSessionsCsv, sessionsToCsv, type CsvImportError } from '../core/dashboard/session-csv';
 
 export type ProfileResult = 'ok' | 'empty' | 'exists' | 'last';
+
+/** Outcome of a CSV import: how many sessions were stored, and why if none was. */
+export interface DashboardImportResult {
+    readonly imported: number;
+    readonly error: CsvImportError | null;
+}
 
 export interface DashboardFacade {
     profiles: Ref<PatientProfile[]>;
@@ -30,7 +36,7 @@ export interface DashboardFacade {
     deleteProfile(): ProfileResult;
     clearHistory(): void;
     exportCsv(modeLabel: (protocol: string) => string): string;
-    importCsv(text: string): number;
+    importCsv(text: string): DashboardImportResult;
 }
 
 let facade: DashboardFacade | null = null;
@@ -110,9 +116,10 @@ function createDashboard(): DashboardFacade {
         return sessionsToCsv(sessions.value, { modeLabel });
     }
 
-    function importCsv(text: string): number {
-        const imported = parseSessionsCsv(text);
-        for (const session of imported) {
+    function importCsv(text: string): DashboardImportResult {
+        const result = parseSessionsCsv(text);
+        // A refused file already carries zero sessions; storing nothing is the whole point.
+        for (const session of result.sessions) {
             repository.saveSession({
                 sessionId: session.sessionId,
                 protocol: session.protocol === 'gabor' ? 'custom' : session.protocol,
@@ -139,7 +146,7 @@ function createDashboard(): DashboardFacade {
             });
         }
         refresh();
-        return imported.length;
+        return { imported: result.sessions.length, error: result.error };
     }
 
     return {
