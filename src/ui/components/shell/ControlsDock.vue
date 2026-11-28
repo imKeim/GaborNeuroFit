@@ -15,6 +15,7 @@ const { t } = useI18n()
       class="dock__primary"
       data-testid="primary"
       :disabled="hud.primary.disabled"
+      @mouseenter="session.showHint('hintBtnStart')"
       @click="session.primary()"
     >
       {{ t(hud.primary.labelKey) }}
@@ -27,6 +28,7 @@ const { t } = useI18n()
         type="button"
         class="dock__action"
         :disabled="hud.left.disabled"
+        @mouseenter="session.showHint('hintBtnLeft')"
         @click="session.answer('left')"
       >
         <span class="dock__arrow">◀</span>
@@ -38,6 +40,7 @@ const { t } = useI18n()
         type="button"
         class="dock__action"
         :disabled="hud.reset.disabled"
+        @mouseenter="session.showHint('hintBtnReset')"
         @click="session.resetTarget()"
       >
         <span class="dock__arrow">🔄</span>
@@ -49,6 +52,7 @@ const { t } = useI18n()
         type="button"
         class="dock__action"
         :disabled="hud.right.disabled"
+        @mouseenter="session.showHint('hintBtnRight')"
         @click="session.answer('right')"
       >
         <span class="dock__arrow">▶</span>
@@ -118,3 +122,5 @@ const { t } = useI18n()
   letter-spacing: 0.04em;
 }
 </style>
+
+

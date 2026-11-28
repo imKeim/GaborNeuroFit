@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useSession } from '../../../app/useSession'
 
 const session = useSession()
-const { snapshot, settings } = session
+const { snapshot, settings, hintKey } = session
 const { t } = useI18n()
 
 const modeLabel = computed(() => {
@@ -33,9 +33,12 @@ const speedLabel = computed(() => {
 </script>
 
 <template>
-  <div id="shell-status" class="status">
-    <span>{{ t('lblActiveMode') }}: <strong>{{ modeLabel }}</strong></span>
-    <span>{{ t('lblActiveSpeed') }}: <strong>{{ speedLabel }}</strong></span>
+  <div id="shell-status" class="status" :class="{ 'status--hint': hintKey }">
+    <span v-if="hintKey" id="shell-hint">{{ t(hintKey) }}</span>
+    <template v-else>
+      <span>{{ t('lblActiveMode') }}: <strong>{{ modeLabel }}</strong></span>
+      <span>{{ t('lblActiveSpeed') }}: <strong>{{ speedLabel }}</strong></span>
+    </template>
   </div>
 </template>
 
@@ -49,8 +52,16 @@ const speedLabel = computed(() => {
   color: #8e8e93;
 }
 
+.status--hint {
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: #8fc0ff;
+}
+
 .status strong {
   color: #3b90ff;
   font-weight: 700;
 }
 </style>
+

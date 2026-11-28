@@ -54,6 +54,8 @@ onBeforeUnmount(() => {
 
     <div v-if="completionText" id="shell-banner" class="shell__banner">{{ completionText }}</div>
 
+    <div id="shell-rotate" class="rotate" role="alert">{{ t('lblRotationBlock') }}</div>
+
     <main class="shell__main">
       <Arena />
       <ModeStatusBar />
@@ -108,8 +110,29 @@ onBeforeUnmount(() => {
   width: min(600px, 92vw);
 }
 
-.shell__banner {
-  width: min(560px, 92vw);
+.rotate {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+  background: #131a26;
+  color: #f1f3f9;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .rotate {
+    display: flex;
+  }
+}
+
+.shell__banner {  width: min(560px, 92vw);
   padding: 10px 14px;
   border-radius: 12px;
   background: rgba(34, 197, 94, 0.12);

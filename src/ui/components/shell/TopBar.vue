@@ -19,6 +19,7 @@ const muteLabel = computed(() => (settings.value.system.muted ? '🔇' : '🔊')
         type="button"
         class="top__btn"
         :aria-label="t('ariaMute')"
+        @mouseenter="session.showHint('hintBtnMute')"
         @click="session.toggleMute()"
       >{{ muteLabel }}</button>
       <button
@@ -27,6 +28,7 @@ const muteLabel = computed(() => (settings.value.system.muted ? '🔇' : '🔊')
         class="top__btn"
         :disabled="hud.pause.disabled"
         :aria-label="t('ariaPause')"
+        @mouseenter="session.showHint('hintBtnPause')"
         @click="session.togglePause()"
       >{{ t(hud.pause.labelKey) }}</button>
       <button
@@ -35,6 +37,7 @@ const muteLabel = computed(() => (settings.value.system.muted ? '🔇' : '🔊')
         class="top__btn"
         :disabled="hud.info.disabled"
         :aria-label="t('ariaInfo')"
+        @mouseenter="session.showHint('hintBtnInfo')"
         @click="session.openOverlay('info')"
       >ℹ️</button>
       <button
@@ -43,6 +46,7 @@ const muteLabel = computed(() => (settings.value.system.muted ? '🔇' : '🔊')
         class="top__btn"
         :disabled="hud.stats.disabled"
         :aria-label="t('ariaStats')"
+        @mouseenter="session.showHint('hintBtnStats')"
         @click="session.openOverlay('stats')"
       >📊</button>
       <button
@@ -51,6 +55,7 @@ const muteLabel = computed(() => (settings.value.system.muted ? '🔇' : '🔊')
         class="top__btn"
         :disabled="hud.settings.disabled"
         :aria-label="t('ariaSettings')"
+        @mouseenter="session.showHint('hintBtnSettings')"
         @click="session.openOverlay('settings')"
       >🛠️</button>
     </nav>
@@ -100,4 +105,27 @@ const muteLabel = computed(() => (settings.value.system.muted ? '🔇' : '🔊')
   opacity: 0.35;
   cursor: default;
 }
+
+@media (max-width: 480px) {
+  .top {
+    padding: 8px 10px;
+  }
+
+  .top__title {
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .top__controls {
+    gap: 5px;
+  }
+
+  .top__btn {
+    width: 30px;
+    height: 30px;
+    font-size: 13px;
+  }
+}
 </style>
+
+

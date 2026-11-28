@@ -26,7 +26,7 @@ describe('Synoptophore machine', () => {
         const result = reduce(synopMachine, 'aligning', 'LOCK', { ...ctx, distance: MIN_LOCK_DISTANCE - 1 });
         expect(result.state).toBe('aligning');
         expect(result.blocked).toBe(false);
-        expect(result.effects).toContainEqual({ type: 'announce', key: 'synop.warnOffset' });
+        expect(result.effects).toContainEqual({ type: 'announce', key: 'synopWarnAlign' });
         expect(result.effects).toContainEqual({ type: 'play', cue: 'error' });
         expect(result.effects.some((effect) => effect.type === 'schedule')).toBe(false);
     });
@@ -68,3 +68,4 @@ describe('Synoptophore machine', () => {
         expect(reduce(synopMachine, 'pulling', 'LOCK', ctx).blocked).toBe(true);
     });
 });
+

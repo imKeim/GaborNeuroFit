@@ -61,6 +61,7 @@ export interface SessionFacade {
     settings: Ref<SettingsV2>;
     overlay: ComputedRef<'settings' | 'stats' | 'info' | null>;
     hintKey: Ref<string | null>;
+    showHint(key: string): void;
     feedback: Ref<'none' | 'success' | 'error'>;
     completionReason: Ref<'limit' | 'mastered' | 'timer' | null>;
     timerRemaining: Ref<number>;
@@ -121,6 +122,7 @@ function createFacade(): SessionFacade {
     let timerRunning = false;
     let timerEndAt = 0;
     let timerHandle = 0;
+    let hintHandle = 0;
     const fusionTest = ref(false);
     let wasPausedBeforeFusion = false;
     let wasPausedBeforeOverlay = false;
@@ -379,7 +381,7 @@ function createFacade(): SessionFacade {
                 stopTimer();
                 break;
             case 'announce':
-                hintKey.value = effect.key;
+                showHint(effect.key);
                 break;
         }
     }
@@ -715,6 +717,15 @@ function createFacade(): SessionFacade {
         }
     }
 
+    function showHint(key: string): void {
+        hintKey.value = key;
+        if (hintHandle !== 0) browserClock.clearTimeout(hintHandle);
+        hintHandle = browserClock.setTimeout(() => {
+            hintKey.value = null;
+            hintHandle = 0;
+        }, 2200);
+    }
+
     function pulseFeedback(kind: 'success' | 'error'): void {
         feedback.value = kind;
         browserClock.setTimeout(() => {
@@ -748,6 +759,10 @@ function createFacade(): SessionFacade {
         paused.value = false;
         milestone.value = 'none';
         hintKey.value = null;
+        if (hintHandle !== 0) {
+            browserClock.clearTimeout(hintHandle);
+            hintHandle = 0;
+        }
         feedback.value = 'none';
         completionReason.value = null;
         reuseStimulus = false;
@@ -823,7 +838,7 @@ function createFacade(): SessionFacade {
 
         evaluateGaborMilestone();
         driver?.dispatch('ANSWER');
-        hintKey.value = isCorrect ? 'hintBtnLeft' : 'hintBtnRight';
+        showHint(isCorrect ? 'hintBtnLeft' : 'hintBtnRight');
         pulseFeedback(isCorrect ? 'success' : 'error');
     }
 
@@ -885,6 +900,8 @@ function createFacade(): SessionFacade {
         if (mode.value === 'synoptophore') {
             if (synopPhase.value === 'idle') {
                 completed.value = false;
+                startTimerIfNeeded();
+                showHint('hintBtnStart');
                 driver?.dispatch('START');
             } else if (synopPhase.value === 'aligning') {
                 synopPullStart.value = synopDistance.value;
@@ -899,6 +916,7 @@ function createFacade(): SessionFacade {
             if (rdsPhase.value === 'idle') {
                 milestone.value = 'none';
                 startTimerIfNeeded();
+                showHint('hintBtnStart');
                 driver?.dispatch('START');
             }
             return;
@@ -906,6 +924,7 @@ function createFacade(): SessionFacade {
 
         if (gaborPhase.value === 'awaiting') {
             reuseStimulus = true;
+            showHint('hintBtnStart');
             driver?.dispatch('ABORT');
             driver?.dispatch('START');
             return;
@@ -914,6 +933,7 @@ function createFacade(): SessionFacade {
             milestone.value = 'none';
             reuseStimulus = false;
             startTimerIfNeeded();
+            showHint('hintBtnStart');
             driver?.dispatch('START');
         }
     }
@@ -925,6 +945,7 @@ function createFacade(): SessionFacade {
     function resetTarget(): void {
         if (mode.value !== 'synoptophore' || synopPhase.value !== 'aligning') return;
         moveTargetTo(0, 0);
+        showHint('hintBtnReset');
     }
 
     function beginDrag(): void {
@@ -951,6 +972,7 @@ function createFacade(): SessionFacade {
                 startGaborLoop();
             }
             if (mode.value === 'rds' && rdsPhase.value === 'awaiting') startRdsLoop();
+            showHint('hintBtnResume');
             return;
         }
 
@@ -958,6 +980,7 @@ function createFacade(): SessionFacade {
         paused.value = true;
         stopLoop();
         driver?.pause();
+        showHint('hintBtnPause');
     }
 
     function toggleMute(): void {
@@ -966,6 +989,7 @@ function createFacade(): SessionFacade {
             system: { ...settings.value.system, muted: !settings.value.system.muted },
         });
         audio.play('uiClick');
+        showHint('hintBtnMute');
     }
 
     /** Single write path for the settings tree: normalize, persist, apply. */
@@ -1078,6 +1102,7 @@ function createFacade(): SessionFacade {
         settings,
         overlay: computed(() => ui.overlay),
         hintKey,
+        showHint,
         feedback,
         completionReason,
         timerRemaining,
@@ -1109,6 +1134,8 @@ function createFacade(): SessionFacade {
         resize: () => renderPort().resize(),
     };
 }
+
+
 
 
 

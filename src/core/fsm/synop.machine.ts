@@ -60,7 +60,7 @@ export const synopMachine = createMachine<SynopState, SynopEvent, SynopContext>(
                     guard: (context) => context.distance < MIN_LOCK_DISTANCE,
                     effects: () => [
                         { type: 'play', cue: 'error' },
-                        { type: 'announce', key: 'synop.warnOffset' },
+                        { type: 'announce', key: 'synopWarnAlign' },
                     ],
                 },
                 {
@@ -97,3 +97,4 @@ export const synopMachine = createMachine<SynopState, SynopEvent, SynopContext>(
         },
     },
 });
+
