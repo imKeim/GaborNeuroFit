@@ -1,131 +1,111 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { useSession } from '../../../app/useSession'
 
 const session = useSession()
-const { hud, settings } = session
-const { t } = useI18n()
+const { snapshot, hud, settings } = session
 
-const muteLabel = computed(() => (settings.value.system.muted ? '🔇' : '🔊'))
+const muted = computed(() => settings.value.system.muted)
+const pauseGlyph = computed(() => (snapshot.value.paused ? '▶️' : '⏸️'))
+
+/**
+ * Hover policy of `main:src/ui/hint.ts`: the pause button announces what the next
+ * press will do, the rest announce their own action, and gameplay controls stay
+ * silent on hover (their hints are action-only and shown once per page load).
+ */
+const hoverHints = {
+  mute: 'hintBtnMute',
+  info: 'hintBtnInfo',
+  stats: 'hintBtnStats',
+  settings: 'hintBtnSettings',
+} as const
+
+const pauseHintKey = computed(() => (snapshot.value.paused ? 'hintBtnResume' : 'hintBtnPause'))
+
+function enterMouse(key: string): void {
+  session.hoverHint(key)
+}
+
+function enterFocus(key: string): void {
+  session.hoverHint(key, true)
+}
+
+function leave(): void {
+  session.hoverHint(null)
+}
 </script>
 
 <template>
-  <header class="top">
-    <h1 class="top__title">🧿 GaborNeuroFit</h1>
-    <nav class="top__controls">
+  <!-- Section: Top HUD Navigation & Trigger Panel -->
+  <header id="top-bar" role="banner" :class="{ 'locked-state': snapshot.sessionCompleted }">
+    <h1 id="app-title" aria-label="Gabor Neuro Fit">🧿 GaborNeuroFit</h1>
+
+    <nav id="top-controls" aria-label="Application Tools">
       <button
-        id="shell-mute"
+        id="btn-mute"
         type="button"
-        class="top__btn"
-        :aria-label="t('ariaMute')"
-        @mouseenter="session.showHint('hintBtnMute')"
+        class="control-btn"
+        data-hint="hintBtnMute"
+        aria-label="Toggle Sound"
+        :disabled="hud.mute.disabled"
+        @pointerenter="enterMouse(hoverHints.mute)"
+        @pointerleave="leave()"
+        @focusin="enterFocus(hoverHints.mute)"
+        @focusout="leave()"
         @click="session.toggleMute()"
-      >{{ muteLabel }}</button>
+      >{{ muted ? '🔇' : '🔊' }}</button>
       <button
-        id="shell-pause"
+        id="btn-pause"
         type="button"
-        class="top__btn"
+        class="control-btn"
+        data-hint="hintBtnPause"
+        aria-label="Pause Session"
         :disabled="hud.pause.disabled"
-        :aria-label="t('ariaPause')"
-        @mouseenter="session.showHint('hintBtnPause')"
+        @pointerenter="enterMouse(pauseHintKey)"
+        @pointerleave="leave()"
+        @focusin="enterFocus(pauseHintKey)"
+        @focusout="leave()"
         @click="session.togglePause()"
-      >{{ t(hud.pause.labelKey) }}</button>
+      >{{ pauseGlyph }}</button>
       <button
-        id="shell-info"
+        id="btn-info"
         type="button"
-        class="top__btn"
+        class="control-btn"
+        data-hint="hintBtnInfo"
+        aria-label="Clinical Handbook"
         :disabled="hud.info.disabled"
-        :aria-label="t('ariaInfo')"
-        @mouseenter="session.showHint('hintBtnInfo')"
+        @pointerenter="enterMouse(hoverHints.info)"
+        @pointerleave="leave()"
+        @focusin="enterFocus(hoverHints.info)"
+        @focusout="leave()"
         @click="session.openOverlay('info')"
       >ℹ️</button>
       <button
-        id="shell-stats"
+        id="btn-stats"
         type="button"
-        class="top__btn"
+        class="control-btn"
+        data-hint="hintBtnStats"
+        aria-label="Patient Dashboard"
         :disabled="hud.stats.disabled"
-        :aria-label="t('ariaStats')"
-        @mouseenter="session.showHint('hintBtnStats')"
+        @pointerenter="enterMouse(hoverHints.stats)"
+        @pointerleave="leave()"
+        @focusin="enterFocus(hoverHints.stats)"
+        @focusout="leave()"
         @click="session.openOverlay('stats')"
       >📊</button>
       <button
-        id="shell-settings"
+        id="btn-settings"
         type="button"
-        class="top__btn"
+        class="control-btn"
+        data-hint="hintBtnSettings"
+        aria-label="Therapy Settings"
         :disabled="hud.settings.disabled"
-        :aria-label="t('ariaSettings')"
-        @mouseenter="session.showHint('hintBtnSettings')"
+        @pointerenter="enterMouse(hoverHints.settings)"
+        @pointerleave="leave()"
+        @focusin="enterFocus(hoverHints.settings)"
+        @focusout="leave()"
         @click="session.openOverlay('settings')"
       >🛠️</button>
     </nav>
   </header>
 </template>
-
-<style scoped>
-.top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  width: min(600px, 92vw);
-  padding: 10px 14px;
-  border-radius: 12px;
-  background: #1c2331;
-  border: 1px solid rgba(255, 255, 255, 0.05);
-}
-
-.top__title {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  color: #3b90ff;
-}
-
-.top__controls {
-  display: flex;
-  gap: 8px;
-}
-
-.top__btn {
-  width: 34px;
-  height: 34px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
-  border-radius: 50%;
-  background: #263042;
-  color: #f1f3f9;
-  font-size: 15px;
-  cursor: pointer;
-}
-
-.top__btn:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
-@media (max-width: 480px) {
-  .top {
-    padding: 8px 10px;
-  }
-
-  .top__title {
-    font-size: 13px;
-    white-space: nowrap;
-  }
-
-  .top__controls {
-    gap: 5px;
-  }
-
-  .top__btn {
-    width: 30px;
-    height: 30px;
-    font-size: 13px;
-  }
-}
-</style>
-
-

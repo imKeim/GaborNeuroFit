@@ -1,37 +1,25 @@
 /**
- * Global baseline styles. Component styling lives inside the Vue components; this
- * file only resets the page and sets the clinical neutral background.
+ * @file styles.css
+ * @description Intrinsic Design Framework & UI Engine for GaborNeuroFit.
+ *
+ * @architecture Layered CSS architecture utilizing Design Tokens, Grid/Flex fluidity, 
+ * hardware-accelerated GPU compositing, and W3C Accessibility (A11y) focus trapping.
+ *
+ * @copyright (C) 2026 Pavel Korotkov
+ * @license GNU GPL v3
  */
 
-*,
-*::before,
-*::after {
-    box-sizing: border-box;
-}
-
-html,
-body,
-#vue-root {
-    height: 100%;
-}
-
-body {
-    margin: 0;
-    background: #131a26;
-    color: #f1f3f9;
-    font-family: 'Overpass', system-ui, -apple-system, sans-serif;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-    overscroll-behavior: none;
-}
-
-button {
-    font-family: inherit;
-}
-
-button:focus-visible,
-select:focus-visible,
-input:focus-visible {
-    outline: 2px solid #3b90ff;
-    outline-offset: 2px;
-}
+@import './src/ui/styles/01-tokens.css';
+@import './src/ui/styles/02-reset.css';
+@import './src/ui/styles/03-shell.css';
+@import './src/ui/styles/04-header.css';
+@import './src/ui/styles/05-dock.css';
+@import './src/ui/styles/06-workspace.css';
+@import './src/ui/styles/07-anchors.css';
+@import './src/ui/styles/08-reinforcement.css';
+@import './src/ui/styles/09-portal.css';
+@import './src/ui/styles/10-settings-forms.css';
+@import './src/ui/styles/11-sliders.css';
+@import './src/ui/styles/12-calibration.css';
+@import './src/ui/styles/13-dashboard.css';
+@import './src/ui/styles/14-tabs.css';

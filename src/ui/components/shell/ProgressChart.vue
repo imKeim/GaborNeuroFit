@@ -41,30 +41,3 @@ const { t } = useI18n()
     </svg>
   </div>
 </template>
-
-<style scoped>
-.chart {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 130px;
-  padding: 6px;
-  border-radius: 12px;
-  background: #151d29;
-}
-
-.chart__empty {
-  font-size: 11px;
-  color: #8e8e93;
-  text-align: center;
-  line-height: 1.5;
-  padding: 0 14px;
-}
-
-.chart__svg {
-  width: 100%;
-  height: 130px;
-  display: block;
-  overflow: visible;
-}
-</style>

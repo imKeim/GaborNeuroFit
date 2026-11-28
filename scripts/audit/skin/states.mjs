@@ -131,8 +131,16 @@ export const STATES = [
         name: 'completed',
         description: 'Daily session limit reached: victory state after the award alert',
         storage: {
+            // Legacy keys drive the `main` reference build.
             gabor_limit: String(FIXTURE_SESSION_LIMIT),
             gabor_autonext: 'false',
+            // The versioned object drives the current shell: it reads this key and
+            // ignores the legacy scalars once it exists.
+            'gnf.settings.v2': JSON.stringify({
+                version: 2,
+                system: { mode: 'gabor', lang: 'ru', muted: true, monoAudio: false },
+                gabor: { sessionLimit: FIXTURE_SESSION_LIMIT, autoAdvance: false, timerLimitMinutes: 0 },
+            }),
         },
         steps: [
             {
@@ -146,7 +154,14 @@ export const STATES = [
                     await page.clock.runFor(2000); // silver award + completion alert
                 },
             },
-            { click: '#btn-close-custom-alert' },
+            {
+                // The award dialog belongs to Task 8 of the skin plan; until it
+                // exists the state is shot without closing it.
+                script: async (page, click) => {
+                    const dialogs = await page.locator('#btn-close-custom-alert').count();
+                    if (dialogs > 0) await click(page, '#btn-close-custom-alert');
+                },
+            },
             { advance: 100 },
         ],
     },

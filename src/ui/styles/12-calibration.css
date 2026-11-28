@@ -1,0 +1,72 @@
+/* ==========================================================================
+   Block: Calibration Bottom Sheet (HUD Escape Pattern)
+   ========================================================================== */
+/* Safely anchors the modal to the bottom of the screen during sub-pixel optical calibration */
+#settings-modal.calibration-mode {
+    background: transparent !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    align-items: flex-end;
+    padding: 10px;
+}
+
+#settings-modal.calibration-mode .modal-content {
+    height: auto;
+    max-height: none !important;
+    padding: 12px 14px;
+    box-shadow: 0 -4px 24px rgba(0,0,0,0.6);
+    margin-top: auto;
+    margin-bottom: 0;
+    margin-left: auto;
+    margin-right: auto;
+    overflow: hidden !important;
+}
+
+#settings-modal.calibration-mode .modal-scroll-body {
+    overflow: hidden !important;
+    margin-bottom: 0;
+    padding-right: 0;
+}
+
+@media (max-width: 529px) {
+    #desc-mode-explanation { display: none !important; }
+}
+
+/* Strict DOM stripping specifically during calibration focus mode */
+#settings-modal.calibration-mode .settings-row { margin-bottom: 6px; padding-bottom: 6px; gap: 4px; }
+
+/* Bulletproof structural silencer: Hides EVERYTHING inside the scroll body by default */
+#settings-modal.calibration-mode .modal-scroll-body > * {
+    display: none !important;
+}
+
+#settings-modal.calibration-mode #settings-mode-bar {
+    display: none !important;
+}
+
+/* Selectively un-hide ONLY the calibration panel container */
+#settings-modal.calibration-mode .modal-scroll-body > #accordion-content-4 { 
+    display: block !important; 
+    border: none; 
+    padding: 0; 
+    background: transparent; 
+}
+
+/* Micro-manage internal visibility inside the isolated calibration panel */
+#settings-modal.calibration-mode #row-anaglyph-toggle,
+#settings-modal.calibration-mode #anaglyph-settings-panel > .settings-row:nth-child(1),
+#settings-modal.calibration-mode #anaglyph-settings-panel > .settings-row:nth-child(2),
+#settings-modal.calibration-mode #anaglyph-settings-panel > .settings-row:nth-child(4),
+#settings-modal.calibration-mode #accordion-content-4 > p,
+#settings-modal.calibration-mode h2,
+#settings-modal.calibration-mode #btn-close-settings {
+    display: none !important;
+}
+
+#settings-modal.calibration-mode #row-strong-attenuation .settings-help {
+    display: none !important;
+}
+
+#settings-modal.calibration-mode #anaglyph-settings-panel { display: flex !important; flex-direction: column !important; padding-top: 0; border-top: none; margin-top: 0; }
+#settings-modal.calibration-mode #btn-fusion-test { order: -1 !important; margin: 0 0 12px 0 !important; padding: 10px !important; }
+

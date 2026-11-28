@@ -1,122 +1,106 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSession } from '../../../app/useSession'
 
 const session = useSession()
-const { snapshot } = session
+const { snapshot, timerRemaining, settings, warning } = session
 const { t } = useI18n()
 
+/** Physiological constant of `main:src/ui/screen.ts`: 16 px = 1 prism diopter. */
+const PIXELS_PER_PRISM_DIOPTER = 16.0
+
+const isGabor = computed(() => snapshot.value.mode === 'gabor')
+const isRds = computed(() => snapshot.value.mode === 'rds')
+const isSynop = computed(() => snapshot.value.mode === 'synoptophore')
+
+/**
+ * Anti-cheat warning of the synoptophore. The reference writes
+ * `data-warning-active="true"` for the three seconds it is displayed and leaves a
+ * plain `"false"` behind; a freshly booted synoptophore session has no attribute
+ * at all, so the value is only invented once the scoreboard has something to say.
+ */
+const warningKey = computed(() => warning.value)
+const warningActive = computed(() => warningKey.value !== null)
+const warningReleased = ref(false)
+watch(warning, (value) => {
+  if (value === null) warningReleased.value = true
+})
+const warningAttribute = computed(() => {
+  if (warningActive.value) return 'true'
+  if (isSynop.value && !warningReleased.value) return undefined
+  return 'false'
+})
+
+const level = computed(() => snapshot.value.level)
+const contrastPercent = computed(() => {
+  const current = snapshot.value
+  return current.mode === 'gabor' ? Math.round(current.contrast * 100) : 0
+})
+const streak = computed(() => {
+  const current = snapshot.value
+  return current.mode === 'synoptophore' ? 0 : current.streak
+})
+
+const prismX = computed(() => (snapshot.value.mode === 'synoptophore' ? snapshot.value.targetX : 0))
+const prismY = computed(() => (snapshot.value.mode === 'synoptophore' ? snapshot.value.targetY : 0))
+const prismSign = (value: number): string => (value > 0 ? '+' : '')
+const prismDelta = (value: number): string => (value / PIXELS_PER_PRISM_DIOPTER).toFixed(2)
+
+const timerVisible = computed(() => settings.value.gabor.timerLimitMinutes > 0)
 const timerText = computed(() => {
-  const seconds = session.timerRemaining.value
+  const seconds = timerRemaining.value
   const minutes = Math.floor(seconds / 60).toString().padStart(2, '0')
   const rest = (seconds % 60).toString().padStart(2, '0')
   return `${minutes}:${rest}`
 })
 
-const timerVisible = computed(() => session.settings.value.gabor.timerLimitMinutes > 0)
+const progressWidth = computed(() => {
+  const current = snapshot.value
+  if (current.mode !== 'synoptophore' || current.phase !== 'pulling') return '0%'
+  const distance = Math.hypot(current.targetX, current.targetY)
+  const start = current.pullStartDistance || 1
+  const percent = Math.max(0, Math.min(100, Math.round(100 * (1 - distance / start))))
+  return `${percent}%`
+})
 </script>
 
 <template>
-  <section id="shell-score" class="score" aria-live="polite" aria-atomic="true">
-    <div v-if="snapshot.mode === 'synoptophore'" class="score__line">
-      {{ t('lblPrismDeviation') }}
+  <!-- Section: Live Telemetry Board -->
+  <section id="score-board" aria-live="polite" aria-atomic="true">
+    <div id="score-text" :data-warning-active="warningAttribute">
+      <span v-if="warningActive" style="color: #f59e0b; font-weight: bold;">{{ t(warningKey!) }}</span>
+      <template v-else-if="isSynop">{{ t('lblPrismDeviation') }}</template>
+      <template v-else>{{ t('correctLabel') }}: <strong>{{ snapshot.score }}</strong> / {{ t('totalLabel') }}: <strong>{{ snapshot.total }}</strong></template>
     </div>
-    <div v-else class="score__line">
-      {{ t('correctLabel') }}: <strong>{{ snapshot.score }}</strong> /
-      {{ t('totalLabel') }}: <strong>{{ snapshot.total }}</strong>
+
+    <!-- View: Gabor Badges -->
+    <div id="indicators" :style="{ display: isGabor ? 'flex' : 'none' }">
+      <span class="badge badge--success"><span><span data-i18n="stage">{{ t('stage') }}</span>: <span id="current-level">{{ level }}</span>/5</span></span>
+      <span class="badge badge--info"><span><span data-i18n="contrast">{{ t('contrast') }}</span>: <span id="current-contrast">{{ contrastPercent }}</span>%</span></span>
+      <span id="badge-gabor-streak" class="badge badge--warning">🔥<strong id="val-gabor-streak">{{ streak }}</strong></span>
+      <span id="badge-timer-gabor" class="badge badge--danger" :style="{ display: timerVisible ? 'inline-block' : 'none' }">🍅<strong id="val-timer-gabor">{{ timerText }}</strong></span>
     </div>
 
-    <div class="score__badges">
-      <template v-if="snapshot.mode === 'gabor'">
-        <span class="score__badge score__badge--success">
-          {{ t('stage') }}: <strong>{{ snapshot.level }}</strong>/5
-        </span>
-        <span class="score__badge score__badge--info">
-          {{ t('contrast') }}: <strong>{{ Math.round(snapshot.contrast * 100) }}</strong>%
-        </span>
-        <span class="score__badge score__badge--warning">🔥 <strong>{{ snapshot.streak }}</strong></span>
-      </template>
+    <!-- View: Synoptophore Badges -->
+    <div id="synop-indicators" class="indicators-panel" :style="{ display: isSynop ? 'flex' : 'none' }">
+      <span id="badge-prism-x" class="badge badge--info"><span v-if="isSynop">X: <strong>{{ prismSign(prismX) }}{{ prismX }}px</strong> ({{ prismSign(prismX) }}{{ prismDelta(prismX) }}Δ)</span><span v-else>X: 0px (0.00Δ)</span></span>
+      <span id="badge-prism-y" class="badge badge--danger"><span v-if="isSynop">Y: <strong>{{ prismSign(prismY) }}{{ prismY }}px</strong> ({{ prismSign(prismY) }}{{ prismDelta(prismY) }}Δ)</span><span v-else>Y: 0px (0.00Δ)</span></span>
+      <span id="badge-synop-score" class="badge badge--warning">🏆<strong id="val-synop-score">{{ snapshot.score }}</strong></span>
+      <span id="badge-timer-synop" class="badge badge--danger" :style="{ display: timerVisible ? 'inline-block' : 'none' }">🍅<strong id="val-timer-synop">{{ timerText }}</strong></span>
+    </div>
 
-      <template v-else-if="snapshot.mode === 'rds'">
-        <span class="score__badge score__badge--success">
-          {{ t('stage') }}: <strong>{{ snapshot.level }}</strong>/5
-        </span>
-        <span class="score__badge score__badge--info">
-          {{ t('lblActiveDepth') }}: <strong>{{ snapshot.disparity }}</strong>px
-        </span>
-        <span class="score__badge score__badge--warning">🔥 <strong>{{ snapshot.streak }}</strong></span>
-      </template>
+    <!-- View: RDS Badges -->
+    <div id="rds-indicators" class="indicators-panel" :style="{ display: isRds ? 'flex' : 'none' }">
+      <span id="badge-rds-level" class="badge badge--success"><span v-if="isRds">{{ t('stage') }}: <strong>{{ level }}/5</strong></span><span v-else>Stage: 1/5</span></span>
+      <span id="badge-rds-disparity" class="badge badge--info"><span v-if="isRds">{{ t('lblActiveDepth') }}: <strong>{{ snapshot.mode === 'rds' ? snapshot.disparity : 4 }}px</strong></span><span v-else>Depth: 4px</span></span>
+      <span id="badge-rds-streak" class="badge badge--warning">🔥<strong id="val-rds-streak">{{ streak }}</strong></span>
+      <span id="badge-timer-rds" class="badge badge--danger" :style="{ display: timerVisible ? 'inline-block' : 'none' }">🍅<strong id="val-timer-rds">{{ timerText }}</strong></span>
+    </div>
 
-      <template v-else>
-        <span class="score__badge score__badge--info">
-          X: <strong>{{ snapshot.targetX }}</strong>px
-        </span>
-        <span class="score__badge score__badge--danger">
-          Y: <strong>{{ snapshot.targetY }}</strong>px
-        </span>
-        <span class="score__badge score__badge--warning">🏆 <strong>{{ snapshot.score }}</strong></span>
-      </template>
-
-      <span v-if="timerVisible" id="shell-timer" class="score__badge score__badge--danger">
-        🍅 <strong>{{ timerText }}</strong>
-      </span>
+    <!-- View: Dynamic Ocular Vergence Progress Bar -->
+    <div id="synop-progress-container" class="progress-container" aria-hidden="true" :style="{ display: isSynop ? 'block' : 'none' }">
+      <div id="synop-progress-bar" class="progress-bar" :style="{ width: progressWidth }"></div>
     </div>
   </section>
 </template>
-
-<style scoped>
-.score {
-  padding: 10px 14px;
-  border-radius: 12px;
-  background: #1c2331;
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  text-align: center;
-}
-
-.score__line {
-  font-size: 14px;
-  font-weight: 600;
-  color: #e6ecf5;
-}
-
-.score__badges {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.score__badge {
-  padding: 4px 10px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
-  border: 1px solid transparent;
-}
-
-.score__badge--success {
-  color: #22c55e;
-  background: rgba(34, 197, 94, 0.12);
-  border-color: rgba(34, 197, 94, 0.35);
-}
-
-.score__badge--info {
-  color: #3b90ff;
-  background: rgba(59, 144, 255, 0.12);
-  border-color: rgba(59, 144, 255, 0.35);
-}
-
-.score__badge--warning {
-  color: #eab308;
-  background: rgba(234, 179, 8, 0.12);
-  border-color: rgba(234, 179, 8, 0.35);
-}
-
-.score__badge--danger {
-  color: #ef4444;
-  background: rgba(239, 68, 68, 0.12);
-  border-color: rgba(239, 68, 68, 0.35);
-}
-</style>

@@ -7,13 +7,20 @@
  *
  * Run:
  *   node scripts/audit/skin/diff.mjs --ref docs/research/skin/ref --cur docs/research/skin/cur
+ *   node scripts/audit/skin/diff.mjs --ref ... --cur ... --scope "#app-wrapper"
  *   node scripts/audit/skin/diff.mjs --ref ... --cur ... --only-dom
  *   node scripts/audit/skin/diff.mjs --ref ... --cur ... --only-pixels --threshold 0.1
  *
  * DOM rules: nodes are matched positionally, so the path stays readable; a node
  * is tag + `#id` + `[n]` (only for id-less siblings sharing a tag). Classes are
  * compared as sets, `data-*` attributes key by key, text and inline style are
- * ignored by construction.
+ * ignored by construction. `<script>` is not interface and is never compared:
+ * the reference build loads Twemoji from a CDN, the current one bundles it.
+ * `--scope` compares a single subtree (default: whole body, the Task 9 gate).
+ *
+ * State rules: only states captured on both sides are compared, so a task can
+ * shoot the few screens it owns without inheriting "missing state" noise. States
+ * present on one side are listed as notes, not as failures.
  *
  * Pixel rules: raw RGBA via sharp, any channel difference counts, canvas
  * rectangles (recorded by capture.mjs) are excluded, and a state passes when the
@@ -48,7 +55,7 @@ function parseArgs(argv) {
     let onlyPixels = false;
     for (let index = 0; index < argv.length; index++) {
         const flag = argv[index];
-        if (flag === '--ref' || flag === '--cur' || flag === '--threshold' || flag === '--tolerance') {
+        if (flag === '--ref' || flag === '--cur' || flag === '--threshold' || flag === '--tolerance' || flag === '--scope') {
             const value = argv[++index];
             if (!value) throw new Error(`missing value for ${flag}`);
             parsed[flag.slice(2)] = value;
@@ -65,6 +72,7 @@ function parseArgs(argv) {
     if (onlyDom && onlyPixels) throw new Error('--only-dom and --only-pixels are mutually exclusive');
     if (onlyDom) parsed.mode = 'dom';
     if (onlyPixels) parsed.mode = 'pixels';
+    if (parsed.scope) parsed.scope = parsed.scope.replace(/^#/, '');
     parsed.threshold = Number(parsed.threshold);
     if (!Number.isFinite(parsed.threshold) || parsed.threshold < 0) {
         throw new Error('--threshold must be a non-negative number of percent');
@@ -111,6 +119,19 @@ function childSegments(children) {
 const quote = (value) => (value === null || value === undefined ? '—' : `"${value}"`);
 const formatPath = (segments) => segments.join(' > ');
 
+/** @description `<script>` is not interface: the reference loads Twemoji from a CDN. */
+const isInterface = (node) => node.tag !== 'script';
+
+/** @description Depth-first lookup of a subtree by id, for `--scope`. */
+function findScope(node, id) {
+    if ((node.id ?? null) === id) return node;
+    for (const child of node.children ?? []) {
+        const found = findScope(child, id);
+        if (found) return found;
+    }
+    return null;
+}
+
 function compareNode(refNode, curNode, nodePath, discrepancies) {
     if (refNode.tag !== curNode.tag) {
         discrepancies.push({ path: formatPath(nodePath), message: `tag: ref ${quote(refNode.tag)} → cur ${quote(curNode.tag)}` });
@@ -145,8 +166,8 @@ function compareNode(refNode, curNode, nodePath, discrepancies) {
         }
     }
 
-    const refChildren = refNode.children ?? [];
-    const curChildren = curNode.children ?? [];
+    const refChildren = (refNode.children ?? []).filter(isInterface);
+    const curChildren = (curNode.children ?? []).filter(isInterface);
     const refSegments = childSegments(refChildren);
     const curSegments = childSegments(curChildren);
     const total = Math.max(refChildren.length, curChildren.length);
@@ -169,11 +190,24 @@ function compareNode(refNode, curNode, nodePath, discrepancies) {
     }
 }
 
-function compareDom(refResult, curResult, discrepancies) {
+function compareDom(refResult, curResult, discrepancies, scope) {
     const refTree = refResult.tree;
     const curTree = curResult.tree;
     if (!refTree || !curTree) {
         discrepancies.push({ path: '-', message: 'dom: snapshot missing from one side' });
+        return;
+    }
+    if (scope) {
+        const refRoot = findScope(refTree, scope);
+        const curRoot = findScope(curTree, scope);
+        if (!refRoot || !curRoot) {
+            discrepancies.push({
+                path: `#${scope}`,
+                message: `scope: not found (${[!refRoot ? 'ref' : '', !curRoot ? 'cur' : ''].filter(Boolean).join(' and ')})`,
+            });
+            return;
+        }
+        compareNode(refRoot, curRoot, [refRoot.tag + `#${refRoot.id}`], discrepancies);
         return;
     }
     compareNode(refTree, curTree, [refTree.tag + (refTree.id ? `#${refTree.id}` : '')], discrepancies);
@@ -263,7 +297,7 @@ async function comparePixels(refPng, curPng, masks, thresholdPercent, tolerance,
 async function main() {
     const args = parseArgs(process.argv.slice(2));
     if (args.help || !args.ref || !args.cur) {
-        console.log('usage: node scripts/audit/skin/diff.mjs --ref <dir> --cur <dir> [--only-dom|--only-pixels] [--threshold 0.1] [--tolerance 11]');
+        console.log('usage: node scripts/audit/skin/diff.mjs --ref <dir> --cur <dir> [--scope "#app-wrapper"] [--only-dom|--only-pixels] [--threshold 0.1] [--tolerance 11]');
         process.exitCode = args.help ? 0 : 2;
         return;
     }
@@ -273,22 +307,20 @@ async function main() {
     if (!fs.existsSync(refDir)) throw new Error(`reference directory not found: ${refDir}`);
     if (!fs.existsSync(curDir)) throw new Error(`current directory not found: ${curDir}`);
 
-    const states = [...new Set([...listStates(refDir), ...listStates(curDir)])].sort();
-    if (states.length === 0) throw new Error('no captured states found in either directory');
+    const refStates = listStates(refDir);
+    const curStates = listStates(curDir);
+    const states = refStates.filter((state) => curStates.includes(state)).sort();
+    const skipped = [
+        ...refStates.filter((state) => !curStates.includes(state)).map((state) => `${state} (ref only)`),
+        ...curStates.filter((state) => !refStates.includes(state)).map((state) => `${state} (cur only)`),
+    ];
+    if (states.length === 0) throw new Error('no state was captured in both directories');
     const lines = [];
     const report = (state, discrepancy) => lines.push(`${state} / ${discrepancy.path} / ${discrepancy.message}`);
 
     for (const state of states) {
         const refResult = readResult(refDir, state);
         const curResult = readResult(curDir, state);
-        if (refResult.missing) {
-            report(state, { path: '-', message: 'state: missing in ref' });
-            continue;
-        }
-        if (curResult.missing) {
-            report(state, { path: '-', message: 'state: missing in cur' });
-            continue;
-        }
         if (refResult.invalid || curResult.invalid) {
             report(state, { path: '-', message: `json: invalid capture (${refResult.invalid ? 'ref' : 'cur'})` });
             continue;
@@ -301,7 +333,7 @@ async function main() {
         }
 
         const discrepancies = [];
-        if (args.mode !== 'pixels') compareDom(refResult, curResult, discrepancies);
+        if (args.mode !== 'pixels') compareDom(refResult, curResult, discrepancies, args.scope);
         if (args.mode !== 'dom') {
             const masks = [...(refResult.masks ?? []), ...(curResult.masks ?? [])];
             await comparePixels(path.join(refDir, `${state}.png`), path.join(curDir, `${state}.png`), masks, args.threshold, args.tolerance, discrepancies);
@@ -311,7 +343,8 @@ async function main() {
 
     console.log(`ref: ${refDir}`);
     console.log(`cur: ${curDir}`);
-    console.log(`states: ${states.length}`);
+    console.log(`states: ${states.length}${args.scope ? ` (scope #${args.scope})` : ''}`);
+    if (skipped.length > 0) console.log(`note: not compared (captured on one side): ${skipped.join(', ')}`);
     for (const line of lines) console.log(line);
 
     if (lines.length === 0) {

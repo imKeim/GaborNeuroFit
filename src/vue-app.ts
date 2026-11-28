@@ -29,5 +29,10 @@ const i18n = createI18n({
 const app = createApp(AppShell)
 app.use(createPinia())
 app.use(i18n)
-app.mount('#vue-root')
+app.mount('#app-wrapper')
+
+// Vue marks its mount container with `data-v-app` after mounting. The legacy skin
+// is compared attribute by attribute against `main@a77e82e`, which never had the
+// marker, so it is dropped once the shell is live.
+document.getElementById('app-wrapper')?.removeAttribute('data-v-app')
 

@@ -1,0 +1,149 @@
+/* ==========================================================================
+   Block: Fixation Anchors & Curtains
+   ========================================================================== */
+#calibration-curtain {
+    z-index: var(--z-curtain);
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: #7f7f7f;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+#calibration-curtain.active {
+    opacity: 1;
+}
+
+#pause-watermark {
+    z-index: var(--z-watermark);
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    color: #ffffff; 
+    -webkit-text-stroke: 1.5px #1a222f;
+    font-weight: 800;
+    font-size: clamp(24px, 5vw, 32px);
+    text-transform: uppercase;
+    letter-spacing: 4px;
+    pointer-events: none;
+    text-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+
+    opacity: 0;
+    visibility: hidden;
+    transform: translate(-50%, -46%) scale(0.96);
+    transition: opacity 0.06s ease-out, transform 0.12s cubic-bezier(0.25, 0.8, 0.25, 1), visibility 0s linear 0.1s;
+}
+
+#pause-watermark.active {
+    opacity: 1;
+    visibility: visible;
+    transform: translate(-50%, -50%) scale(1);
+    transition: opacity 0.3s ease-out 0.15s, transform 0.35s cubic-bezier(0.25, 0.8, 0.25, 1) 0.15s, visibility 0s linear 0s;
+}
+
+#cross {
+    z-index: var(--z-foveal-cross);
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) translateZ(0);
+    backface-visibility: hidden;
+    width: 0.66em;
+    height: 0.66em;
+    display: block;
+    pointer-events: none;
+    transition: font-size 0.2s ease, opacity 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+    background-color: rgba(127, 127, 127, 0.66);
+    border-radius: 50%;
+    box-shadow: 0 0 0.33em 0.2em rgba(127, 127, 127, 0.65);
+}
+
+#container[data-app-mode="synoptophore"] #cross {
+    display: none;
+}
+
+#container[data-app-mode="synoptophore"][data-cross-state="visible"] #cross {
+    display: block;
+}
+
+#container[data-app-mode="rds"] #cross {
+    display: block;
+    font-size: 36px;
+}
+
+/* Gabor Mode: Cross size strictly tied to difficulty level (Dynamic) */
+#container[data-app-mode="gabor"][data-level="1"] #cross { font-size: 36px; }
+#container[data-app-mode="gabor"][data-level="2"] #cross { font-size: 28px; }
+#container[data-app-mode="gabor"][data-level="3"] #cross { font-size: 22px; }
+#container[data-app-mode="gabor"][data-level="4"] #cross { font-size: 16px; }
+#container[data-app-mode="gabor"][data-level="5"] #cross { font-size: 12px; }
+
+/* 
+ * Calibration mode or Diagnostic modes (RDS/Synop) 
+ * must use the large anchor to ensure reliable ocular alignment.
+ */
+#container.calibration-active #cross,
+#container[data-app-mode="rds"] #cross,
+#container[data-app-mode="synoptophore"] #cross {
+    font-size: 36px !important;
+}
+
+#container[data-cross-state="hidden"] #cross {
+    opacity: 0;
+    visibility: hidden;
+}
+
+#container[data-cross-state="dimmed"] #cross {
+    opacity: 0.22;
+}
+
+#container[data-cross-state="white-halo"] #cross {
+    background-color: rgba(255, 255, 255, 0.65);
+    box-shadow: 0 0 0.25em 0.2em rgba(255, 255, 255, 0.65);
+}
+
+#container[data-cross-state="visible"] #cross {
+    opacity: 1;
+    visibility: visible;
+}
+
+/* Base pointer cursors for idle and active phases across all clinical modes */
+#container[data-app-mode="gabor"],
+#container[data-app-mode="rds"],
+#container[data-app-mode="synoptophore"][data-synop-state="idle"],
+#container[data-app-mode="synoptophore"][data-synop-state="pulling"] {
+    cursor: pointer;
+}
+
+/* Global pause override */
+#container[data-paused="true"] {
+    cursor: pointer !important;
+}
+
+/* Clinical alignment phase: Move cursor has absolute priority for fine targeting */
+#container[data-app-mode="synoptophore"][data-synop-state="align"] {
+    cursor: move !important;
+}
+
+#container[data-session-completed="true"] ~ #action-buttons .action-btn {
+    opacity: 0.35;
+    pointer-events: none;
+}
+
+.cross-line-h, .cross-line-v {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background-color: #2c2c2c;
+    border-radius: 1px;
+    box-shadow: 0 0 0 1px rgba(200, 200, 200, 0.8);
+}
+
+.cross-line-h { width: 0.44em; height: 0.055em; }
+.cross-line-v { width: 0.055em; height: 0.44em; }
+

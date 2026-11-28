@@ -1,44 +1,58 @@
 import { test, expect } from '@playwright/test';
 
 /**
- * Task 17 acceptance: onboarding hints, the portrait shield and a phone-sized
- * layout that keeps the arena and controls inside the viewport.
+ * Acceptance: onboarding hints, the portrait shield and a phone-sized layout that
+ * keeps the arena and controls inside the viewport. The hints are a mode of the
+ * status bar (`#mode-status-bar.hint-mode`), exactly like the reference build.
  */
 test.describe('reactive shell: mobile viewport and hints', () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: false });
     test.skip(({ browserName }) => browserName !== 'chromium', 'layout checks run on Chromium');
 
+    /**
+     * The reference build pulses the idle trigger (`start-pulse`), so Playwright's
+     * "element is stable" check would wait forever on the first press.
+     */
+    const clickStart = (page: import('@playwright/test').Page) =>
+        page.locator('#btn-start').click({ force: true });
+
     test('fits a phone portrait and blocks landscape', async ({ page }) => {
         await page.goto('/');
 
-        const root = page.locator('#shell-root');
-        await expect(root).toBeVisible();
-        await expect(page.locator('#shell-rotate')).toBeHidden();
-        await expect(page.locator('#shell-primary')).toBeVisible();
+        await expect(page.locator('#app-wrapper')).toBeVisible();
+        await expect(page.locator('#rotation-blocker')).toBeHidden();
+        await expect(page.locator('#btn-start')).toBeVisible();
 
-        const arena = await page.locator('#shell-arena').boundingBox();
+        const arena = await page.locator('#container').boundingBox();
         expect(arena).not.toBeNull();
         expect(arena!.y + arena!.height).toBeLessThan(844);
 
         await page.setViewportSize({ width: 844, height: 390 });
-        await expect(page.locator('#shell-rotate')).toBeVisible();
-        await expect(page.locator('#shell-rotate')).not.toBeEmpty();
+        await expect(page.locator('#rotation-blocker')).toBeVisible();
+        await expect(page.locator('#rotation-text')).not.toBeEmpty();
+        await expect(page.locator('#app-wrapper')).toBeHidden();
 
         await page.setViewportSize({ width: 390, height: 844 });
-        await expect(page.locator('#shell-rotate')).toBeHidden();
+        await expect(page.locator('#rotation-blocker')).toBeHidden();
     });
 
     test('shows an onboarding hint on action and on hover, then hides it', async ({ page }) => {
         await page.goto('/');
+        const bar = page.locator('#mode-status-bar');
+        const hint = page.locator('#status-hint');
 
-        await page.click('#shell-primary');
-        await expect(page.locator('#shell-hint')).toBeVisible();
-        await expect(page.locator('#shell-hint')).not.toBeEmpty();
+        await expect(bar).not.toHaveClass(/hint-mode/);
 
-        // 2.2 s display budget: the status bar returns to mode/speed.
-        await expect(page.locator('#shell-hint')).toHaveCount(0, { timeout: 5000 });
+        await clickStart(page);
+        await expect(bar).toHaveClass(/hint-mode/);
+        await expect(hint).not.toBeEmpty();
 
-        await page.hover('#shell-mute');
-        await expect(page.locator('#shell-hint')).toBeVisible();
+        // 1.2 s gameplay budget: the status bar returns to mode/speed.
+        await expect(bar).not.toHaveClass(/hint-mode/, { timeout: 5000 });
+        await expect(hint).toBeEmpty();
+
+        await page.hover('#btn-mute');
+        await expect(bar).toHaveClass(/hint-mode/);
+        await expect(hint).not.toBeEmpty();
     });
 });

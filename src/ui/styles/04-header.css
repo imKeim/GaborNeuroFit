@@ -1,0 +1,99 @@
+/* ==========================================================================
+   Block: Header (System Controls)
+   ========================================================================== */
+#top-bar {
+    z-index: var(--z-topbar);
+    flex-shrink: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    padding: clamp(4px, 1.2dvh, 10px) clamp(10px, 3vw, 16px);
+    background-color: #1a222f;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    border-radius: var(--radius-elements);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+}
+
+#app-title {
+    margin: 0;
+    font-size: clamp(11px, 3.2vw, 16px);
+    font-weight: 700;
+    color: #3b90ff;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+    flex: 1 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#top-controls {
+    display: flex;
+    align-items: center;
+    gap: clamp(4px, 1.5vw, 10px);
+    flex-shrink: 0;
+}
+
+.control-btn {
+    appearance: none;
+    border: none;
+    outline: none;
+    font-size: clamp(11px, 2.8vw, 14px);
+    cursor: pointer;
+    background: rgba(0, 122, 255, 0.12);
+    border-radius: 50%;
+    width: clamp(24px, 5dvh, 36px);
+    height: clamp(24px, 5dvh, 36px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(0, 122, 255, 0.2);
+    transition: background-color 0.2s, transform 0.1s, box-shadow 0.2s, opacity 0.3s ease, filter 0.3s ease;
+    touch-action: manipulation;
+}
+
+.control-btn:active {
+    background-color: rgba(0, 122, 255, 0.25);
+    transform: scale(0.92);
+}
+
+/* 
+ * @a11y Reveals focus outline only for keyboard navigation (Tab), 
+ * remaining hidden for mouse/touch interactions to preserve aesthetics.
+ */
+.control-btn:focus-visible, .action-btn:focus-visible, #btn-start:focus-visible, .tab-btn:focus-visible {
+    outline: 2px solid transparent; 
+    outline-offset: 0;
+}
+
+@media (hover: hover) {
+    .control-btn:hover {
+        background-color: rgba(0, 122, 255, 0.18);
+        box-shadow: 0 0 10px rgba(0, 122, 255, 0.2);
+    }
+
+    .tab-btn:not(.active):hover {
+        color: #3b90ff;
+        background-color: rgba(43, 53, 74, 0.25);
+        box-shadow: 0 0 8px rgba(59, 144, 255, 0.15);
+    }
+
+    .pill-btn:not(.active):hover {
+        color: #3b90ff;
+        background-color: rgba(43, 53, 74, 0.25);
+        box-shadow: 0 0 8px rgba(59, 144, 255, 0.15);
+    }
+
+    .preset-card:not(.active):hover {
+        border-color: rgba(59, 144, 255, 0.4) !important;
+        background: rgba(43, 53, 74, 0.15) !important;
+        box-shadow: 0 0 12px rgba(59, 144, 255, 0.15);
+    }
+
+    .accordion-header:hover {
+        border-color: rgba(59, 144, 255, 0.4) !important;
+        background: rgba(26, 35, 58, 0.3) !important;
+        box-shadow: 0 0 10px rgba(59, 144, 255, 0.12);
+    }
+}
+

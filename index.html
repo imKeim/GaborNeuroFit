@@ -28,7 +28,34 @@
     <meta name="theme-color" content="#131a26">
 </head>
 <body>
-    <div id="vue-root"></div>
+    <!--
+      @clinical Fullscreen Consolidation Layer
+      Placed at the root body level to guarantee absolute 100% viewport coverage.
+      Delivers instantaneous positive/negative visual reinforcement safely via color
+      temperature, avoiding startle reflexes associated with sudden brightness changes.
+    -->
+    <div id="flash-overlay" aria-hidden="true"></div>
+
+    <!--
+      @clinical Posture & Orientation Shield
+      Forces portrait mode anatomically. Landscape viewing dramatically distorts
+      the 1:1 foveal isolation square and breaks comfortable 50-70cm ergonomic working distance.
+    -->
+    <div id="rotation-blocker" aria-hidden="true">
+        <div id="rotation-text" data-i18n="lblRotationBlock"></div>
+    </div>
+
+    <!-- Block: App Shell (Main Application UI) — Vue mounts here and owns the children -->
+    <div id="app-wrapper"></div>
+
+    <!--
+      Block: Portal Layer Architecture
+      All dialogs are hoisted completely out of the App Shell DOM flow.
+      This prevents Cumulative Layout Shifts (CLS) upon dialog rendering and
+      guarantees absolute Z-Index supremacy over the WebGL Canvas context.
+    -->
+    <aside id="modal-layer"></aside>
+
     <script type="module" src="/src/vue-app.ts"></script>
 </body>
 </html>

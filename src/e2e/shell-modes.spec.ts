@@ -1,17 +1,28 @@
 import { test, expect } from '@playwright/test';
 
 /**
- * Task 13 acceptance: stereopsis and vergence run on their own machines, the
- * synoptophore arena is actually painted, and locking at the geometric center is
- * refused instead of silently accepted.
+ * Acceptance: stereopsis and vergence run on their own machines, the synoptophore
+ * arena is actually painted, and locking at the geometric center is refused instead
+ * of silently accepted.
+ *
+ * The assertions read the restored legacy frame (`#container` data attributes,
+ * `#btn-start` text, the badge row) instead of the retired `#shell-*` hooks.
  */
 test.describe('reactive shell: stereopsis and vergence', () => {
     test.skip(({ browserName }) => browserName !== 'chromium', 'WebGL canvas verification runs on Chromium');
 
+    const container = (page: import('@playwright/test').Page) => page.locator('#container');
+    const start = (page: import('@playwright/test').Page) => page.locator('#btn-start');
+
+    /**
+     * The reference build pulses the idle trigger (`start-pulse`), so Playwright's
+     * "element is stable" check would wait forever on the first press.
+     */
+    const clickStart = (page: import('@playwright/test').Page) => start(page).click({ force: true });
+
     const paintedPixels = (page: import('@playwright/test').Page): Promise<number> =>
         page.evaluate(() => {
-            const arena = document.getElementById('shell-arena');
-            const overlay = arena?.querySelectorAll('canvas')[1];
+            const overlay = document.getElementById('overlayCanvas') as HTMLCanvasElement | null;
             if (!overlay) return 0;
             const context = overlay.getContext('2d');
             if (!context) return 0;
@@ -28,21 +39,21 @@ test.describe('reactive shell: stereopsis and vergence', () => {
         page.on('pageerror', (error) => errors.push(error.message));
 
         await page.goto('/?mode=rds');
-        const root = page.locator('#shell-root');
 
-        await expect(root).toHaveAttribute('data-mode', 'rds');
-        await expect(root).toHaveAttribute('data-phase', 'idle');
-        await expect(page.locator('#shell-primary')).toHaveText(/Start Stereogram/);
+        await expect(container(page)).toHaveAttribute('data-app-mode', 'rds');
+        await expect(container(page)).toHaveAttribute('data-curtain-active', 'true');
+        await expect(start(page)).toHaveText(/Start Stereogram/);
 
-        await page.click('#shell-primary');
-        await expect(root).toHaveAttribute('data-phase', 'awaiting', { timeout: 3000 });
-        await expect(page.locator('#shell-primary')).toBeDisabled();
+        await clickStart(page);
+        await expect(start(page)).toBeDisabled();
+        // The permanent cross turns into a white halo only once the stereogram is
+        // on screen and waiting for the answer.
+        await expect(container(page)).toHaveAttribute('data-cross-state', 'white-halo', { timeout: 3000 });
         expect(await paintedPixels(page)).toBeGreaterThan(10000);
 
-        await page.click('#shell-left');
-        await expect(root).toHaveAttribute('data-total', '1');
-        await expect(root).toHaveAttribute('data-phase', 'awaiting', { timeout: 6000 });
-        await expect(page.locator('#shell-primary')).toHaveText(/Next Stereogram/);
+        await page.click('#btn-left');
+        await expect(page.locator('#score-text')).toContainText('Total: 1');
+        await expect(start(page)).toHaveText(/Next Stereogram/, { timeout: 6000 });
 
         expect(errors).toEqual([]);
     });
@@ -52,33 +63,44 @@ test.describe('reactive shell: stereopsis and vergence', () => {
         page.on('pageerror', (error) => errors.push(error.message));
 
         await page.goto('/?mode=synoptophore');
-        const root = page.locator('#shell-root');
 
-        await expect(root).toHaveAttribute('data-mode', 'synoptophore');
-        await expect(page.locator('#shell-primary')).toHaveText(/Start Alignment/);
+        await expect(container(page)).toHaveAttribute('data-app-mode', 'synoptophore');
+        await expect(start(page)).toHaveText(/Start Alignment/);
 
-        await page.click('#shell-primary');
-        await expect(root).toHaveAttribute('data-phase', 'aligning', { timeout: 3000 });
+        await clickStart(page);
+        await expect(start(page)).toHaveText(/Lock Fusion/, { timeout: 3000 });
+        await expect(page.locator('#btn-reset')).toBeVisible();
+        await expect(page.locator('#btn-left')).toBeHidden();
 
         // Regression for the blank synoptophore arena observed before the refactor.
         expect(await paintedPixels(page)).toBeGreaterThan(1000);
 
-        // Locking without a deviation must stay in alignment.
-        await page.click('#shell-primary');
-        await expect(root).toHaveAttribute('data-phase', 'aligning');
+        // Locking without a deviation must stay in alignment and raise the
+        // anti-cheat warning on the scoreboard (`main:src/controller/synop.ts`).
+        await clickStart(page);
+        await expect(start(page)).toHaveText(/Lock Fusion/);
+        await expect(page.locator('#score-text')).toHaveAttribute('data-warning-active', 'true');
+        await expect(page.locator('#score-text')).toContainText(/shift the target/i);
+
+        // A hover hint must not cancel the warning's own three-second timer.
+        await page.hover('#btn-mute');
+        await page.waitForTimeout(300);
+        await expect(page.locator('#score-text')).toHaveAttribute('data-warning-active', 'true');
+
+        // After 3 s the scoreboard returns to the deviation label.
+        await expect(page.locator('#score-text')).toHaveAttribute('data-warning-active', 'false', { timeout: 5000 });
+        await expect(page.locator('#score-text')).toContainText(/Deviation Angle/i);
 
         for (let press = 0; press < 8; press += 1) await page.keyboard.press('ArrowRight');
-        await expect(page.locator('#shell-score')).toContainText('8');
+        await expect(page.locator('#badge-prism-x')).toContainText('8');
 
-        await page.click('#shell-primary');
-        await expect(root).toHaveAttribute('data-phase', 'pulling', { timeout: 3000 });
-        await expect(page.locator('#shell-pause')).toBeDisabled();
+        await clickStart(page);
+        await expect(start(page)).toHaveText(/Slipped/, { timeout: 3000 });
+        await expect(page.locator('#btn-pause')).toBeDisabled();
 
-        await page.click('#shell-primary');
-        await expect(root).toHaveAttribute('data-phase', 'completed', { timeout: 3000 });
-        await expect(page.locator('#shell-primary')).toHaveText(/Reset Session/);
+        await clickStart(page);
+        await expect(start(page)).toHaveText(/Reset Session/, { timeout: 3000 });
 
         expect(errors).toEqual([]);
     });
 });
-

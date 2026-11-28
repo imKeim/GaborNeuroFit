@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "build-assets": "npx tsx scripts/generate-assets.ts",
     "type-check": "tsc --noEmit",
+    "audit:css": "node scripts/audit/skin/css-parity.mjs",
     "test": "vitest run --reporter=verbose",
     "test:watch": "vitest --reporter=verbose",
     "test:e2e": "playwright test",
@@ -28,6 +29,7 @@
   },
   "dependencies": {
     "pinia": "^4.0.2",
+    "twemoji": "^14.0.2",
     "vue": "^3.5.40",
     "vue-i18n": "^11.4.7",
     "zod": "^4.6.7"

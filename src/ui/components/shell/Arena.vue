@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import Curtain from './Curtain.vue'
-import FixationCross from './FixationCross.vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useSession } from '../../../app/useSession'
 
 const session = useSession()
-const { snapshot, settings, fusionTestActive, feedback } = session
+const { snapshot, hud, settings, fusionTestActive, feedback } = session
+const { t } = useI18n()
 
 const gaborCanvas = ref<HTMLCanvasElement | null>(null)
 const overlayCanvas = ref<HTMLCanvasElement | null>(null)
@@ -16,20 +16,60 @@ let dragOriginY = 0
 let fusionDragging = false
 let fusionLastY = 0
 
-const crossSize = computed(() => {
-  const sizes: Record<number, number> = { 1: 36, 2: 28, 3: 22, 4: 16, 5: 12 }
-  const level = snapshot.value.mode === 'gabor' ? snapshot.value.level : 1
-  return sizes[level] ?? 36
+/**
+ * `data-start-disabled` mirrors the legacy view controller, which copied the
+ * attribute *before* writing the button property. The dataset therefore trails the
+ * button by one synchronisation: on the first frame of a flash it still reports the
+ * previous phase, and while the pause watermark is up it says `false`.
+ */
+const startDisabledMirror = ref(false)
+let lastWrittenStartDisabled = false
+watch(
+  snapshot,
+  () => {
+    // The legacy controller runs one extra synchronisation when a session completes,
+    // so the victory frame carries the live value instead of the lagging one.
+    startDisabledMirror.value = snapshot.value.sessionCompleted
+      ? hud.value.primary.disabled
+      : lastWrittenStartDisabled
+    lastWrittenStartDisabled = hud.value.primary.disabled
+  },
+  { flush: 'pre' }
+)
+
+/** Legacy mirror of `#container.disabled`: the synoptophore rule is its own. */
+const containerDisabled = computed(() => {
+  const current = snapshot.value
+  if (current.mode === 'synoptophore') return current.phase !== 'aligning' && current.phase !== 'pulling'
+  return hud.value.primary.disabled
 })
 
+/** Port of `main:src/ui/view-controller.ts → resolveCrossState`. */
 const crossState = computed(() => {
-  const s = snapshot.value
-  if (s.mode !== 'gabor') return s.mode === 'rds' && s.phase !== 'idle' ? 'white-halo' : 'visible'
-  if (s.sessionCompleted || s.paused) return 'dimmed'
+  const current = snapshot.value
+  if (fusionTestActive.value) return 'visible'
+  if (current.curtainActive) return 'hidden'
+  if (current.mode === 'synoptophore') return 'hidden'
+
+  if (current.mode === 'rds') {
+    if (!settings.value.rds.permanentCross) return 'hidden'
+    const stimulusActive = current.phase === 'awaiting' && !current.paused
+    return stimulusActive ? 'white-halo' : 'hidden'
+  }
+
+  if (current.paused) return 'dimmed'
   const stimulusVisible =
-    s.phase === 'exposing' || (s.phase === 'awaiting' && (settings.value.gabor.static || settings.value.gabor.flicker))
-  if (!stimulusVisible) return 'visible'
-  return settings.value.gabor.permanentCross ? 'dimmed' : 'hidden'
+    current.phase === 'exposing' ||
+    (current.phase === 'awaiting' && (settings.value.gabor.static || settings.value.gabor.flicker))
+  if (stimulusVisible) return settings.value.gabor.permanentCross ? 'dimmed' : 'hidden'
+  return 'visible'
+})
+
+/** Legacy `data-synop-state` uses `align` where the runtime says `aligning`. */
+const synopState = computed(() => {
+  const current = snapshot.value
+  if (current.mode !== 'synoptophore') return 'idle'
+  return current.phase === 'aligning' ? 'align' : current.phase
 })
 
 const canDrag = computed(() => snapshot.value.mode === 'synoptophore' && snapshot.value.phase === 'aligning')
@@ -111,78 +151,45 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div
-    id="shell-arena"
-    class="arena"
-    :class="`arena--${feedback}`"
-    role="application"
-    aria-label="Visual stimulation arena"
-    @click="onArenaClick"
-    @pointerdown="onPointerDown"
-    @pointermove="onPointerMove"
-    @pointerup="onPointerUp"
-    @pointercancel="onPointerUp"
-  >
-    <canvas ref="gaborCanvas" class="arena__canvas" width="256" height="256" aria-hidden="true"></canvas>
-    <canvas ref="overlayCanvas" class="arena__canvas" width="256" height="256" aria-hidden="true"></canvas>
-    <FixationCross :state="crossState" :size="crossSize" />
-    <Curtain :active="snapshot.curtainActive" />
-    <div v-if="snapshot.paused && !fusionTestActive" class="arena__watermark">PAUSE</div>
-  </div>
+  <!-- Section: Clinical Foveation Workspace -->
+  <main id="workspace" role="main" aria-label="Visual Stimulation Arena">
+    <div
+      id="container"
+      :data-app-mode="snapshot.mode"
+      :data-paused="String(snapshot.paused)"
+      :data-curtain-active="String(snapshot.curtainActive)"
+      :data-level="String(snapshot.level)"
+      :data-synop-state="synopState"
+      :data-session-completed="String(snapshot.sessionCompleted)"
+      :data-start-disabled="String(startDisabledMirror)"
+      :data-cross-state="crossState"
+      :class="{
+        disabled: !snapshot.paused && containerDisabled,
+        'paused-state': snapshot.paused,
+        dragging,
+        'success-pulse': feedback === 'success',
+        'error-shake': feedback === 'error',
+      }"
+      @click="onArenaClick"
+      @pointerdown="onPointerDown"
+      @pointermove="onPointerMove"
+      @pointerup="onPointerUp"
+      @pointercancel="onPointerUp"
+    >
+      <!-- Logic: GPU Hardware-Accelerated Bottom Layer (WebGL) -->
+      <canvas id="gaborCanvas" ref="gaborCanvas" width="256" height="256" aria-hidden="true"></canvas>
+      <!-- Logic: HUD Transparent Top Layer (Canvas 2D) -->
+      <canvas id="overlayCanvas" ref="overlayCanvas" width="256" height="256" aria-hidden="true"></canvas>
+
+      <!-- Logic: Protective Rest Shutter (Melts dynamically to avoid visual shock) -->
+      <div id="calibration-curtain" :class="{ active: snapshot.curtainActive }" aria-hidden="true"></div>
+
+      <div id="pause-watermark" :class="{ active: snapshot.paused }" data-i18n="pauseWatermark" aria-hidden="true">{{ t('pauseWatermark') }}</div>
+
+      <div id="cross" class="cross-dimmed" aria-hidden="true">
+        <div class="cross-line-h"></div>
+        <div class="cross-line-v"></div>
+      </div>
+    </div>
+  </main>
 </template>
-
-<style scoped>
-.arena {
-  position: relative;
-  width: min(54vh, 88vw);
-  aspect-ratio: 1 / 1;
-  border-radius: 14px;
-  overflow: hidden;
-  background: #7f7f7f;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
-  cursor: pointer;
-  touch-action: none;
-}
-
-.arena__canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-.arena--success {
-  animation: arena-success 0.36s ease-out;
-}
-
-.arena--error {
-  animation: arena-error 0.36s ease-in-out;
-}
-
-@keyframes arena-success {
-  0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.65); }
-  100% { box-shadow: 0 0 0 22px rgba(34, 197, 94, 0); }
-}
-
-@keyframes arena-error {
-  0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(-6px); }
-  75% { transform: translateX(6px); }
-}
-
-.arena__watermark {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: clamp(24px, 5vw, 32px);
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  color: #ffffff;
-  text-shadow: 0 0 12px rgba(26, 34, 47, 0.9);
-  pointer-events: none;
-}
-</style>
-

@@ -1,11 +1,24 @@
 import { test, expect } from '@playwright/test';
 
 /**
- * Task 12 acceptance: the reactive shell drives a Gabor trial from the machine,
- * refuses illegal pauses and never leaves the player without a next stimulus.
+ * Acceptance: the reactive shell drives a Gabor trial from the machine, refuses
+ * illegal pauses and never leaves the player without a next stimulus.
+ *
+ * The assertions read the legacy observables of the restored frame (`#btn-start`
+ * text and classes, `#container` data attributes, scoreline) instead of the retired
+ * `#shell-*` test hooks.
  */
 test.describe('reactive Gabor shell', () => {
     test.skip(({ browserName }) => browserName !== 'chromium', 'WebGL shader verification runs on Chromium');
+
+    const container = (page: import('@playwright/test').Page) => page.locator('#container');
+    const start = (page: import('@playwright/test').Page) => page.locator('#btn-start');
+
+    /**
+     * The reference build pulses the idle trigger (`start-pulse`), so Playwright's
+     * "element is stable" check would wait forever on the first press.
+     */
+    const clickStart = (page: import('@playwright/test').Page) => start(page).click({ force: true });
 
     test('reveals the stimulus, accepts an answer and advances', async ({ page }) => {
         const errors: string[] = [];
@@ -13,56 +26,59 @@ test.describe('reactive Gabor shell', () => {
 
         await page.goto('/');
 
-        const root = page.locator('#shell-root');
-        await expect(root).toHaveAttribute('data-phase', 'idle');
-        await expect(page.locator('#shell-primary')).toHaveText(/Start/);
+        await expect(container(page)).toHaveAttribute('data-app-mode', 'gabor');
+        await expect(container(page)).toHaveAttribute('data-curtain-active', 'true');
+        await expect(container(page)).toHaveAttribute('data-cross-state', 'hidden');
+        await expect(start(page)).toHaveText(/Start/);
+        await expect(start(page)).toBeEnabled();
+        await expect(start(page)).toHaveClass(/start-pulse/);
 
-        await page.click('#shell-primary');
-        await expect(root).toHaveAttribute('data-phase', 'exposing', { timeout: 2000 });
+        await clickStart(page);
 
-        // Pause is structurally refused while the stimulus is on screen.
-        await expect(page.locator('#shell-pause')).toBeDisabled();
+        // The stimulus is on screen: the curtain melts and the pause is refused.
+        await expect(container(page)).toHaveAttribute('data-curtain-active', 'false', { timeout: 2000 });
+        await expect(page.locator('#btn-pause')).toBeDisabled();
 
-        await expect(root).toHaveAttribute('data-phase', 'awaiting', { timeout: 2000 });
-        await expect(page.locator('#shell-left')).toBeEnabled();
+        // The flash ended and the player is asked for a direction.
+        await expect(start(page)).toHaveText(/Re-Flash/, { timeout: 3000 });
+        await expect(start(page)).toBeEnabled();
 
-        await page.click('#shell-left');
-        await expect(root).toHaveAttribute('data-total', '1');
+        await page.click('#btn-left');
+        await expect(page.locator('#score-text')).toContainText('Total: 1');
 
         // Feedback, then the 900 ms auto-advance opens the next trial.
-        await expect(root).toHaveAttribute('data-phase', /feedback|advancing/, { timeout: 2000 });
-        await expect(root).toHaveAttribute('data-phase', 'awaiting', { timeout: 6000 });
-        await expect(root).toHaveAttribute('data-total', '1');
+        await expect(start(page)).toHaveText(/Re-Flash/, { timeout: 6000 });
+        await expect(page.locator('#score-text')).toContainText('Total: 1');
 
         expect(errors).toEqual([]);
     });
 
     test('re-flashes the same trial without changing the score', async ({ page }) => {
         await page.goto('/');
-        const root = page.locator('#shell-root');
 
-        await page.click('#shell-primary');
-        await expect(root).toHaveAttribute('data-phase', 'awaiting', { timeout: 3000 });
+        await clickStart(page);
+        await expect(start(page)).toHaveText(/Re-Flash/, { timeout: 3000 });
 
-        await page.click('#shell-primary');
-        await expect(root).toHaveAttribute('data-phase', 'exposing', { timeout: 2000 });
-        await expect(root).toHaveAttribute('data-total', '0');
+        await clickStart(page);
+        await expect(container(page)).toHaveAttribute('data-curtain-active', 'false', { timeout: 2000 });
+        await expect(page.locator('#score-text')).toContainText('Total: 0');
     });
 
     test('pauses and resumes while awaiting an answer', async ({ page }) => {
         await page.goto('/');
-        const root = page.locator('#shell-root');
 
-        await page.click('#shell-primary');
-        await expect(root).toHaveAttribute('data-phase', 'awaiting', { timeout: 3000 });
-
-        await page.keyboard.press('p');
-        await expect(root).toHaveAttribute('data-paused', 'true');
-        await expect(page.locator('#shell-left')).toBeDisabled();
+        await clickStart(page);
+        await expect(start(page)).toHaveText(/Re-Flash/, { timeout: 3000 });
 
         await page.keyboard.press('p');
-        await expect(root).toHaveAttribute('data-paused', 'false');
-        await expect(page.locator('#shell-left')).toBeEnabled();
+        await expect(container(page)).toHaveAttribute('data-paused', 'true');
+        await expect(container(page)).toHaveClass(/paused-state/);
+        await expect(page.locator('#pause-watermark')).toHaveClass(/active/);
+        await expect(page.locator('#btn-left')).toBeDisabled();
+
+        await page.keyboard.press('p');
+        await expect(container(page)).toHaveAttribute('data-paused', 'false');
+        await expect(page.locator('#btn-left')).toBeEnabled();
     });
 
     test('completes the session at the trial limit and resets', async ({ page }) => {
@@ -70,18 +86,20 @@ test.describe('reactive Gabor shell', () => {
             localStorage.setItem('gnf.settings.v2', JSON.stringify({ version: 2, gabor: { sessionLimit: 1 } }));
         });
         await page.goto('/');
-        const root = page.locator('#shell-root');
 
-        await page.click('#shell-primary');
-        await expect(root).toHaveAttribute('data-phase', 'awaiting', { timeout: 3000 });
-        await page.click('#shell-left');
+        await clickStart(page);
+        await expect(start(page)).toHaveText(/Re-Flash/, { timeout: 3000 });
+        await page.click('#btn-left');
 
-        await expect(page.locator('#shell-banner')).toBeVisible({ timeout: 3000 });
-        await expect(page.locator('#shell-primary')).toHaveText(/Reset Session/);
+        // Victory state: the top bar locks and the trigger becomes the reset.
+        await expect(start(page)).toHaveClass(/victory-pulse/, { timeout: 3000 });
+        await expect(container(page)).toHaveAttribute('data-session-completed', 'true');
+        await expect(page.locator('#top-bar')).toHaveClass(/locked-state/);
+        await expect(start(page)).toHaveText(/Reset Session/);
 
-        await page.click('#shell-primary');
-        await expect(root).toHaveAttribute('data-phase', 'idle');
-        await expect(page.locator('#shell-banner')).toHaveCount(0);
+        await clickStart(page);
+        await expect(container(page)).toHaveAttribute('data-session-completed', 'false');
+        await expect(start(page)).toHaveClass(/start-pulse/);
+        await expect(start(page)).toHaveText(/Start/);
     });
 });
-
