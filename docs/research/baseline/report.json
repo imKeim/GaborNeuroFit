@@ -1,0 +1,16 @@
+{
+  "url": "http://localhost:5199/",
+  "state": {
+    "appMode": "synoptophore",
+    "paused": "false",
+    "curtainActive": "true",
+    "level": "1",
+    "synopState": "idle",
+    "sessionCompleted": "false",
+    "startDisabled": false,
+    "crossState": "hidden",
+    "startLabel": "Lock Fusion",
+    "curtain": "active"
+  },
+  "logs": []
+}
