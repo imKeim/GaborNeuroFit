@@ -1,110 +1,146 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSession } from '../../../app/useSession'
 import { useDashboard } from '../../../app/useDashboard'
 import type { ChartKind } from '../../../core/dashboard/progress-series'
-import ProgressChart from './ProgressChart.vue'
+import type { GaborSession, RdsSession, SynoptophoreSession } from '../../../core/types/sessions'
+import {
+  renderProgressChart,
+  renderRdsProgressChart,
+  renderSynopProgressChart,
+  pixelsToPrismDiopters,
+} from '../../charts/progress-chart'
+import {
+  updateLeaderboard,
+  updateRdsLeaderboard,
+  updateSynopLeaderboard,
+  type Translator,
+} from '../../dashboard/leaderboard'
+import { parseEmoji } from '../../theme/twemoji'
 
 const session = useSession()
 const dashboard = useDashboard()
 const { t, locale } = useI18n()
 
+const translate: Translator = (key, named) => t(key, named as Record<string, unknown>)
+
 const tab = ref<ChartKind>('gabor')
 const newName = ref('')
-const message = ref('')
 const deleteArmed = ref(false)
 const clearArmed = ref(false)
 const importInput = ref<HTMLInputElement | null>(null)
 
-const tabs: { id: ChartKind; label: string }[] = [
-  { id: 'gabor', label: 'tabGabor' },
-  { id: 'rds', label: 'tabRDS' },
-  { id: 'synop', label: 'tabSynop' },
-]
+/** Containers are filled imperatively: the reference renders innerHTML too. */
+const root = ref<HTMLElement | null>(null)
+const gaborChart = ref<HTMLElement | null>(null)
+const synopChart = ref<HTMLElement | null>(null)
+const rdsChart = ref<HTMLElement | null>(null)
+const gaborList = ref<HTMLElement | null>(null)
+const synopList = ref<HTMLElement | null>(null)
+const rdsList = ref<HTMLElement | null>(null)
 
-const chart = computed(() => dashboard.chart(tab.value).value)
-const legendKey = computed(() =>
-  tab.value === 'gabor' ? 'chartLegend' : tab.value === 'rds' ? 'rdsChartLegend' : 'synopChartLegend'
+const isOpen = ref(false)
+
+/** Same split as `DataRepository` in the reference controller. */
+const gaborSessions = computed(
+  () =>
+    dashboard.sessions.value.filter(
+      (entry) => entry.protocol !== 'synoptophore' && entry.protocol !== 'rds'
+    ) as GaborSession[]
+)
+const synopSessions = computed(
+  () => dashboard.sessions.value.filter((entry) => entry.protocol === 'synoptophore') as SynoptophoreSession[]
+)
+const rdsSessions = computed(
+  () => dashboard.sessions.value.filter((entry) => entry.protocol === 'rds') as RdsSession[]
 )
 
-const modeLabel = (protocol: string): string => {
-  const key = `lblCompactPreset${protocol.charAt(0).toUpperCase()}${protocol.slice(1)}`
-  return t(key) || protocol
+/** The chart values of each modality; geometry stays inside the renderer. */
+function renderAll(): void {
+  if (gaborChart.value) {
+    renderProgressChart(
+      gaborChart.value,
+      gaborSessions.value.map((entry) => ({ value: entry.contrast })),
+      t('chartPlaceholder')
+    )
+  }
+  if (synopChart.value) {
+    renderSynopProgressChart(
+      synopChart.value,
+      synopSessions.value.map((entry) => ({
+        value: pixelsToPrismDiopters(Math.sqrt((entry.synopTargetX ?? 0) ** 2 + (entry.synopTargetY ?? 0) ** 2)),
+      })),
+      t('chartPlaceholder')
+    )
+  }
+  if (rdsChart.value) {
+    renderRdsProgressChart(
+      rdsChart.value,
+      rdsSessions.value.map((entry) => ({ value: entry.rdsDisparity ?? 4 })),
+      t('chartPlaceholder')
+    )
+  }
+
+  updateLeaderboard(gaborList.value, gaborSessions.value, translate, locale.value)
+  updateSynopLeaderboard(synopList.value, synopSessions.value, translate, locale.value)
+  updateRdsLeaderboard(rdsList.value, rdsSessions.value, translate, locale.value)
 }
 
-const dateLabel = (timestamp: number): string =>
-  new Date(timestamp).toLocaleString(locale.value === 'ru' ? 'ru-RU' : 'en-US', {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+/** Focus cycle of `main:src/ui/modal.ts → openModal`. */
+const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
 
-const list = computed(() => {
-  const filtered = dashboard.sessions.value.filter((entry) =>
-    tab.value === 'gabor'
-      ? entry.protocol !== 'rds' && entry.protocol !== 'synoptophore'
-      : entry.protocol === tab.value
-  )
+onMounted(async () => {
+  dashboard.init(t('defaultPatientName'))
+  await nextTick()
+  renderAll()
 
-  return filtered.slice(0, 10).map((entry, index) => {
-    const record = entry as Record<string, unknown>
-    const eye = record.lazyEyeSide === 'right' ? t('optSideRight') : t('optSideLeft')
-    const title = `#${index + 1} · ${dateLabel(entry.timestamp)} · ${modeLabel(entry.protocol)}`
+  // Flush the closed style first so the entrance transition runs, like the
+  // reference's click-time `modal-open` swap (Task 3 precedent).
+  void root.value?.offsetWidth
+  isOpen.value = true
+  await nextTick()
+  parseEmoji(root.value)
 
-    if (tab.value === 'synop') {
-      const x = Number(record.synopTargetX ?? 0)
-      const y = Number(record.synopTargetY ?? 0)
-      const start = Number(record.synopStartDistance ?? 1) || 1
-      const percent = Math.max(0, Math.min(100, Math.round(100 * (1 - Math.hypot(x, y) / start))))
-      const outcome = record.synopOutcome === 'success'
-        ? t('synopSuccessOutcome')
-        : t('synopSlipOutcome', { current: Math.round(Math.hypot(x, y)), percent })
-      return {
-        title,
-        line1: t('synopLeaderboardStats', {
-          signX: x >= 0 ? '+' : '-', x: Math.abs(x), pdX: (Math.abs(x) / 16).toFixed(2),
-          signY: y >= 0 ? '+' : '-', y: Math.abs(y), pdY: (Math.abs(y) / 16).toFixed(2),
-        }),
-        line2: outcome,
-      }
-    }
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  root.value?.focus()
+  window.setTimeout(() => {
+    const focusable = Array.from(root.value?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []).filter(
+      (element) => element.offsetWidth > 0 && element.offsetHeight > 0
+    )
+    focusable[0]?.focus()
+  }, 50)
+})
 
-    if (tab.value === 'rds') {
-      return {
-        title,
-        line1: t('rdsLeaderboardStats', {
-          score: record.score, total: record.total, level: record.level, disparity: record.rdsDisparity ?? 4,
-        }),
-        line2: t('rdsLeaderboardDetails', {
-          size: record.rdsDotSize ?? 4,
-          density: Math.round(Number(record.rdsDensity ?? 0.5) * 100),
-        }),
-      }
-    }
+/** Profile CRUD, import and purge all refresh `sessions`, which redraws both blocks. */
+watch([gaborSessions, synopSessions, rdsSessions, locale], renderAll, { flush: 'post' })
 
-    const speed = record.speed === 'adaptive' ? t('unitMsAdaptive') : `${record.speed}${t('unitMs')}`
-    return {
-      title,
-      line1: t('gaborLeaderboardStats', {
-        score: record.score, total: record.total, level: record.level, contrast: record.contrast, eye,
-      }),
-      line2: t('gaborLeaderboardDetails', { speed, balance: `${record.balance}%` }),
-    }
-  })
+/** `main:DashboardController.refreshStatsUI` reset the running session on a profile swap. */
+function resetRunningSession(): void {
+  session.setMode(session.mode.value)
+}
+
+/** Two-way bridge: the select must follow the active profile after a deletion. */
+const activeProfile = computed({
+  get: () => dashboard.activeProfileId.value ?? '',
+  set: (id: string) => {
+    dashboard.selectProfile(id)
+    resetRunningSession()
+  },
 })
 
 function addProfile(): void {
-  const result = dashboard.addProfile(newName.value)
-  if (result === 'ok') {
+  if (dashboard.addProfile(newName.value) === 'ok') {
     newName.value = ''
-    message.value = ''
-    return
+    deleteArmed.value = false
+    resetRunningSession()
   }
-  message.value = result === 'empty' ? t('msgEmptyName') : t('msgProfileExists', { name: newName.value.trim() })
 }
 
+/**
+ * R3: until the dialog service exists (Task 8) the destructive actions use the
+ * two-click confirmation of the current shell instead of `askConfirm`.
+ */
 function deleteProfile(): void {
   if (!deleteArmed.value) {
     deleteArmed.value = true
@@ -112,7 +148,7 @@ function deleteProfile(): void {
   }
   const result = dashboard.deleteProfile()
   deleteArmed.value = false
-  if (result === 'last') message.value = t('msgCannotDeleteLast')
+  if (result === 'ok') resetRunningSession()
 }
 
 function clearHistory(): void {
@@ -122,9 +158,17 @@ function clearHistory(): void {
   }
   dashboard.clearHistory()
   clearArmed.value = false
+  resetRunningSession()
+}
+
+/** `main` used the compact preset label in the Mode column. */
+function modeLabel(protocol: string): string {
+  const key = `lblCompactPreset${protocol.charAt(0).toUpperCase()}${protocol.slice(1)}`
+  return t(key) || protocol
 }
 
 function exportCsv(): void {
+  if (dashboard.sessions.value.length === 0) return
   const csv = dashboard.exportCsv(modeLabel)
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
   const link = document.createElement('a')
@@ -146,95 +190,142 @@ async function onFile(event: Event): Promise<void> {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   if (!file) return
-  const count = dashboard.importCsv(await file.text())
-  message.value = count > 0 ? t('msgImportSuccess', { count }) : t('msgImportError')
+  dashboard.importCsv(await file.text())
   input.value = ''
 }
-
-onMounted(() => dashboard.init(t('defaultPatientName')))
 </script>
 
 <template>
-  <section id="shell-stats-modal" class="dash" role="dialog" aria-modal="true" :aria-label="t('statsTitle')">
-    <header class="dash__header">
-      <h2 class="dash__title">{{ t('statsTitle') }}</h2>
-      <button id="shell-stats-close" type="button" class="dash__close" :aria-label="t('btnClose')" @click="session.closeOverlay()">✕</button>
-    </header>
+  <div
+    id="stats-modal"
+    ref="root"
+    class="modal"
+    :class="{ 'modal-open': isOpen }"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="statsTitle"
+    tabindex="-1"
+  >
+    <div class="modal-content">
+      <h2 id="statsTitle" data-i18n="statsTitle">{{ t('statsTitle') }}</h2>
+      <div class="modal-scroll-body" tabindex="0">
 
-    <div class="dash__body">
-      <div class="dash__row">
-        <label class="dash__label" for="dash-profile">{{ t('lblActiveProfile') }}</label>
-        <select
-          id="dash-profile"
-          class="dash__select"
-          :value="dashboard.activeProfileId.value ?? ''"
-          @change="dashboard.selectProfile(($event.target as HTMLSelectElement).value)"
-        >
-          <option v-for="profile in dashboard.profiles.value" :key="profile.id" :value="profile.id">{{ profile.name }}</option>
-        </select>
-      </div>
+        <!-- Profile Selector Row -->
+        <div class="settings-row u-mt-xs">
+          <label data-i18n="lblActiveProfile" for="select-active-profile">{{ t('lblActiveProfile') }}</label>
+          <select
+            id="select-active-profile"
+            class="profile-select"
+            v-model="activeProfile"
+          >
+            <option
+              v-for="profile in dashboard.profiles.value"
+              :key="profile.id"
+              :value="profile.id"
+            >{{ profile.name }}</option>
+          </select>
+        </div>
 
-      <div class="dash__row">
-        <input
-          id="dash-name"
-          v-model="newName"
-          class="dash__input"
-          type="text"
-          :placeholder="t('placeholderNewProfile')"
-          @keydown.enter="addProfile"
-        >
-        <button id="dash-add" type="button" class="dash__btn dash__btn--blue" @click="addProfile">{{ t('btnAddProfile') }}</button>
-        <button
-          id="dash-delete"
-          type="button"
-          class="dash__btn dash__btn--red"
-          @click="deleteProfile"
-        >{{ deleteArmed ? t('confirmYes') : t('btnDeleteProfile') }}</button>
-      </div>
+        <!-- New Profile Input & Add Form (Systemic HTML5 keypress submission) -->
+        <form id="form-add-profile" class="profile-form" @submit.prevent="addProfile">
+          <!-- New Profile Input Row -->
+          <div class="settings-row profile-input-row">
+            <input
+              id="input-new-profile"
+              v-model="newName"
+              type="text"
+              class="dash-input"
+              data-i18n-placeholder="placeholderNewProfile"
+              aria-label="New Patient Profile Name"
+              :placeholder="t('placeholderNewProfile')"
+            >
+          </div>
 
-      <div class="dash__row">
-        <button id="dash-export" type="button" class="dash__btn dash__btn--green" @click="exportCsv">{{ t('btnExportCSV') }}</button>
-        <button id="dash-import" type="button" class="dash__btn dash__btn--blue" @click="pickFile">{{ t('btnImportCSV') }}</button>
-        <input ref="importInput" id="dash-import-file" type="file" accept=".csv" class="dash__file" @change="onFile">
-        <button
-          id="dash-clear"
-          type="button"
-          class="dash__btn dash__btn--red"
-          @click="clearHistory"
-        >{{ clearArmed ? t('confirmYes') : t('btnClearHistory') }}</button>
-      </div>
+          <!-- Profile Management Buttons Grid -->
+          <div class="profile-btn-group">
+            <button type="submit" id="btn-add-profile" class="dash-btn btn-ghost-blue" data-i18n="btnAddProfile">{{ t('btnAddProfile') }}</button>
+            <button type="button" id="btn-delete-profile" class="dash-btn btn-ghost-red" data-i18n="btnDeleteProfile" @click="deleteProfile">{{ deleteArmed ? t('confirmYes') : t('btnDeleteProfile') }}</button>
+          </div>
+        </form>
 
-      <p v-if="message" id="dash-message" class="dash__message">{{ message }}</p>
+        <!-- Global Database Backup/Restore & Wipe Grid (Profile Level Actions) -->
+        <div class="db-actions-group">
+          <button type="button" id="btn-export-csv" class="dash-btn btn-ghost-green" data-i18n="btnExportCSV" @click="exportCsv">{{ t('btnExportCSV') }}</button>
+          <button type="button" id="btn-import-csv" class="dash-btn btn-ghost-blue" data-i18n="btnImportCSV" @click="pickFile">{{ t('btnImportCSV') }}</button>
+          <input ref="importInput" type="file" id="input-import-csv" accept=".csv" aria-label="Import CSV" style="display: none;" @change="onFile">
+          <button type="button" id="btn-clear-history" class="dash-btn btn-ghost-red" data-i18n="btnClearHistory" @click="clearHistory">{{ clearArmed ? t('confirmYes') : t('btnClearHistory') }}</button>
+        </div>
 
-      <nav class="dash__tabs">
-        <button
-          v-for="item in tabs"
-          :key="item.id"
-          type="button"
-          class="dash__tab"
-          :class="{ 'dash__tab--active': tab === item.id }"
-          :data-dash-tab="item.id"
-          @click="tab = item.id"
-        >{{ t(item.label) }}</button>
-      </nav>
+        <!-- Symmetrical Divider separating Global Profile Actions from Analytics -->
+        <hr class="dashed-divider" aria-hidden="true">
 
-      <div id="dash-chart">
-        <ProgressChart :model="chart" />
-      </div>
-      <div class="dash__legend" v-html="t(legendKey)" />
+        <!-- Symmetrical Tab Segmented Pill Control (3-Tab config) -->
+        <nav id="stats-tab-bar" class="modal-tab-bar" aria-label="Statistics Categories">
+          <button type="button" id="tab-gabor" class="tab-btn" :class="{ active: tab === 'gabor' }" @click="tab = 'gabor'">
+            <span class="tab-btn-icon">🧿</span>
+            <span class="tab-btn-text" data-i18n="tabGabor">{{ t('tabGabor') }}</span>
+          </button>
+          <button type="button" id="tab-synop" class="tab-btn" :class="{ active: tab === 'synop' }" @click="tab = 'synop'">
+            <span class="tab-btn-icon">🧲</span>
+            <span class="tab-btn-text" data-i18n="tabSynop">{{ t('tabSynop') }}</span>
+          </button>
+          <button type="button" id="tab-rds" class="tab-btn" :class="{ active: tab === 'rds' }" @click="tab = 'rds'">
+            <span class="tab-btn-icon">🧊</span>
+            <span class="tab-btn-text" data-i18n="tabRDS">{{ t('tabRDS') }}</span>
+          </button>
+        </nav>
 
-      <ul class="dash__list">
-        <li v-if="list.length === 0" class="dash__empty">{{ t('noHistory') }}</li>
-        <li v-for="row in list" :key="row.title" class="dash__item">
-          <div class="dash__item-title">{{ row.title }}</div>
-          <div class="dash__item-line" v-html="row.line1" />
-          <div class="dash__item-line dash__item-line--muted" v-html="row.line2" />
-        </li>
-      </ul>
+        <!-- Gabor Sensory Training Viewport -->
+        <div id="tab-gabor-content" role="region" aria-label="Gabor Training History" :style="{ display: tab === 'gabor' ? 'block' : 'none' }">
+          <!-- Procedural SVG Progress Chart -->
+          <div ref="gaborChart" id="progress-chart-container" class="chart-card" aria-hidden="true"></div>
+
+          <!-- Progress Chart Descriptive Legend Info -->
+          <div class="chart-legend-wrapper">
+            <span data-i18n-html="chartLegend" style="font-size: 11px; color: #8e8e93; font-weight: 300; letter-spacing: 0.2px;" v-html="t('chartLegend')"></span>
+          </div>
+
+          <!-- Chronological Sessions List -->
+          <div class="leaderboard-container" tabindex="0">
+            <ul ref="gaborList" id="leaderboard-list" class="leaderboard-list" aria-label="Gabor Sessions List"></ul>
+          </div>
+        </div>
+
+        <!-- Synoptophore Motor Vergence Viewport -->
+        <div id="tab-tab-synop-content" role="region" aria-label="Synoptophore Training History" :style="{ display: tab === 'synop' ? 'block' : 'none' }">
+          <!-- Procedural SVG Synop Deviation Chart -->
+          <div ref="synopChart" id="synop-chart-container" class="chart-card" aria-hidden="true"></div>
+
+          <!-- Progress Chart Descriptive Legend Info for Synoptophore -->
+          <div class="chart-legend-wrapper">
+            <span data-i18n-html="synopChartLegend" style="font-size: 11px; color: #8e8e93; font-weight: 300; letter-spacing: 0.2px;" v-html="t('synopChartLegend')"></span>
+          </div>
+
+          <!-- Chronological Synoptophore Sessions List -->
+          <div class="leaderboard-container" tabindex="0">
+            <ul ref="synopList" id="leaderboard-list-synop" class="leaderboard-list" aria-label="Synoptophore Sessions List"></ul>
+          </div>
+        </div>
+
+        <!-- Stereopsis Training Viewport -->
+        <div id="tab-rds-content" role="region" aria-label="Stereogram Training History" :style="{ display: tab === 'rds' ? 'block' : 'none' }">
+          <!-- Procedural SVG Stereopsis Progress Chart -->
+          <div ref="rdsChart" id="rds-chart-container" class="chart-card" aria-hidden="true"></div>
+
+          <!-- Progress Chart Descriptive Legend Info for RDS -->
+          <div class="chart-legend-wrapper">
+            <span data-i18n-html="rdsChartLegend" style="font-size: 11px; color: #8e8e93; font-weight: 300; letter-spacing: 0.2px;" v-html="t('rdsChartLegend')"></span>
+          </div>
+
+          <!-- Chronological RDS Sessions List -->
+          <div class="leaderboard-container" tabindex="0">
+            <ul ref="rdsList" id="leaderboard-list-rds" class="leaderboard-list" aria-label="Stereogram Sessions List"></ul>
+          </div>
+        </div>
+
+      </div> <!-- End modal-scroll-body -->
+
+      <button type="button" id="btn-close-stats" class="close-btn" aria-label="Close Dashboard" @click="session.closeOverlay()">OK</button>
     </div>
-
-    <footer class="dash__footer">
-      <button id="shell-stats-ok" type="button" class="dash__ok" @click="session.closeOverlay()">OK</button>
-    </footer>
-  </section>
+  </div>
 </template>

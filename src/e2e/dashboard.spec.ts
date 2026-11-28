@@ -1,89 +1,261 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
+import fs from 'node:fs/promises';
 
 /**
- * Task 15 acceptance: the dashboard reads real sessions, charts them, switches
- * modality tabs, manages profiles and round-trips a CSV; the handbook renders.
+ * Task 7 acceptance: the legacy patient dashboard reads real sessions, draws
+ * the three modality charts and leaderboards, manages profiles, switches tabs
+ * and round-trips the CSV report. Selectors are the reference ones.
  */
-test.describe('reactive shell: dashboard and handbook', () => {
+
+const EPOCH = 1760000000000;
+
+const profile = { id: 'usr_test', name: 'Тестовый пациент', createdAt: EPOCH };
+
+const hours = (offset: number): number => EPOCH + offset * 3600000;
+
+const gabor = (id: string, offset: number, contrast: number, score = 7) => ({
+    id,
+    userId: profile.id,
+    timestamp: hours(offset),
+    protocol: 'occlusion',
+    score,
+    total: 10,
+    level: 2,
+    contrast,
+    speed: 'adaptive',
+    isAnaglyph: false,
+    balance: 30,
+    lazyEyeSide: 'left',
+    isFlickerEnabled: false,
+    isCrowdingEnabled: false,
+    isPeripheralEnabled: false,
+    isPermanentCrossEnabled: false,
+    flankerDistanceCoeff: 2,
+});
+
+const rds = (id: string, offset: number, disparity: number) => ({
+    id,
+    userId: profile.id,
+    timestamp: hours(offset),
+    protocol: 'rds',
+    score: 5,
+    total: 8,
+    level: 3,
+    isAnaglyph: true,
+    balance: 30,
+    lazyEyeSide: 'left',
+    rdsDotSize: 4,
+    rdsDensity: 0.5,
+    rdsDisparity: disparity,
+});
+
+const synop = (id: string, offset: number, x: number, y: number, outcome: 'success' | 'slip' = 'slip') => ({
+    id,
+    userId: profile.id,
+    timestamp: hours(offset),
+    protocol: 'synoptophore',
+    synopTargetX: x,
+    synopTargetY: y,
+    synopStartDistance: 40,
+    synopOutcome: outcome,
+    speed: 2500,
+    isAnaglyph: true,
+    balance: 30,
+    lazyEyeSide: 'left',
+    synopFlickerActive: false,
+});
+
+const seed = async (page: Page, sessions: unknown[]): Promise<void> => {
+    await page.addInitScript(
+        ({ patient, storedSessions, settings }) => {
+            localStorage.setItem('gabor_lang', 'ru');
+            localStorage.setItem('gabor_db_profiles', JSON.stringify([patient]));
+            localStorage.setItem('gabor_db_active_uid', patient.id);
+            localStorage.setItem('gabor_db_sessions', JSON.stringify(storedSessions));
+            localStorage.setItem('gnf.settings.v2', JSON.stringify(settings));
+        },
+        {
+            patient: profile,
+            storedSessions: sessions,
+            settings: {
+                version: 2,
+                system: { mode: 'gabor', lang: 'ru', muted: true, monoAudio: false },
+                gabor: { timerLimitMinutes: 0 },
+            },
+        }
+    );
+};
+
+const openDashboard = async (page: Page): Promise<void> => {
+    await page.goto('/');
+    await page.click('#btn-stats');
+    await expect(page.locator('#stats-modal')).toBeVisible();
+};
+
+test.describe('reactive shell: legacy patient dashboard', () => {
     test.skip(({ browserName }) => browserName !== 'chromium', 'download and canvas checks run on Chromium');
 
-    const profile = { id: 'usr_test', name: 'Test Patient', createdAt: 1 };
+    test('draws charts and leaderboards and switches the three modality tabs', async ({ page }) => {
+        await seed(page, [
+            gabor('g1', 1, 55, 6),
+            gabor('g2', 2, 45, 8),
+            rds('r1', 3, 2),
+            rds('r2', 4, 3),
+            synop('s1', 5, 6, 8),
+            synop('s2', 6, 2, 2, 'success'),
+        ]);
+        await openDashboard(page);
 
-    const gaborSession = (id: string, timestamp: number, contrast: number) => ({
-        id,
-        userId: profile.id,
-        timestamp,
-        protocol: 'occlusion',
-        score: 7,
-        total: 10,
-        level: 2,
-        contrast,
-        speed: 'adaptive',
-        isAnaglyph: false,
-        balance: 30,
-        lazyEyeSide: 'left',
-        isFlickerEnabled: false,
-        isCrowdingEnabled: false,
-        isPeripheralEnabled: false,
-        isPermanentCrossEnabled: false,
-        flankerDistanceCoeff: 2,
+        await expect(page.locator('#statsTitle')).toHaveText('История и прогресс тренировок');
+        await expect(page.locator('body')).toHaveClass(/modal-is-open/);
+        await expect(page.locator('#select-active-profile')).toHaveValue(profile.id);
+        await expect(page.locator('#select-active-profile option')).toHaveCount(1);
+
+        // Gabor is the default tab: two sessions, newest first.
+        await expect(page.locator('#tab-gabor-content')).toBeVisible();
+        await expect(page.locator('#tab-tab-synop-content')).toBeHidden();
+        await expect(page.locator('#tab-rds-content')).toBeHidden();
+        await expect(page.locator('#progress-chart-container svg polyline')).toHaveCount(1);
+        await expect(page.locator('#progress-chart-container circle')).toHaveCount(2);
+        await expect(page.locator('#leaderboard-list .leaderboard-item')).toHaveCount(2);
+        await expect(page.locator('#leaderboard-list .leaderboard-item').first()).toContainText(
+            'Счет: 8/10 | Этап: 2 | Контраст: 45% | Глаз: Л'
+        );
+        await expect(page.locator('#leaderboard-list .leaderboard-item').first()).toContainText('Повязка');
+
+        // Stereogram tab: its own chart and rows.
+        await page.click('#tab-rds');
+        await expect(page.locator('#tab-rds-content')).toBeVisible();
+        await expect(page.locator('#tab-gabor-content')).toBeHidden();
+        await expect(page.locator('#rds-chart-container svg polyline')).toHaveCount(1);
+        await expect(page.locator('#leaderboard-list-rds .leaderboard-item')).toHaveCount(2);
+        await expect(page.locator('#leaderboard-list-rds')).toContainText(
+            'Размер точки: 4px | Плотность шума: 50%'
+        );
+
+        // Synoptophore tab: angle in pixels and prism diopters, plus the outcome.
+        await page.click('#tab-synop');
+        await expect(page.locator('#tab-tab-synop-content')).toBeVisible();
+        await expect(page.locator('#tab-rds-content')).toBeHidden();
+        await expect(page.locator('#synop-chart-container svg polyline')).toHaveCount(1);
+        await expect(page.locator('#leaderboard-list-synop .leaderboard-item')).toHaveCount(2);
+        await expect(page.locator('#leaderboard-list-synop')).toContainText(
+            'Угол: X: +2px (+0.13Δ) | Y: +2px (+0.13Δ)'
+        );
+        await expect(page.locator('#leaderboard-list-synop')).toContainText('Идеальное слияние 100%');
+
+        await page.click('#btn-close-stats');
+        await expect(page.locator('#stats-modal')).toHaveCount(0);
+        await expect(page.locator('body')).not.toHaveClass(/modal-is-open/);
     });
 
-    const seed = async (page: import('@playwright/test').Page): Promise<void> => {
-        const sessions = [gaborSession('g1', 1000, 50), gaborSession('g2', 2000, 40)];
-        await page.addInitScript(({ patient, storedSessions }) => {
-            window.localStorage.setItem('gabor_db_profiles', JSON.stringify([patient]));
-            window.localStorage.setItem('gabor_db_active_uid', patient.id);
-            window.localStorage.setItem('gabor_db_sessions', JSON.stringify(storedSessions));
-        }, { patient: profile, storedSessions: sessions });
-    };
+    test('adds, selects and deletes patient profiles', async ({ page }) => {
+        await seed(page, [gabor('g1', 1, 55), gabor('g2', 2, 45)]);
+        await openDashboard(page);
 
-    test('charts sessions, switches tabs and manages profiles', async ({ page }) => {
-        await seed(page);
-        await page.goto('/');
+        await page.fill('#input-new-profile', 'Второй пациент');
+        await page.click('#btn-add-profile');
 
-        await page.click('#shell-stats');
-        await expect(page.locator('#shell-stats-modal')).toBeVisible();
-        await expect(page.locator('#dash-profile')).toHaveValue(profile.id);
-        await expect(page.locator('#dash-chart svg polyline')).toBeVisible();
-        await expect(page.locator('.dash__item-line').first()).toContainText(/Score:.*Stage:/);
+        await expect(page.locator('#select-active-profile option')).toHaveCount(2);
+        await expect(page.locator('#select-active-profile option:checked')).toHaveText('Второй пациент');
+        await expect(page.locator('#input-new-profile')).toHaveValue('');
+        await expect(page.locator('#leaderboard-list .leaderboard-item')).toHaveCount(1);
+        await expect(page.locator('#leaderboard-list')).toContainText('История пуста');
 
-        await page.click('[data-dash-tab="rds"]');
-        await expect(page.locator('#dash-chart svg')).toHaveCount(0);
-        await expect(page.locator('#dash-chart')).toContainText(/Complete at least 2|минимум 2/i);
+        await page.selectOption('#select-active-profile', profile.id);
+        await expect(page.locator('#leaderboard-list .leaderboard-item')).toHaveCount(2);
 
-        await page.click('[data-dash-tab="gabor"]');
-        await page.fill('#dash-name', 'Second Patient');
-        await page.click('#dash-add');
-        await expect(page.locator('#dash-profile option')).toHaveCount(2);
+        // Delete the added profile: the original one stays active.
+        const addedId = await page.locator('#select-active-profile option').nth(1).getAttribute('value');
+        await page.selectOption('#select-active-profile', addedId as string);
+
+        // R3 two-click confirmation until the dialog service lands in Task 8.
+        await page.click('#btn-delete-profile');
+        await expect(page.locator('#btn-delete-profile')).toHaveText('Да');
+        await page.click('#btn-delete-profile');
+
+        await expect(page.locator('#select-active-profile option')).toHaveCount(1);
+        await expect(page.locator('#select-active-profile')).toHaveValue(profile.id);
+        await expect(page.locator('#select-active-profile option:checked')).toHaveText(profile.name);
+        await expect(page.locator('#btn-delete-profile')).toHaveText('Удалить профиль');
+
+        // The last profile cannot be removed.
+        await page.click('#btn-delete-profile');
+        await page.click('#btn-delete-profile');
+        await expect(page.locator('#select-active-profile option')).toHaveCount(1);
+    });
+
+    test('clears the patient history on the second click', async ({ page }) => {
+        await seed(page, [gabor('g1', 1, 55), gabor('g2', 2, 45)]);
+        await openDashboard(page);
+
+        await page.click('#btn-clear-history');
+        await expect(page.locator('#btn-clear-history')).toHaveText('Да');
+        await expect(page.locator('#leaderboard-list .leaderboard-item')).toHaveCount(2);
+
+        await page.click('#btn-clear-history');
+        await expect(page.locator('#btn-clear-history')).toHaveText('🧹 Очистить историю');
+        await expect(page.locator('#leaderboard-list')).toContainText('История пуста');
+        await expect(page.locator('#progress-chart-container')).toContainText('Выполните минимум 2');
     });
 
     test('exports and re-imports a CSV report', async ({ page }) => {
-        await seed(page);
-        await page.goto('/');
-        await page.click('#shell-stats');
+        await seed(page, [gabor('g1', 1, 55, 6), gabor('g2', 2, 45, 8), rds('r1', 3, 2), synop('s1', 4, 6, 8)]);
+        await openDashboard(page);
 
         const downloadPromise = page.waitForEvent('download');
-        await page.click('#dash-export');
+        await page.click('#btn-export-csv');
         const download = await downloadPromise;
         expect(download.suggestedFilename()).toMatch(/^gabor_progress_.*\.csv$/);
 
-        await page.setInputFiles('#dash-import-file', await download.path());
-        await expect(page.locator('#dash-message')).toContainText(/\d+/);
-    });
+        const path = await download.path();
+        expect(path).not.toBeNull();
+        const csv = await fs.readFile(path as string, 'utf8');
+        expect(csv.startsWith('\uFEFF')).toBe(true);
 
-    test('opens the clinical handbook', async ({ page }) => {
-        await page.goto('/');
-        await page.click('#shell-info');
+        const lines = csv.slice(1).split('\n');
+        expect(lines[0]).toBe(
+            [
+                'Date',
+                'Mode',
+                'Lazy Eye Side',
+                'Score/Total',
+                'Accuracy %',
+                'Gabor Stage',
+                'Contrast Threshold %',
+                'Contrast Balancer %',
+                '10Hz Flicker',
+                'Visual Crowding',
+                'Peripheral Shift',
+                'Permanent Cross',
+                'Synop Deviation X (px)',
+                'Synop Deviation Y (px)',
+                'Synop Start Distance (px)',
+                'Outcome',
+                'RDS Dot Size (px)',
+                'RDS Dot Density %',
+                'RDS Disparity (px)',
+            ].join(',')
+        );
+        // Newest first, one line per session, no trailing blank row.
+        expect(lines).toHaveLength(5);
+        expect(lines[1]).toContain('Вергенция');
+        expect(lines[2]).toContain('Стереограмма');
+        expect(lines[3]).toContain('45%');
 
-        await expect(page.locator('#shell-info-modal')).toBeVisible();
-        await expect(page.locator('#shell-info-modal .info__section')).toHaveCount(5);
-        await expect(page.locator('#shell-info-modal .info__heading').first()).not.toBeEmpty();
+        await page.setInputFiles('#input-import-csv', path as string);
+        await expect(page.locator('#leaderboard-list .leaderboard-item')).toHaveCount(4);
 
-        await page.click('#shell-info-ok');
-        await expect(page.locator('#shell-info-modal')).toHaveCount(0);
+        await page.click('#tab-rds');
+        await expect(page.locator('#leaderboard-list-rds .leaderboard-item')).toHaveCount(2);
+        await page.click('#tab-synop');
+        await expect(page.locator('#leaderboard-list-synop .leaderboard-item')).toHaveCount(2);
+
+        // Deterministic identifiers: importing the same report again does not clone rows.
+        await page.setInputFiles('#input-import-csv', path as string);
+        await page.waitForTimeout(250);
+        await expect(page.locator('#leaderboard-list-synop .leaderboard-item')).toHaveCount(2);
+        await page.click('#tab-gabor');
+        await expect(page.locator('#leaderboard-list .leaderboard-item')).toHaveCount(4);
     });
 });
-
-
-
