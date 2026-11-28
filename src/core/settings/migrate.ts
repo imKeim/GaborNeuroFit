@@ -12,6 +12,7 @@
  */
 
 import type { Language } from '../types/clinical';
+import { normalizeSettings } from './normalize';
 import { parseSettings, type SettingsV2 } from './schema';
 
 type Reader = (key: string) => string | null;
@@ -122,33 +123,5 @@ export function migrateLegacy(read: Reader, fallbackLang: Language = 'en'): Sett
         },
     };
 
-    return normalize(parseSettings(raw));
-}
-
-/**
- * Reproduces the mutual exclusions the old Store applied on load:
- * peripheral wins over crowding, crowding owns its sub-options, flicker needs a
- * static stimulus, and vertical randomization excludes floating pursuit.
- */
-function normalize(settings: SettingsV2): SettingsV2 {
-    const gabor = settings.gabor;
-    const crowdingEnabled = gabor.peripheral ? false : gabor.crowding.enabled;
-    const staticMode = gabor.flicker ? true : gabor.static;
-    const rds = settings.rds;
-    const floating = rds.randomizeVertical ? false : rds.floating;
-
-    return {
-        ...settings,
-        gabor: {
-            ...gabor,
-            static: staticMode,
-            crowding: {
-                ...gabor.crowding,
-                enabled: crowdingEnabled,
-                orthogonal: crowdingEnabled ? gabor.crowding.orthogonal : false,
-                dynamic: crowdingEnabled ? gabor.crowding.dynamic : false,
-            },
-        },
-        rds: { ...rds, floating },
-    };
+    return normalizeSettings(parseSettings(raw));
 }
