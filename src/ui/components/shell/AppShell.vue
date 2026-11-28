@@ -1,26 +1,18 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { onBeforeUnmount, onMounted } from 'vue'
 import TopBar from './TopBar.vue'
 import Arena from './Arena.vue'
 import ScoreBoard from './ScoreBoard.vue'
 import ModeStatusBar from './ModeStatusBar.vue'
 import ControlsDock from './ControlsDock.vue'
 import SettingsModal from './SettingsModal.vue'
+import StatsModal from './StatsModal.vue'
+import InfoModal from './InfoModal.vue'
 import { useSession } from '../../../app/useSession'
 import { useHotkeys } from '../../../app/useHotkeys'
 
 const session = useSession()
 const { snapshot, overlay, fusionTestActive } = session
-const { t } = useI18n()
-
-const overlayTitle = computed(() => {
-  if (overlay.value === 'settings') return t('ariaSettings')
-  if (overlay.value === 'stats') return t('ariaStats')
-  if (overlay.value === 'info') return t('ariaInfo')
-  return ''
-})
-
 useHotkeys({
   primary: () => session.primary(),
   answer: (direction) => session.answer(direction),
@@ -66,11 +58,8 @@ onBeforeUnmount(() => {
       @click.self="session.closeOverlay()"
     >
       <SettingsModal v-if="overlay === 'settings'" />
-      <section v-else class="shell__panel" role="dialog" aria-modal="true" :aria-label="overlayTitle">
-        <h2 class="shell__panel-title">{{ overlayTitle }}</h2>
-        <p class="shell__panel-text">{{ t('shellPlaceholder') }}</p>
-        <button type="button" class="shell__panel-ok" @click="session.closeOverlay()">OK</button>
-      </section>
+      <StatsModal v-else-if="overlay === 'stats'" />
+      <InfoModal v-else-if="overlay === 'info'" />
     </div>
   </div>
 </template>
@@ -162,3 +151,4 @@ body.shell-next #modal-layer {
   cursor: pointer;
 }
 </style>
+

@@ -10,6 +10,7 @@ const useReactiveShell = new URLSearchParams(globalThis.location.search).has('sh
 
 const i18n = createI18n({
   legacy: false,
+  warnHtmlMessage: false,
   locale: localStorage.getItem('gabor_lang') || 'en',
   fallbackLocale: 'en',
   messages: { en, ru }
@@ -19,3 +20,4 @@ const app = createApp(useReactiveShell ? AppShell : App)
 app.use(createPinia())
 app.use(i18n)
 app.mount('#vue-root')
+
