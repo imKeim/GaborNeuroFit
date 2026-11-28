@@ -80,6 +80,8 @@ export const gaborMachine = createMachine<GaborState, GaborEvent, GaborContext>(
             ANSWER: {
                 to: 'feedback',
                 effects: () => [
+                    { type: 'cancelScheduled' },
+                    render('idle'),
                     { type: 'schedule', delayMs: 300, event: 'FEEDBACK_DONE' },
                     { type: 'persistSession' },
                 ],

@@ -50,7 +50,10 @@ describe('Gabor machine', () => {
     });
 
     it('accepts an answer during the transient flash, as before', () => {
-        expect(reduce(gaborMachine, 'exposing', 'ANSWER', ctx).state).toBe('feedback');
+        const result = reduce(gaborMachine, 'exposing', 'ANSWER', ctx);
+        expect(result.state).toBe('feedback');
+        expect(result.effects).toContainEqual({ type: 'cancelScheduled' });
+        expect(result.effects).toContainEqual({ type: 'render', kind: 'idle', mode: 'gabor' });
     });
 
     it('ignores an answer before the stimulus exists', () => {
