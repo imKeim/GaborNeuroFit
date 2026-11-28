@@ -325,76 +325,8 @@ export interface AppState {
 }
 
 // ============================================================================
-// 3. DATABASE REPOSITORY MODELS (Relational Entities)
+// 3. DATABASE REPOSITORY MODELS — single source of truth lives in src/core/types/sessions.ts
 // ============================================================================
 
-/**
- * @description Core entity schema shared across all persistent local storage session records.
- * Acts as the base structural mapping for relational integrity.
- */
-export interface SessionCore {
-    /** @description Unique session identifier, format UUID_Date */
-    id: string;
-    /** @description Foreign key linking to the active patient profile UID */
-    userId: string;
-    /** @description Unix timestamp recorded at session initiation */
-    timestamp: number;
-    /** @description The specific clinical protocol algorithm used during the block */
-    protocol: GaborPreset | 'synoptophore' | 'rds';
-}
+export type { SessionCore, GaborSession, SynoptophoreSession, RdsSession } from '../core/types/sessions';
 
-/**
- * @description Relational database schema representing a completed Gabor perceptual learning session.
- */
-export interface GaborSession extends SessionCore {
-    score: number;
-    total: number;
-    level: number;
-    /** @description Final contrast threshold percentage achieved [1 to 100] */
-    contrast: number;
-    speed: FlashDurationMode;
-    isAnaglyph: boolean;
-    /** @description Contrast level of the dominant eye [10 to 100] */
-    balance: number;
-    lazyEyeSide: EyeSide;
-    isFlickerEnabled: boolean;
-    isCrowdingEnabled: boolean;
-    isPeripheralEnabled: boolean;
-    isPermanentCrossEnabled: boolean;
-    flankerDistanceCoeff: number;
-}
-
-/**
- * @description Relational database schema representing a completed Synoptophore vergence training session.
- */
-export interface SynoptophoreSession extends SessionCore {
-    /** @description Horizontal deviation angle remaining on session termination in pixels */
-    synopTargetX: number;
-    /** @description Vertical deviation angle remaining on session termination in pixels */
-    synopTargetY: number;
-    /** @description Original starting deviation offset distance in pixels */
-    synopStartDistance: number;
-    /** @description Successful vergence pull or muscular slip outcome */
-    synopOutcome: 'success' | 'slip';
-    speed: number;
-    isAnaglyph: boolean;
-    balance: number;
-    lazyEyeSide: EyeSide;
-    synopFlickerActive: boolean;
-}
-
-/**
- * @description Relational database schema representing a completed Stereopsis RDS training session.
- */
-export interface RdsSession extends SessionCore {
-    score: number;
-    total: number;
-    level: number;
-    isAnaglyph: boolean;
-    balance: number;
-    lazyEyeSide: EyeSide;
-    rdsDotSize: number;
-    rdsDensity: number;
-    /** @description Final disparity threshold achieved on session termination in pixels */
-    rdsDisparity: number;
-}
