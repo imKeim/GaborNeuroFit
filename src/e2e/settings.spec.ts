@@ -391,6 +391,157 @@ test.describe('reactive shell: legacy settings sheet', () => {
         await expect(occlusion).not.toHaveClass(/active/);
     });
 
+    test('binds the synoptophore pills and keeps them after reload', async ({ page }) => {
+        await page.goto('/');
+        await openSheet(page);
+        await page.click('#settings-tab-synop');
+
+        const pullSpeed = activePill(page, 'select-pull-speed', '1500');
+        await pullSpeed.click();
+        await expect(pullSpeed).toHaveClass(/active/);
+        await expect(activePill(page, 'select-pull-speed', '2500')).not.toHaveClass(/active/);
+
+        await activePill(page, 'select-target-type', 'cross-square').click();
+        await expect(activePill(page, 'select-target-type', 'cross-square')).toHaveClass(/active/);
+        await activePill(page, 'select-target-size', '45').click();
+        await expect(activePill(page, 'select-target-size', '45')).toHaveClass(/active/);
+
+        await page.click('#accordion-header-5');
+        await expect(page.locator('#accordion-content-5')).toBeVisible();
+
+        const lazyOff = activePill(page, 'select-synop-lazy-grid', 'false');
+        await lazyOff.click();
+        await expect(lazyOff).toHaveClass(/active/);
+        await activePill(page, 'select-synop-strong-grid', 'true').click();
+        await activePill(page, 'select-synop-flicker', 'true').click();
+
+        // The core normalizes the both-true lock pair: horizontal wins, so the
+        // vertical pill drops back to Off even though it was clicked first.
+        await activePill(page, 'select-synop-lock-y', 'true').click();
+        await expect(activePill(page, 'select-synop-lock-y', 'true')).toHaveClass(/active/);
+        await activePill(page, 'select-synop-lock-x', 'true').click();
+        await expect(activePill(page, 'select-synop-lock-x', 'true')).toHaveClass(/active/);
+        await expect(activePill(page, 'select-synop-lock-y', 'false')).toHaveClass(/active/);
+
+        await page.click('#btn-close-settings');
+        await page.reload();
+        await openSheet(page);
+        await page.click('#settings-tab-synop');
+
+        await expect(activePill(page, 'select-pull-speed', '1500')).toHaveClass(/active/);
+        await expect(activePill(page, 'select-target-type', 'cross-square')).toHaveClass(/active/);
+        await expect(activePill(page, 'select-target-size', '45')).toHaveClass(/active/);
+
+        await page.click('#accordion-header-5');
+        await expect(activePill(page, 'select-synop-lazy-grid', 'false')).toHaveClass(/active/);
+        await expect(activePill(page, 'select-synop-strong-grid', 'true')).toHaveClass(/active/);
+        await expect(activePill(page, 'select-synop-flicker', 'true')).toHaveClass(/active/);
+        await expect(activePill(page, 'select-synop-lock-x', 'true')).toHaveClass(/active/);
+        await expect(activePill(page, 'select-synop-lock-y', 'false')).toHaveClass(/active/);
+    });
+
+    test('binds the stereogram pills and keeps them after reload', async ({ page }) => {
+        await page.goto('/');
+        await openSheet(page);
+        await page.click('#settings-tab-rds');
+
+        await activePill(page, 'select-rds-start-disparity', '2').click();
+        await expect(activePill(page, 'select-rds-start-disparity', '2')).toHaveClass(/active/);
+        await activePill(page, 'select-rds-dot-size', '6').click();
+        await expect(activePill(page, 'select-rds-dot-size', '6')).toHaveClass(/active/);
+        await activePill(page, 'select-rds-density', '0.65').click();
+        await expect(activePill(page, 'select-rds-density', '0.65')).toHaveClass(/active/);
+        await activePill(page, 'select-rds-autonext', 'false').click();
+        await expect(activePill(page, 'select-rds-autonext', 'false')).toHaveClass(/active/);
+
+        await page.click('#accordion-header-6');
+        await expect(page.locator('#accordion-content-6')).toBeVisible();
+        await activePill(page, 'select-rds-permanent-cross', 'false').click();
+        await expect(activePill(page, 'select-rds-permanent-cross', 'false')).toHaveClass(/active/);
+        await activePill(page, 'select-rds-dynamic', 'false').click();
+        await expect(activePill(page, 'select-rds-dynamic', 'false')).toHaveClass(/active/);
+
+        await page.click('#btn-close-settings');
+        await page.reload();
+        await openSheet(page);
+        await page.click('#settings-tab-rds');
+
+        await expect(activePill(page, 'select-rds-start-disparity', '2')).toHaveClass(/active/);
+        await expect(activePill(page, 'select-rds-dot-size', '6')).toHaveClass(/active/);
+        await expect(activePill(page, 'select-rds-density', '0.65')).toHaveClass(/active/);
+        await expect(activePill(page, 'select-rds-autonext', 'false')).toHaveClass(/active/);
+
+        await page.click('#accordion-header-6');
+        await expect(activePill(page, 'select-rds-permanent-cross', 'false')).toHaveClass(/active/);
+        await expect(activePill(page, 'select-rds-dynamic', 'false')).toHaveClass(/active/);
+    });
+
+    test('dims and disables the floating-speed row until floating is on', async ({ page }) => {
+        await page.goto('/');
+        await openSheet(page);
+        await page.click('#settings-tab-rds');
+        await page.click('#accordion-header-6');
+
+        const row = page.locator('#row-rds-floating-speed');
+        const group = page.locator('#select-rds-float-speed');
+        const slow = page.locator('#select-rds-float-speed .pill-btn[data-value="slow"]');
+        const floatingOn = activePill(page, 'select-rds-floating', 'true');
+        const floatingOff = activePill(page, 'select-rds-floating', 'false');
+
+        // `main:src/controller/settings.ts:354 → disableRow`: dimmed and inert, not
+        // removed, exactly like the crowding rows of Task 4.
+        await expect(row).toBeVisible();
+        await expect(row).toHaveCSS('opacity', '0.5');
+        await expect(group).toHaveCSS('pointer-events', 'none');
+        await expect(slow).toBeDisabled();
+
+        await floatingOn.click();
+        await expect(floatingOn).toHaveClass(/active/);
+        await expect(row).toHaveCSS('opacity', '1');
+        await expect(group).toHaveCSS('pointer-events', 'auto');
+        await expect(slow).toBeEnabled();
+
+        await slow.click();
+        await expect(slow).toHaveClass(/active/);
+
+        await floatingOff.click();
+        await expect(floatingOff).toHaveClass(/active/);
+        await expect(row).toHaveCSS('opacity', '0.5');
+        await expect(group).toHaveCSS('pointer-events', 'none');
+        await expect(slow).toBeDisabled();
+        // The chosen speed survives the dimming, it is only unreachable.
+        await expect(slow).toHaveClass(/active/);
+    });
+
+    test('keeps RDS vertical randomization and floating mutually exclusive', async ({ page }) => {
+        await page.goto('/');
+        await openSheet(page);
+        await page.click('#settings-tab-rds');
+        await page.click('#accordion-header-6');
+
+        const randomizeOn = activePill(page, 'select-rds-randomize-vertical', 'true');
+        const randomizeOff = activePill(page, 'select-rds-randomize-vertical', 'false');
+        const floatingOn = activePill(page, 'select-rds-floating', 'true');
+        const floatingOff = activePill(page, 'select-rds-floating', 'false');
+        const row = page.locator('#row-rds-floating-speed');
+
+        await randomizeOn.click();
+        await expect(randomizeOn).toHaveClass(/active/);
+        await expect(floatingOff).toHaveClass(/active/);
+        await expect(row).toHaveCSS('opacity', '0.5');
+
+        await floatingOn.click();
+        await expect(floatingOn).toHaveClass(/active/);
+        await expect(randomizeOff).toHaveClass(/active/);
+        await expect(randomizeOn).not.toHaveClass(/active/);
+        await expect(row).toHaveCSS('opacity', '1');
+
+        await randomizeOn.click();
+        await expect(randomizeOn).toHaveClass(/active/);
+        await expect(floatingOff).toHaveClass(/active/);
+        await expect(row).toHaveCSS('opacity', '0.5');
+    });
+
     test('switches the modality from the tabs and keeps it after reload', async ({ page }) => {
         await page.goto('/');
         await openSheet(page);
