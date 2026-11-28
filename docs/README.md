@@ -13,6 +13,9 @@
 | [04-ui-map.md](04-ui-map.md) | Экран → компонент → состояние → действие |
 | [design/2026-11-28-refactor-design.md](design/2026-11-28-refactor-design.md) | Проект рефакторинга (spec), включая принятые ADR |
 | [plan/refactor-plan.md](plan/refactor-plan.md) | План реализации по задачам с тестами и критериями |
+| [design/2026-11-28-legacy-skin.md](design/2026-11-28-legacy-skin.md) | Возврат внешнего вида `main@a77e82e` и решения о паритете |
+| [plan/2026-11-28-legacy-skin-plan.md](plan/2026-11-28-legacy-skin-plan.md) | План возврата вида по задачам; ворота DOM и скриншотов |
+| [research/2026-11-28-skin-parity.md](research/2026-11-28-skin-parity.md) | Приёмка паритета: 16 состояний, DOM и пиксели, остаток расхождений |
 | [decisions/](decisions/) | ADR: почему принято именно такое решение |
 | [research/2026-11-28-live-audit.md](research/2026-11-28-live-audit.md) | Как приложение проверялось вживую, что найдено |
 | [research/baseline/](research/baseline/) | Эталонные скриншоты и вывод проверок до рефакторинга |
@@ -29,6 +32,7 @@
 
 ## Статус
 
+- 2026-11-29: старый вид `main@a77e82e` восстановлен на новом ядре. Паритет: 16 состояний, DOM и пиксели — 0 необъяснённых расхождений, кроме данных сессии в `completed` (решение 9). Отчёт — `research/2026-11-28-skin-parity.md`. 207 unit-тестов, 56 E2E на Chromium.
 - 2026-11-28: реактивный Vue-шелл включён по умолчанию; legacy DOM-слой (`app.ts`, `store.ts`, `controller/*`, `ui/*`, старые сторы) удалён. Режим тренировки сохраняется в настройках. 152 unit-теста, 14 E2E.
 
 

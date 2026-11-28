@@ -425,13 +425,13 @@ rds:                 trigger 'rdsRandomizeVertical' && randomizeVertical → flo
 
 **Шаги:**
 
-- [ ] **Шаг 1.** Удалить баннер завершения, `#shell-rotate`, `#shell-root`, `data-feedback` и прочие новые идентификаторы; завершение показывается как в `main` (`Reset Session` + `victory-pulse`).
-- [ ] **Шаг 1a.** Портал диалогов: фокус-ловушка Tab внутри открытого диалога и `aria-hidden="true"` на `#app-wrapper` с возвратом при закрытии, как в `main:src/ui/modal.ts`. Закрытие — фейд `modal-open` 300 мс и возврат фокуса на кнопку-триггер. Общий механизм для всех модалок, не по одному компоненту; единственный владелец `body.modal-is-open`.
-- [ ] **Шаг 1b.** Все модалки присутствуют в DOM постоянно, как в `main`, в порядке `settings`, `alert`, `confirm`, `info`, `stats`; служебный `div.shell-layer` удаляется, клик по фону ничего не закрывает (в `main` его нет). Открытие меняет только класс `modal-open`, закрытие — фейд, без размонтирования. Компоненты получают `open` и watch на него (фокус, прокрутка, twemoji), вместо монтирования по требованию.
-- [ ] **Шаг 2.** `grep`-проверка: `#shell-` в `src` и `styles.css` отсутствует; `npm run audit:css` — код 0 (14 модулей совпадают с `a77e82e:styles.css`, в `src/ui` нет ни одного `<style>`).
-- [ ] **Шаг 3.** Полный прогон: `npm run type-check`, `npx vitest run`, `npx playwright test`, `npm run build`.
-- [ ] **Шаг 3a.** `diff.mjs`: в полном прогоне (без `--scope`) состояние, снятое только с одной стороны, — ошибка с ненулевым кодом, а не `note` (R17); при `--scope` поведение прежнее.
-- [ ] **Шаг 4.** Снять все состояния: `capture.mjs --states all --out docs/research/skin/cur`; `diff.mjs --ref docs/research/skin/ref --cur docs/research/skin/cur` → 0 необъяснённых расхождений по всему `body` (без `<script>`); `--scope` здесь не используется: модалки уже перенесены в задачах 3–8. Единственное разрешённое расхождение — данные сессии в `completed` (счёт, этап, скорость): кадр вне полосы счёта обязан совпасть попиксельно, DOM — кроме `data-level` (решение 9 дизайна).
-- [ ] **Шаг 5.** Написать отчёт `docs/research/2026-11-28-skin-parity.md`: таблица экранов, результат сравнения, остаток расхождений с причиной (например, другие тестовые данные).
-- [ ] **Шаг 6.** Обновить `docs/todo.md`, `docs/changelog.md`, `docs/README.md`.
-- [ ] **Шаг 7.** Коммиты: `refactor(ui): drop the redesigned shell leftovers` и `docs: record the skin parity report`.
+- [x] **Шаг 1.** Удалить баннер завершения, `#shell-rotate`, `#shell-root`, `data-feedback` и прочие новые идентификаторы; завершение показывается как в `main` (`Reset Session` + `victory-pulse`).
+- [x] **Шаг 1a.** Портал диалогов: фокус-ловушка Tab внутри открытого диалога и `aria-hidden="true"` на `#app-wrapper` с возвратом при закрытии, как в `main:src/ui/modal.ts`. Закрытие — фейд `modal-open` 300 мс и возврат фокуса на кнопку-триггер. Общий механизм для всех модалок, не по одному компоненту; единственный владелец `body.modal-is-open`.
+- [x] **Шаг 1b.** Все модалки присутствуют в DOM постоянно, как в `main`, в порядке `settings`, `alert`, `confirm`, `info`, `stats`; служебный `div.shell-layer` удаляется, клик по фону ничего не закрывает (в `main` его нет). Открытие меняет только класс `modal-open`, закрытие — фейд, без размонтирования. Компоненты получают `open` и watch на него (фокус, прокрутка, twemoji), вместо монтирования по требованию.
+- [x] **Шаг 2.** `grep`-проверка: `#shell-` в `src` и `styles.css` отсутствует; `npm run audit:css` — код 0 (14 модулей совпадают с `a77e82e:styles.css`, в `src/ui` нет ни одного `<style>`).
+- [x] **Шаг 3.** Полный прогон: `npm run type-check`, `npx vitest run`, `npx playwright test`, `npm run build`.
+- [x] **Шаг 3a.** `diff.mjs`: в полном прогоне (без `--scope`) состояние, снятое только с одной стороны, — ошибка с ненулевым кодом, а не `note` (R17); при `--scope` поведение прежнее.
+- [x] **Шаг 4.** Снять все состояния: `capture.mjs --states all --out docs/research/skin/cur`; `diff.mjs --ref docs/research/skin/ref --cur docs/research/skin/cur` → 0 необъяснённых расхождений по всему `body` (без `<script>`); `--scope` здесь не используется: модалки уже перенесены в задачах 3–8. Единственное разрешённое расхождение — данные сессии в `completed` (счёт, этап, скорость): кадр вне полосы счёта обязан совпасть попиксельно, DOM — кроме `data-level` (решение 9 дизайна).
+- [x] **Шаг 5.** Написать отчёт `docs/research/2026-11-28-skin-parity.md`: таблица экранов, результат сравнения, остаток расхождений с причиной (например, другие тестовые данные).
+- [x] **Шаг 6.** Обновить `docs/todo.md`, `docs/changelog.md`, `docs/README.md`.
+- [x] **Шаг 7.** Коммиты: `refactor(ui): drop the redesigned shell leftovers` и `docs: record the skin parity report`.
