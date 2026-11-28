@@ -71,6 +71,8 @@ interface ModeDriver {
 export interface SessionFacade {
     mode: Ref<AppMode>;
     snapshot: ComputedRef<SessionSnapshot>;
+    /** Level carried by `#container[data-level]` (`main:src/ui/view-controller.ts:161`). */
+    containerLevel: ComputedRef<number>;
     hud: ComputedRef<HudModel>;
     settings: Ref<SettingsV2>;
     overlay: ComputedRef<'settings' | 'stats' | 'info' | null>;
@@ -282,6 +284,14 @@ function createFacade(): SessionFacade {
             autoAdvancePending: gaborPhase.value === 'advancing',
         };
     });
+
+    /**
+     * `main:src/ui/view-controller.ts:161` writes the level on every state update:
+     * the RDS level in RDS, the Gabor level everywhere else — including the
+     * synoptophore, whose own engine has no level at all. It is a shell attribute,
+     * not part of the session snapshot, so it is derived here from the two refs.
+     */
+    const containerLevel = computed(() => (mode.value === 'rds' ? rdsLevel.value : gaborLevel.value));
 
     const hud = computed<HudModel>(() => {
         const sessionScore = mode.value === 'rds' ? rdsScore.value : mode.value === 'gabor' ? gaborScore.value : 0;
@@ -1248,6 +1258,7 @@ function createFacade(): SessionFacade {
         mode,
         snapshot,
         hud,
+        containerLevel,
         settings,
         overlay: computed(() => ui.overlay),
         hintKey,

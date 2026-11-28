@@ -65,6 +65,11 @@ test.describe('reactive shell: stereopsis and vergence', () => {
         await page.goto('/?mode=synoptophore');
 
         await expect(container(page)).toHaveAttribute('data-app-mode', 'synoptophore');
+        // The synoptophore keeps the Gabor level on the container even though its own
+        // engine has none, and it never invents the warning attribute: a session that
+        // boots straight into it has no `data-warning-active` at all.
+        await expect(container(page)).toHaveAttribute('data-level', '1');
+        expect(await page.locator('#score-text').getAttribute('data-warning-active')).toBeNull();
         await expect(start(page)).toHaveText(/Start Alignment/);
 
         await clickStart(page);

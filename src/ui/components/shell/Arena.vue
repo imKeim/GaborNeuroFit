@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useSession } from '../../../app/useSession'
 
 const session = useSession()
-const { snapshot, hud, settings, fusionTestActive, feedback } = session
+const { snapshot, hud, settings, fusionTestActive, feedback, containerLevel } = session
 const { t } = useI18n()
 
 const gaborCanvas = ref<HTMLCanvasElement | null>(null)
@@ -158,7 +158,7 @@ onBeforeUnmount(() => {
       :data-app-mode="snapshot.mode"
       :data-paused="String(snapshot.paused)"
       :data-curtain-active="String(snapshot.curtainActive)"
-      :data-level="String(snapshot.level)"
+      :data-level="String(containerLevel)"
       :data-synop-state="synopState"
       :data-session-completed="String(snapshot.sessionCompleted)"
       :data-start-disabled="String(startDisabledMirror)"

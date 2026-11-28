@@ -15,21 +15,28 @@ const isRds = computed(() => snapshot.value.mode === 'rds')
 const isSynop = computed(() => snapshot.value.mode === 'synoptophore')
 
 /**
- * Anti-cheat warning of the synoptophore. The reference writes
- * `data-warning-active="true"` for the three seconds it is displayed and leaves a
- * plain `"false"` behind; a freshly booted synoptophore session has no attribute
- * at all, so the value is only invented once the scoreboard has something to say.
+ * Anti-cheat warning of the synoptophore. `main` never clears
+ * `#score-text[data-warning-active]`: the Gabor and RDS boards write `"false"` on
+ * every render, the synoptophore writes `"true"` while the warning is up and
+ * `"false"` once its three-second timer expires, and any later synoptophore render
+ * leaves the attribute alone. A session booted straight into the synoptophore
+ * therefore carries no attribute at all. That is a history, not a derivation, so it
+ * is kept in a ref and only the two events that write it in the reference touch it.
  */
-const warningKey = computed(() => warning.value)
-const warningActive = computed(() => warningKey.value !== null)
-const warningReleased = ref(false)
-watch(warning, (value) => {
-  if (value === null) warningReleased.value = true
-})
-const warningAttribute = computed(() => {
-  if (warningActive.value) return 'true'
-  if (isSynop.value && !warningReleased.value) return undefined
-  return 'false'
+const warningActive = computed(() => warning.value !== null)
+const warningAttribute = ref<'true' | 'false' | undefined>(undefined)
+
+watch(
+  () => snapshot.value.mode,
+  (mode) => {
+    if (mode !== 'synoptophore') warningAttribute.value = 'false'
+  },
+  { immediate: true }
+)
+
+watch(warning, (value, previous) => {
+  if (value !== null) warningAttribute.value = 'true'
+  else if (previous !== null) warningAttribute.value = 'false'
 })
 
 const level = computed(() => snapshot.value.level)
@@ -69,7 +76,7 @@ const progressWidth = computed(() => {
   <!-- Section: Live Telemetry Board -->
   <section id="score-board" aria-live="polite" aria-atomic="true">
     <div id="score-text" :data-warning-active="warningAttribute">
-      <span v-if="warningActive" style="color: #f59e0b; font-weight: bold;">{{ t(warningKey!) }}</span>
+      <span v-if="warningActive" style="color: #f59e0b; font-weight: bold;">{{ t(warning!) }}</span>
       <template v-else-if="isSynop">{{ t('lblPrismDeviation') }}</template>
       <template v-else>{{ t('correctLabel') }}: <strong>{{ snapshot.score }}</strong> / {{ t('totalLabel') }}: <strong>{{ snapshot.total }}</strong></template>
     </div>

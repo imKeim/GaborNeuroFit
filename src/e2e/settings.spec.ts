@@ -562,6 +562,29 @@ test.describe('reactive shell: legacy settings sheet', () => {
         await expect(row).toHaveCSS('opacity', '0.5');
     });
 
+    test('keeps the container attributes across a switch to the synoptophore', async ({ page }) => {
+        // A level that is not the default proves the attribute carries the live
+        // Gabor level instead of a constant.
+        await page.addInitScript(() => {
+            localStorage.setItem('gnf.settings.v2', JSON.stringify({ version: 2, gabor: { startLevel: 3 } }));
+        });
+        await page.goto('/');
+
+        await expect(page.locator('#container')).toHaveAttribute('data-level', '3');
+        await expect(page.locator('#score-text')).toHaveAttribute('data-warning-active', 'false');
+
+        await openSheet(page);
+        await page.click('#settings-tab-synop');
+        await expect(page.locator('#container')).toHaveAttribute('data-app-mode', 'synoptophore');
+
+        // `main:src/ui/view-controller.ts:161` writes the RDS level in RDS and the
+        // Gabor level everywhere else, so the synoptophore keeps the Gabor value...
+        await expect(page.locator('#container')).toHaveAttribute('data-level', '3');
+        // ...and its scoreboard never touches the warning attribute, so the "false"
+        // written by the Gabor board survives the switch.
+        await expect(page.locator('#score-text')).toHaveAttribute('data-warning-active', 'false');
+    });
+
     test('switches the modality from the tabs and keeps it after reload', async ({ page }) => {
         await page.goto('/');
         await openSheet(page);
