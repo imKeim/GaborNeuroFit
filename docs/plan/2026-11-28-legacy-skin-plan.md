@@ -298,6 +298,27 @@ rds:                 trigger 'rdsRandomizeVertical' && randomizeVertical → flo
 
 ---
 
+### Задача 6b: Атрибуты контейнера, переживающие смену режима
+
+В `main` DOM статичен: `view-controller` пишет `#container[data-level]`, а счётчик габора/RDS пишет `#score-text[data-warning-active="false"]`. После переключения в синоптофор атрибуты остаются — поэтому эталоны `settings-synop` и `calibration` несут `data-level="1"` и `data-warning-active="false"` от габорного запуска. Наш реактивный шелл в синоптофоре разрешает их в `undefined` и снимает, давая две лишние строки в полном диффе.
+
+**Файлы:** `src/app/useSession.ts` (селектор уровня и «последний» атрибут предупреждения), `src/ui/components/shell/Arena.vue`, `src/ui/components/shell/ScoreBoard.vue`, e2e настроек/калибровки.
+
+**Правила:**
+- `#container[data-level]` = `rdsLevel` в RDS, иначе `gaborLevel` (включая синоптофор) — как `main:src/ui/view-controller.ts:161`.
+- `#score-text[data-warning-active]`: `"true"` пока предупреждение активно; `"false"` при каждой отрисовке счётчика габора/RDS; в синоптофоре без предупреждения значение не трогается (если габор/RDS ещё не рисовались — атрибута нет). Это воспроизводит историю, а не «всегда false».
+
+**Шаги:**
+
+- [ ] **Шаг 1.** E2E RED: загрузка в габоре → переключение в синоптофор → `#container[data-level="1"]`, `#score-text[data-warning-active="false"]`.
+- [ ] **Шаг 2.** Реализовать селектор уровня и сохранение атрибута; тесты зелёные.
+- [ ] **Шаг 3.** Проверка: `capture settings-synop,calibration` + полный `diff` — эти две строки исчезли; пиксели 0; `npm run audit:css`.
+- [ ] **Шаг 4.** Коммит: `fix(ui): keep container attributes across mode switches`.
+
+**Границы:** атрибуты — контракт CSS `main`; значения берутся из существующих ref'ов, новые клинические вычисления не вводятся.
+
+---
+
 ### Задача 7: Дашборд
 
 **Файлы:**
