@@ -43,6 +43,7 @@ onBeforeUnmount(() => {
     :data-phase="snapshot.phase"
     :data-total="snapshot.total"
     :data-paused="snapshot.paused"
+    :data-mode="snapshot.mode"
   >
     <TopBar />
 

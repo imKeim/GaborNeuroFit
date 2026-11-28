@@ -22,6 +22,7 @@ const { t } = useI18n()
 
     <div class="dock__row">
       <button
+        v-if="hud.left.visible"
         id="shell-left"
         type="button"
         class="dock__action"
@@ -32,6 +33,18 @@ const { t } = useI18n()
         <span class="dock__label">{{ t('leftBtn') }}</span>
       </button>
       <button
+        v-if="hud.reset.visible"
+        id="shell-reset"
+        type="button"
+        class="dock__action"
+        :disabled="hud.reset.disabled"
+        @click="session.resetTarget()"
+      >
+        <span class="dock__arrow">🔄</span>
+        <span class="dock__label">{{ t('resetBtn') }}</span>
+      </button>
+      <button
+        v-if="hud.right.visible"
         id="shell-right"
         type="button"
         class="dock__action"
@@ -72,7 +85,7 @@ const { t } = useI18n()
 
 .dock__row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
   gap: 8px;
 }
 

@@ -9,20 +9,28 @@ const { snapshot, settings } = session
 
 const gaborCanvas = ref<HTMLCanvasElement | null>(null)
 const overlayCanvas = ref<HTMLCanvasElement | null>(null)
+const dragging = ref(false)
+const didDrag = ref(false)
+let dragOriginX = 0
+let dragOriginY = 0
 
 const crossSize = computed(() => {
   const sizes: Record<number, number> = { 1: 36, 2: 28, 3: 22, 4: 16, 5: 12 }
-  return sizes[snapshot.value.level] ?? 36
+  const level = snapshot.value.mode === 'gabor' ? snapshot.value.level : 1
+  return sizes[level] ?? 36
 })
 
 const crossState = computed(() => {
   const s = snapshot.value
+  if (s.mode !== 'gabor') return s.mode === 'rds' && s.phase !== 'idle' ? 'white-halo' : 'visible'
   if (s.sessionCompleted || s.paused) return 'dimmed'
   const stimulusVisible =
     s.phase === 'exposing' || (s.phase === 'awaiting' && (settings.value.gabor.static || settings.value.gabor.flicker))
   if (!stimulusVisible) return 'visible'
   return settings.value.gabor.permanentCross ? 'dimmed' : 'hidden'
 })
+
+const canDrag = computed(() => snapshot.value.mode === 'synoptophore' && snapshot.value.phase === 'aligning')
 
 function attach(): void {
   const gabor = gaborCanvas.value
@@ -35,6 +43,41 @@ function attach(): void {
 
 function onResize(): void {
   session.resize()
+}
+
+function onPointerDown(event: PointerEvent): void {
+  if (!canDrag.value) return
+  dragging.value = true
+  didDrag.value = false
+  dragOriginX = event.clientX
+  dragOriginY = event.clientY
+  session.beginDrag()
+  ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
+}
+
+function onPointerMove(event: PointerEvent): void {
+  if (!dragging.value) return
+  const element = event.currentTarget as HTMLElement
+  const ratio = 256 / Math.max(1, element.clientWidth)
+  const dx = Math.round((event.clientX - dragOriginX) * ratio)
+  const dy = Math.round((event.clientY - dragOriginY) * ratio)
+  if (Math.abs(dx) > 1 || Math.abs(dy) > 1) didDrag.value = true
+  session.dragTo(dx, dy)
+}
+
+function onPointerUp(): void {
+  if (!dragging.value) return
+  dragging.value = false
+  session.endDrag()
+}
+
+function onArenaClick(): void {
+  if (didDrag.value) {
+    didDrag.value = false
+    return
+  }
+  if (canDrag.value) return
+  session.primary()
 }
 
 onMounted(() => {
@@ -54,7 +97,11 @@ onBeforeUnmount(() => {
     class="arena"
     role="application"
     aria-label="Visual stimulation arena"
-    @click="session.primary()"
+    @click="onArenaClick"
+    @pointerdown="onPointerDown"
+    @pointermove="onPointerMove"
+    @pointerup="onPointerUp"
+    @pointercancel="onPointerUp"
   >
     <canvas ref="gaborCanvas" class="arena__canvas" width="256" height="256" aria-hidden="true"></canvas>
     <canvas ref="overlayCanvas" class="arena__canvas" width="256" height="256" aria-hidden="true"></canvas>
@@ -99,4 +146,3 @@ onBeforeUnmount(() => {
   pointer-events: none;
 }
 </style>
-

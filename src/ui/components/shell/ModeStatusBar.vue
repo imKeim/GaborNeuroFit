@@ -8,14 +8,28 @@ const { snapshot, settings } = session
 const { t } = useI18n()
 
 const modeLabel = computed(() => {
-  const preset = settings.value.gabor.preset
-  const key = `lblCompactPreset${preset.charAt(0).toUpperCase()}${preset.slice(1)}`
-  return t(key) || preset
+  if (snapshot.value.mode === 'gabor') {
+    const preset = settings.value.gabor.preset
+    const key = `lblCompactPreset${preset.charAt(0).toUpperCase()}${preset.slice(1)}`
+    return t(key) || preset
+  }
+  return snapshot.value.mode === 'rds'
+    ? t('lblCompactPresetRds')
+    : t('lblCompactPresetSynoptophore')
 })
 
-const speedLabel = computed(() =>
-  t('statusBarUnitSeconds', { seconds: snapshot.value.flashDurationMs })
-)
+const speedLabel = computed(() => {
+  if (snapshot.value.mode === 'gabor') {
+    return t('statusBarUnitSeconds', { seconds: snapshot.value.flashDurationMs })
+  }
+  if (snapshot.value.mode === 'rds') {
+    return t('statusBarRdsSpeed', {
+      size: settings.value.rds.dotSize,
+      density: Math.round(settings.value.rds.density * 100),
+    })
+  }
+  return t('statusBarSynopSpeed', { seconds: (settings.value.synop.pullSpeed / 1000).toFixed(1) })
+})
 </script>
 
 <template>
@@ -40,4 +54,3 @@ const speedLabel = computed(() =>
   font-weight: 700;
 }
 </style>
-

@@ -1,11 +1,11 @@
 /**
  * @file useSession.ts
- * @description Composition root of the new shell. It owns the settings tree, one
- * machine runtime, the session counters and the adaptation of machine effects to
- * the audio / render / repository ports.
+ * @description Composition root of the reactive shell. Owns the settings tree, one
+ * machine runtime per modality, the session counters and the adaptation of machine
+ * effects to the audio / render / repository ports.
  *
- * The interface never mutates clinical state directly: it calls `primary`, `answer`
- * and the system actions below, exactly like a controller would.
+ * The interface never mutates clinical state directly: it calls `primary`, `answer`,
+ * `moveTarget` and the system actions below, exactly like a controller would.
  *
  * @copyright (C) 2026 Pavel Korotkov
  * @license GNU GPL v3
@@ -17,20 +17,28 @@ import { SettingsRepository } from '../core/settings/settings-repository';
 import { createLocalStorageAdapter } from '../adapters/storage.local.adapter';
 import type { SettingsV2 } from '../core/settings/schema';
 import { gaborMachine, type GaborContext, type GaborEvent } from '../core/fsm/gabor.machine';
+import { rdsMachine, type RdsContext, type RdsEvent } from '../core/fsm/rds.machine';
+import { synopMachine, type SynopContext, type SynopEvent } from '../core/fsm/synop.machine';
 import { SessionRuntime } from '../core/session/session-runtime';
 import type { Effect } from '../core/fsm/effects';
 import { browserClock } from '../adapters/clock.browser.adapter';
 import { applyGaborTrial, flashDurationMs, minContrastFor } from '../core/psychometrics/gabor-staircase';
+import { applyRdsTrial, levelFromDisparity } from '../core/psychometrics/rds-staircase';
 import { createGaborStimulus } from '../core/psychometrics/gabor-stimulus';
 import { buildHudModel, type HudModel } from '../core/hud/hud-model';
 import { createRenderAdapter } from '../adapters/canvas/render.adapter';
 import { createAudioAdapter } from '../adapters/audio.adapter';
 import { createRepositoryAdapter } from '../adapters/repository.adapter';
-import type { GaborPhase, SessionSnapshot } from '../core/types/runtime';
+import type { AppMode, EyeSide } from '../core/types/clinical';
+import type { GaborPhase, RdsPhase, SessionSnapshot, SynopPhase } from '../core/types/runtime';
 
 const FLICKER_FREQUENCY = 0.062831853;
 const FLICKER_STEP = 0.0072;
+const RDS_NOISE_INTERVAL = 55;
 const MILESTONE_STREAK = 12;
+const TARGET_LIMIT = 50;
+
+type AnyEvent = GaborEvent | RdsEvent | SynopEvent;
 
 export interface ArenaElements {
     gabor: HTMLCanvasElement;
@@ -38,7 +46,15 @@ export interface ArenaElements {
     overlayCtx: CanvasRenderingContext2D;
 }
 
+interface ModeDriver {
+    dispatch(event: AnyEvent): void;
+    pause(): void;
+    resume(): void;
+    dispose(): void;
+}
+
 export interface SessionFacade {
+    mode: Ref<AppMode>;
     snapshot: ComputedRef<SessionSnapshot>;
     hud: ComputedRef<HudModel>;
     settings: Ref<SettingsV2>;
@@ -46,8 +62,14 @@ export interface SessionFacade {
     hintKey: Ref<string | null>;
     attachArena(elements: ArenaElements): void;
     detachArena(): void;
+    setMode(mode: AppMode): void;
     primary(): void;
     answer(direction: 'left' | 'right'): void;
+    moveTarget(dx: number, dy: number): void;
+    beginDrag(): void;
+    dragTo(dx: number, dy: number): void;
+    endDrag(): void;
+    resetTarget(): void;
     togglePause(): void;
     toggleMute(): void;
     openOverlay(name: 'settings' | 'stats' | 'info'): void;
@@ -63,6 +85,12 @@ export function useSession(): SessionFacade {
     return facade;
 }
 
+function readInitialMode(): AppMode {
+    const requested = new URLSearchParams(globalThis.location?.search ?? '').get('mode');
+    if (requested === 'rds' || requested === 'synoptophore') return requested;
+    return 'gabor';
+}
+
 function createFacade(): SessionFacade {
     const ui = useShellUi();
 
@@ -73,6 +101,59 @@ function createFacade(): SessionFacade {
     const repository = createRepositoryAdapter();
     const arena = shallowRef<ArenaElements | null>(null);
 
+    const mode = ref<AppMode>(readInitialMode());
+    const paused = ref(false);
+    const completed = ref(false);
+    const hintKey = ref<string | null>(null);
+    const milestone = ref<'none' | 'mastered' | 'limit'>('none');
+
+    // --- Gabor ---
+    const gaborPhase = ref<GaborPhase>('idle');
+    const gaborScore = ref(0);
+    const gaborTotal = ref(0);
+    const gaborStreak = ref(0);
+    const gaborStaircaseStreak = ref(0);
+    const gaborContrast = ref(0.5);
+    const gaborLevel = ref(settings.value.gabor.startLevel);
+    const gaborHistory = ref<number[]>([]);
+    const angleDeg = ref(0);
+    const frequency = ref(0.08);
+    const sigma = ref(40);
+    const aspectRatio = ref(1);
+    const offsetX = ref(0);
+    const offsetY = ref(0);
+
+    // --- RDS ---
+    const rdsPhase = ref<RdsPhase>('idle');
+    const rdsScore = ref(0);
+    const rdsTotal = ref(0);
+    const rdsStreak = ref(0);
+    const rdsStaircaseStreak = ref(0);
+    const rdsDisparity = ref(settings.value.rds.startDisparity);
+    const rdsLevel = ref<number>(levelFromDisparity(settings.value.rds.startDisparity));
+    const rdsTargetSide = ref<EyeSide>('left');
+    const rdsTargetY = ref(0);
+    const rdsDriftX = ref(0);
+    const rdsDriftY = ref(0);
+    const rdsHistory = ref<number[]>([]);
+
+    // --- Synoptophore ---
+    const synopPhase = ref<SynopPhase>('idle');
+    const synopScore = ref(0);
+    const synopTargetX = ref(0);
+    const synopTargetY = ref(0);
+    const synopPullStart = ref(0);
+    let synopOutcome: 'success' | 'slip' = 'slip';
+    let dragStartX = 0;
+    let dragStartY = 0;
+
+    let reuseStimulus = false;
+    let frameHandle = 0;
+    let loopStart = 0;
+    let flankerPhase = 0;
+    let rdsNoiseAt = 0;
+    let driver: ModeDriver | null = null;
+
     const renderPort = () =>
         createRenderAdapter({
             gaborCanvas: arena.value?.gabor ?? null,
@@ -81,86 +162,181 @@ function createFacade(): SessionFacade {
             settings: () => settings.value,
         });
 
-    const phase = ref<GaborPhase>('idle');
-    const paused = ref(false);
-    const completed = ref(false);
-    const score = ref(0);
-    const total = ref(0);
-    const streak = ref(0);
-    const staircaseStreak = ref(0);
-    const contrast = ref(0.5);
-    const level = ref(settings.value.gabor.startLevel);
-    const history = ref<number[]>([]);
-    const hintKey = ref<string | null>(null);
-    const milestone = ref<'none' | 'mastered' | 'limit'>('none');
-
-    const angleDeg = ref(0);
-    const frequency = ref(0.08);
-    const sigma = ref(40);
-    const aspectRatio = ref(1);
-    const offsetX = ref(0);
-    const offsetY = ref(0);
-
-    let reuseStimulus = false;
-    let frameHandle = 0;
-    let loopStart = 0;
-    let flankerPhase = 0;
-
     const isStatic = computed(() => settings.value.gabor.static || settings.value.gabor.flicker);
+    const flashMs = computed(() => flashDurationMs(settings.value.gabor.flashDuration, gaborLevel.value));
+    const synopDistance = computed(() => Math.hypot(synopTargetX.value, synopTargetY.value));
 
-    const flashMs = computed(() => flashDurationMs(settings.value.gabor.flashDuration, level.value));
+    const activePhase = computed<GaborPhase | RdsPhase | SynopPhase>(() => {
+        if (mode.value === 'rds') return rdsPhase.value;
+        if (mode.value === 'synoptophore') return synopPhase.value;
+        return gaborPhase.value;
+    });
 
-    const snapshot = computed<SessionSnapshot>(() => ({
-        mode: 'gabor',
-        phase: phase.value,
-        paused: paused.value,
-        curtainActive: phase.value === 'idle' || phase.value === 'completed',
-        sessionCompleted: completed.value,
-        fusionTestActive: false,
-        score: score.value,
-        total: total.value,
-        streak: streak.value,
-        staircaseStreak: staircaseStreak.value,
-        contrast: contrast.value,
-        level: level.value,
-        history: history.value,
-        angleDeg: angleDeg.value,
-        flashDurationMs: flashMs.value,
-        autoAdvancePending: phase.value === 'advancing',
-    }));
+    const snapshot = computed<SessionSnapshot>(() => {
+        const base = {
+            paused: paused.value,
+            curtainActive: activePhase.value === 'idle' || activePhase.value === 'completed',
+            sessionCompleted: completed.value,
+            fusionTestActive: false,
+        };
 
-    const hud = computed<HudModel>(() =>
-        buildHudModel({
+        if (mode.value === 'rds') {
+            return {
+                ...base,
+                mode: 'rds',
+                phase: rdsPhase.value,
+                score: rdsScore.value,
+                total: rdsTotal.value,
+                streak: rdsStreak.value,
+                staircaseStreak: rdsStaircaseStreak.value,
+                disparity: rdsDisparity.value,
+                level: rdsLevel.value,
+                targetSide: rdsTargetSide.value,
+                targetY: rdsTargetY.value,
+                driftX: rdsDriftX.value,
+                driftY: rdsDriftY.value,
+                history: rdsHistory.value,
+                autoAdvancePending: rdsPhase.value === 'advancing',
+            };
+        }
+
+        if (mode.value === 'synoptophore') {
+            return {
+                ...base,
+                mode: 'synoptophore',
+                phase: synopPhase.value,
+                score: synopScore.value,
+                targetX: synopTargetX.value,
+                targetY: synopTargetY.value,
+                pullStartDistance: synopPullStart.value,
+                flickerActive: settings.value.synop.flicker,
+            };
+        }
+
+        return {
+            ...base,
             mode: 'gabor',
-            phase: phase.value,
+            phase: gaborPhase.value,
+            score: gaborScore.value,
+            total: gaborTotal.value,
+            streak: gaborStreak.value,
+            staircaseStreak: gaborStaircaseStreak.value,
+            contrast: gaborContrast.value,
+            level: gaborLevel.value,
+            history: gaborHistory.value,
+            angleDeg: angleDeg.value,
+            flashDurationMs: flashMs.value,
+            autoAdvancePending: gaborPhase.value === 'advancing',
+        };
+    });
+
+    const hud = computed<HudModel>(() => {
+        const sessionScore = mode.value === 'rds' ? rdsScore.value : mode.value === 'gabor' ? gaborScore.value : 0;
+        const sessionTotal = mode.value === 'rds' ? rdsTotal.value : mode.value === 'gabor' ? gaborTotal.value : 0;
+
+        return buildHudModel({
+            mode: mode.value,
+            phase: activePhase.value,
             session: {
-                score: score.value,
-                total: total.value,
+                score: sessionScore,
+                total: sessionTotal,
                 sessionCompleted: completed.value,
                 paused: paused.value,
             },
-            staticStimulus: isStatic.value,
+            staticStimulus: mode.value === 'gabor' ? isStatic.value : false,
             overlayOpen: ui.overlay !== null,
-        })
-    );
-
-    const context = (): GaborContext => ({
-        flashMs: flashMs.value,
-        static: isStatic.value,
-        autoAdvance: settings.value.gabor.autoAdvance,
-        milestone: milestone.value,
+        });
     });
 
-    const runtime = new SessionRuntime<GaborPhase, GaborEvent, GaborContext>({
-        machine: gaborMachine,
-        context,
-        clock: browserClock,
-        onEffect: handleEffect,
-        onTransition: (state) => {
-            phase.value = state;
-            if (state === 'idle' || state === 'completed') stopRenderLoop();
-        },
-    });
+    function gaborContext(): GaborContext {
+        return {
+            flashMs: flashMs.value,
+            static: isStatic.value,
+            autoAdvance: settings.value.gabor.autoAdvance,
+            milestone: milestone.value,
+        };
+    }
+
+    function rdsContext(): RdsContext {
+        return { autoAdvance: settings.value.rds.autoAdvance, milestone: milestone.value };
+    }
+
+    function synopContext(): SynopContext {
+        return { distance: synopDistance.value, pullSpeed: settings.value.synop.pullSpeed };
+    }
+
+    function createDriver(next: AppMode): ModeDriver {
+        if (next === 'rds') {
+            const runtime = new SessionRuntime<RdsPhase, RdsEvent, RdsContext>({
+                machine: rdsMachine,
+                context: rdsContext,
+                clock: browserClock,
+                onEffect: handleEffect,
+                onTransition: (state, event) => {
+                    rdsPhase.value = state;
+                    if (state === 'feedback') {
+                        drawRds(false, true);
+                        stopLoop();
+                    } else if (state === 'idle' || state === 'completed') {
+                        stopLoop();
+                    }
+                    if (state === 'completed' && event !== 'RESET') completed.value = true;
+                },
+            });
+            return {
+                dispatch: (event) => runtime.dispatch(event as RdsEvent),
+                pause: () => runtime.pause(),
+                resume: () => runtime.resume(),
+                dispose: () => runtime.dispose(),
+            };
+        }
+
+        if (next === 'synoptophore') {
+            const runtime = new SessionRuntime<SynopPhase, SynopEvent, SynopContext>({
+                machine: synopMachine,
+                context: synopContext,
+                clock: browserClock,
+                onEffect: handleEffect,
+                onTransition: (state, event) => {
+                    synopPhase.value = state;
+
+                    if (event === 'SLIP') synopOutcome = 'slip';
+                    if (event === 'TARGET_REACHED') synopOutcome = 'success';
+
+                    if (state === 'pulling' && event === 'PULL_STEP') {
+                        stepTarget();
+                    }
+                    if (state === 'completed' && event !== 'RESET') {
+                        completed.value = true;
+                        stopLoop();
+                    }                },
+            });
+            return {
+                dispatch: (event) => runtime.dispatch(event as SynopEvent),
+                pause: () => runtime.pause(),
+                resume: () => runtime.resume(),
+                dispose: () => runtime.dispose(),
+            };
+        }
+
+        const runtime = new SessionRuntime<GaborPhase, GaborEvent, GaborContext>({
+            machine: gaborMachine,
+            context: gaborContext,
+            clock: browserClock,
+            onEffect: handleEffect,
+            onTransition: (state, event) => {
+                gaborPhase.value = state;
+                if (state === 'completed' && event !== 'RESET') completed.value = true;
+                if (state === 'idle' || state === 'completed') stopLoop();
+            },
+        });
+        return {
+            dispatch: (event) => runtime.dispatch(event as GaborEvent),
+            pause: () => runtime.pause(),
+            resume: () => runtime.resume(),
+            dispose: () => runtime.dispose(),
+        };
+    }
 
     function handleEffect(effect: Effect): void {
         switch (effect.type) {
@@ -187,11 +363,50 @@ function createFacade(): SessionFacade {
         }
     }
 
-    function ensureStimulus(): void {
+    function renderIdle(): void {
+        stopLoop();
+        if (mode.value === 'rds') {
+            renderPort().rds({
+                disparity: 0,
+                dotSize: settings.value.rds.dotSize,
+                density: settings.value.rds.density,
+                targetSide: rdsTargetSide.value,
+                targetY: rdsTargetY.value,
+                driftX: 0,
+                driftY: 0,
+                floating: false,
+                shuffleNoise: true,
+                hideShape: true,
+            });
+            return;
+        }
+        renderPort().idle(mode.value, mode.value === 'gabor' ? settings.value.gabor.fusionLock : false);
+    }
+
+    function renderStimulus(): void {
+        if (mode.value === 'gabor') {
+            ensureGaborStimulus();
+            renderPort().resize();
+            drawGaborFrame(gaborContrast.value, 0);
+            startGaborLoop();
+            return;
+        }
+        if (mode.value === 'rds') {
+            prepareRdsTrial();
+            startRdsLoop();
+            return;
+        }
+        drawSynoptophore(1);
+        startSynopLoop();
+    }
+
+    // ================= Gabor =================
+
+    function ensureGaborStimulus(): void {
         if (reuseStimulus) return;
         const stimulus = createGaborStimulus({
-            level: level.value,
-            contrast: contrast.value,
+            level: gaborLevel.value,
+            contrast: gaborContrast.value,
             dynamicLevelDrift: settings.value.gabor.dynamicLevelDrift,
             densityVariance: settings.value.gabor.densityVariance,
             shapeVariance: settings.value.gabor.shapeVariance,
@@ -205,11 +420,11 @@ function createFacade(): SessionFacade {
         offsetY.value = stimulus.offsetY;
     }
 
-    function drawFrame(centralContrast: number, phaseOffset: number): void {
+    function drawGaborFrame(centralContrast: number, phaseOffset: number): void {
         renderPort().gabor({
             angleDeg: angleDeg.value,
             contrast: centralContrast,
-            flankerContrast: contrast.value,
+            flankerContrast: gaborContrast.value,
             frequency: frequency.value,
             sigma: sigma.value,
             offsetX: offsetX.value,
@@ -220,66 +435,202 @@ function createFacade(): SessionFacade {
         });
     }
 
-    function renderStimulus(): void {
-        ensureStimulus();
-        reuseStimulus = false;
-        renderPort().resize();
-        drawFrame(contrast.value, 0);
-        startRenderLoop();
-    }
-
-    function renderIdle(): void {
-        stopRenderLoop();
-        renderPort().idle('gabor', settings.value.gabor.fusionLock);
-    }
-
-    function shouldAnimate(): boolean {
+    function startGaborLoop(): void {
         const gabor = settings.value.gabor;
-        return gabor.flicker || (gabor.crowding.enabled && gabor.crowding.dynamic);
-    }
+        const animate = gabor.flicker || (gabor.crowding.enabled && gabor.crowding.dynamic);
+        if (!animate || frameHandle !== 0) return;
 
-    function startRenderLoop(): void {
-        if (!shouldAnimate() || frameHandle !== 0) return;
         loopStart = browserClock.now();
-
         const tick = (): void => {
             frameHandle = 0;
-            if (paused.value) return;
+            if (paused.value || mode.value !== 'gabor') return;
 
             const elapsed = browserClock.now() - loopStart;
-            const gabor = settings.value.gabor;
-
             if (gabor.crowding.enabled && gabor.crowding.dynamic) {
                 flankerPhase = (elapsed * FLICKER_STEP) % (2 * Math.PI);
             }
+            const central = gabor.flicker ? gaborContrast.value * Math.sin(elapsed * FLICKER_FREQUENCY) : gaborContrast.value;
+            drawGaborFrame(central, flankerPhase);
 
-            const central = gabor.flicker ? contrast.value * Math.sin(elapsed * FLICKER_FREQUENCY) : contrast.value;
-            drawFrame(central, flankerPhase);
+            const visible = gaborPhase.value === 'exposing' || (gaborPhase.value === 'awaiting' && isStatic.value);
+            if (visible && !paused.value) frameHandle = requestAnimationFrame(tick);
+        };
+        frameHandle = requestAnimationFrame(tick);
+    }
 
-            const stillVisible = phase.value === 'exposing' || (phase.value === 'awaiting' && isStatic.value);
-            if (stillVisible && !paused.value) {
-                frameHandle = requestAnimationFrame(tick);
+    // ================= RDS =================
+
+    function prepareRdsTrial(): void {
+        renderPort().resize();
+        const side: EyeSide = Math.random() < 0.5 ? 'left' : 'right';
+        rdsTargetSide.value = side;
+
+        const dotSize = settings.value.rds.dotSize || 4;
+        const rows = Math.floor(256 / dotSize);
+        const squareSize = Math.floor(rows * 0.375);
+        const halfSquare = Math.floor(squareSize / 2);
+        const maxOffset = Math.floor(rows / 2) - halfSquare - 2;
+
+        let targetY = 0;
+        if (settings.value.rds.randomizeVertical && maxOffset > 0) {
+            targetY = Math.floor(Math.random() * (2 * maxOffset + 1)) - maxOffset;
+        }
+        rdsTargetY.value = targetY;
+        rdsDriftX.value = 0;
+        rdsDriftY.value = 0;
+    }
+
+    function drawRds(shuffleNoise: boolean, hideShape: boolean): void {
+        renderPort().rds({
+            disparity: rdsDisparity.value,
+            dotSize: settings.value.rds.dotSize,
+            density: settings.value.rds.density,
+            targetSide: rdsTargetSide.value,
+            targetY: rdsTargetY.value,
+            driftX: rdsDriftX.value,
+            driftY: rdsDriftY.value,
+            floating: settings.value.rds.floating,
+            shuffleNoise,
+            hideShape,
+        });
+    }
+
+    function startRdsLoop(): void {
+        stopLoop();
+        loopStart = browserClock.now();
+        rdsNoiseAt = 0;
+
+        const tick = (): void => {
+            frameHandle = 0;
+            if (paused.value || mode.value !== 'rds') return;
+            if (rdsPhase.value !== 'awaiting') return;
+
+            const now = browserClock.now();
+            const elapsed = now - loopStart;
+
+            if (settings.value.rds.floating) {
+                const dotSize = settings.value.rds.dotSize || 4;
+                const rows = Math.floor(256 / dotSize);
+                const squareSize = Math.floor(rows * 0.28);
+                const halfSquare = Math.floor(squareSize / 2);
+                const amplitudeX = Math.max(1, Math.floor(rows * 0.09));
+                const amplitudeY = Math.max(1, Math.floor(rows / 2) - halfSquare - 2);
+                const speed: Record<string, number> = { slow: 1.5, medium: 1.0, fast: 0.6 };
+                const coefficient = speed[settings.value.rds.floatSpeed] ?? 1.0;
+                rdsDriftX.value = Math.round(bounce(elapsed, 4800 * coefficient, amplitudeX));
+                rdsDriftY.value = Math.round(bounce(elapsed, 7100 * coefficient, amplitudeY));
             }
+
+            const reshuffle = now - rdsNoiseAt >= RDS_NOISE_INTERVAL;
+            if (reshuffle) rdsNoiseAt = now;
+            drawRds(reshuffle, false);
+
+            frameHandle = requestAnimationFrame(tick);
         };
 
         frameHandle = requestAnimationFrame(tick);
     }
 
-    function stopRenderLoop(): void {
-        if (frameHandle !== 0) {
-            cancelAnimationFrame(frameHandle);
+    function bounce(elapsed: number, period: number, amplitude: number): number {
+        const t = (elapsed / period) % 1.0;
+        return t < 0.5 ? -amplitude + (t / 0.5) * (2 * amplitude) : amplitude - ((t - 0.5) / 0.5) * (2 * amplitude);
+    }
+
+    // ================= Synoptophore =================
+
+    function drawSynoptophore(factor: number): void {
+        renderPort().synop({ targetX: synopTargetX.value, targetY: synopTargetY.value, flickerFactor: factor });
+    }
+
+    function startSynopLoop(): void {
+        stopLoop();
+        if (!settings.value.synop.flicker) {
+            drawSynoptophore(1);
+            return;
+        }
+
+        loopStart = browserClock.now();
+        const tick = (): void => {
             frameHandle = 0;
+            if (paused.value || mode.value !== 'synoptophore') return;
+            if (synopPhase.value !== 'aligning' && synopPhase.value !== 'pulling') return;
+            const elapsed = browserClock.now() - loopStart;
+            drawSynoptophore(Math.sin(elapsed * FLICKER_FREQUENCY));
+            frameHandle = requestAnimationFrame(tick);
+        };
+        frameHandle = requestAnimationFrame(tick);
+    }
+
+    function stepTarget(): void {
+        const nextX = synopTargetX.value > 0 ? synopTargetX.value - 1 : synopTargetX.value < 0 ? synopTargetX.value + 1 : 0;
+        const nextY = synopTargetY.value > 0 ? synopTargetY.value - 1 : synopTargetY.value < 0 ? synopTargetY.value + 1 : 0;
+        synopTargetX.value = nextX;
+        synopTargetY.value = nextY;
+        drawSynoptophore(1);
+
+        if (nextX === 0 && nextY === 0) {
+            // Deferred: the runtime is still applying the PULL_STEP effects.
+            browserClock.setTimeout(() => driver?.dispatch('TARGET_REACHED'), 0);
         }
     }
 
+    function moveTargetTo(nextX: number, nextY: number): void {
+        if (mode.value !== 'synoptophore' || synopPhase.value !== 'aligning' || paused.value) return;
+        const lockedX = settings.value.synop.lockHorizontal;
+        const lockedY = settings.value.synop.lockVertical;
+        synopTargetX.value = lockedX ? 0 : Math.max(-TARGET_LIMIT, Math.min(TARGET_LIMIT, Math.round(nextX)));
+        synopTargetY.value = lockedY ? 0 : Math.max(-TARGET_LIMIT, Math.min(TARGET_LIMIT, Math.round(nextY)));
+        driver?.dispatch('MOVE');
+    }
+
+    // ================= Shared effects =================
+
     function persistSession(): void {
+        const protocol = mode.value === 'gabor' ? settings.value.gabor.preset : mode.value;
+
+        if (mode.value === 'rds') {
+            repository.saveSession({
+                sessionId: `session_${browserClock.now()}`,
+                protocol: 'rds',
+                score: rdsScore.value,
+                total: rdsTotal.value,
+                level: rdsLevel.value,
+                contrast: 0,
+                speed: 'adaptive',
+                isAnaglyph: settings.value.hardware.anaglyph,
+                balance: Math.round(settings.value.hardware.strongEyeContrastFactor * 100),
+                lazyEyeSide: settings.value.hardware.lazyEyeSide,
+                rdsDotSize: settings.value.rds.dotSize,
+                rdsDensity: settings.value.rds.density,
+                rdsDisparity: rdsDisparity.value,
+            });
+            return;
+        }
+
+        if (mode.value === 'synoptophore') {
+            repository.saveSession({
+                sessionId: `session_${browserClock.now()}`,
+                protocol: 'synoptophore',
+                speed: settings.value.synop.pullSpeed,
+                isAnaglyph: settings.value.hardware.anaglyph,
+                balance: Math.round(settings.value.synop.strongEyeContrastFactor * 100),
+                lazyEyeSide: settings.value.hardware.lazyEyeSide,
+                isFlicker: settings.value.synop.flicker,
+                targetX: synopTargetX.value,
+                targetY: synopTargetY.value,
+                startDistance: synopPullStart.value,
+                outcome: synopOutcome,
+            });
+            return;
+        }
+
         repository.saveSession({
             sessionId: `session_${browserClock.now()}`,
-            score: score.value,
-            total: total.value,
-            level: level.value,
-            contrast: Math.round(contrast.value * 100),
-            protocol: settings.value.gabor.preset,
+            score: gaborScore.value,
+            total: gaborTotal.value,
+            level: gaborLevel.value,
+            contrast: Math.round(gaborContrast.value * 100),
+            protocol,
             speed: settings.value.gabor.flashDuration,
             isAnaglyph: settings.value.hardware.anaglyph,
             balance: Math.round(settings.value.hardware.strongEyeContrastFactor * 100),
@@ -293,104 +644,233 @@ function createFacade(): SessionFacade {
     }
 
     function resetSessionState(): void {
-        score.value = 0;
-        total.value = 0;
-        streak.value = 0;
-        staircaseStreak.value = 0;
-        contrast.value = 0.5;
-        level.value = settings.value.gabor.startLevel;
-        history.value = [];
+        gaborScore.value = 0;
+        gaborTotal.value = 0;
+        gaborStreak.value = 0;
+        gaborStaircaseStreak.value = 0;
+        gaborContrast.value = 0.5;
+        gaborLevel.value = settings.value.gabor.startLevel;
+        gaborHistory.value = [];
+
+        rdsScore.value = 0;
+        rdsTotal.value = 0;
+        rdsStreak.value = 0;
+        rdsStaircaseStreak.value = 0;
+        rdsDisparity.value = settings.value.rds.startDisparity;
+        rdsLevel.value = levelFromDisparity(rdsDisparity.value);
+        rdsHistory.value = [];
+
+        synopScore.value = 0;
+        synopTargetX.value = 0;
+        synopTargetY.value = 0;
+        synopPullStart.value = 0;
+
         completed.value = false;
         paused.value = false;
         milestone.value = 'none';
+        hintKey.value = null;
         reuseStimulus = false;
-        stopRenderLoop();
+        stopLoop();
     }
 
-    function evaluateMilestone(): void {
+    function stopLoop(): void {
+        if (frameHandle !== 0) {
+            cancelAnimationFrame(frameHandle);
+            frameHandle = 0;
+        }
+    }
+
+    function evaluateGaborMilestone(): void {
         const minContrast = minContrastFor(settings.value.gabor.lowContrast);
-        if (level.value === 5 && contrast.value <= minContrast && streak.value >= MILESTONE_STREAK) {
+        if (gaborLevel.value === 5 && gaborContrast.value <= minContrast && gaborStreak.value >= MILESTONE_STREAK) {
             milestone.value = 'mastered';
             return;
         }
-        if (settings.value.gabor.sessionLimit > 0 && total.value >= settings.value.gabor.sessionLimit) {
+        if (settings.value.gabor.sessionLimit > 0 && gaborTotal.value >= settings.value.gabor.sessionLimit) {
             milestone.value = 'limit';
             return;
         }
         milestone.value = 'none';
     }
 
-    function answer(direction: 'left' | 'right'): void {
-        if (paused.value || completed.value) return;
-        if (phase.value !== 'awaiting' && phase.value !== 'exposing') return;
+    function evaluateRdsMilestone(): void {
+        if (rdsLevel.value === 5 && rdsDisparity.value === 1 && rdsStreak.value >= MILESTONE_STREAK) {
+            milestone.value = 'mastered';
+            return;
+        }
+        if (settings.value.rds.sessionLimit > 0 && rdsTotal.value >= settings.value.rds.sessionLimit) {
+            milestone.value = 'limit';
+            return;
+        }
+        milestone.value = 'none';
+    }
+
+    // ================= Actions =================
+
+    function answerGabor(direction: 'left' | 'right'): void {
+        if (gaborPhase.value !== 'awaiting' && gaborPhase.value !== 'exposing') return;
 
         const correctSide = angleDeg.value < 0 ? 'left' : 'right';
         const isCorrect = direction === correctSide;
-        const previousLevel = level.value;
+        const previousLevel = gaborLevel.value;
 
         const result = applyGaborTrial({
             isCorrect,
-            level: level.value,
-            contrast: contrast.value,
-            streak: streak.value,
-            staircaseStreak: staircaseStreak.value,
-            history: history.value,
+            level: gaborLevel.value,
+            contrast: gaborContrast.value,
+            streak: gaborStreak.value,
+            staircaseStreak: gaborStaircaseStreak.value,
+            history: gaborHistory.value,
             allowStageAdvance: settings.value.gabor.stageAdvance,
             allowLowContrast: settings.value.gabor.lowContrast,
         });
 
-        score.value += result.scoreDelta;
-        total.value += 1;
-        level.value = result.level;
-        contrast.value = result.contrast;
-        streak.value = result.streak;
-        staircaseStreak.value = result.staircaseStreak;
-        history.value = result.history;
+        gaborScore.value += result.scoreDelta;
+        gaborTotal.value += 1;
+        gaborLevel.value = result.level;
+        gaborContrast.value = result.contrast;
+        gaborStreak.value = result.streak;
+        gaborStaircaseStreak.value = result.staircaseStreak;
+        gaborHistory.value = result.history;
 
-        if (level.value > previousLevel) audio.play('levelUp');
-        else if (level.value < previousLevel) audio.play('levelDown');
+        if (gaborLevel.value > previousLevel) audio.play('levelUp');
+        else if (gaborLevel.value < previousLevel) audio.play('levelDown');
         else if (isCorrect) audio.play('success', { pan: correctSide === 'left' ? -0.4 : 0.4 });
         else audio.play('error');
 
-        evaluateMilestone();
-        runtime.dispatch('ANSWER');
+        evaluateGaborMilestone();
+        driver?.dispatch('ANSWER');
         hintKey.value = isCorrect ? 'hintBtnLeft' : 'hintBtnRight';
     }
 
-    function primary(): void {
-        if (completed.value) {
-            runtime.dispatch('RESET');
+    function answerRds(direction: 'left' | 'right'): void {
+        if (rdsPhase.value !== 'awaiting') return;
+
+        const isCorrect = direction === rdsTargetSide.value;
+        const previousLevel = rdsLevel.value;
+
+        const result = applyRdsTrial({
+            isCorrect,
+            disparity: rdsDisparity.value,
+            streak: rdsStreak.value,
+            staircaseStreak: rdsStaircaseStreak.value,
+            history: rdsHistory.value,
+        });
+
+        rdsScore.value += result.scoreDelta;
+        rdsTotal.value += 1;
+        rdsDisparity.value = result.disparity;
+        rdsLevel.value = result.level;
+        rdsStreak.value = result.streak;
+        rdsStaircaseStreak.value = result.staircaseStreak;
+        rdsHistory.value = result.history;
+
+        if (rdsLevel.value > previousLevel) audio.play('levelUp');
+        else if (rdsLevel.value < previousLevel) audio.play('levelDown');
+        else if (isCorrect) audio.play('success', { pan: rdsTargetSide.value === 'left' ? -0.4 : 0.4 });
+        else audio.play('error');
+
+        evaluateRdsMilestone();
+        driver?.dispatch('ANSWER');
+    }
+
+    function answer(direction: 'left' | 'right'): void {
+        if (paused.value || completed.value) return;
+
+        if (mode.value === 'synoptophore') {
+            if (synopPhase.value === 'aligning') moveTargetTo(synopTargetX.value + (direction === 'left' ? -1 : 1), synopTargetY.value);
             return;
         }
+
+        if (mode.value === 'rds') answerRds(direction);
+        else answerGabor(direction);
+    }
+
+    function primary(): void {
         if (paused.value) {
             togglePause();
             return;
         }
-        if (phase.value === 'awaiting') {
-            reuseStimulus = true;
-            runtime.dispatch('ABORT');
-            runtime.dispatch('START');
+
+        if (completed.value) {
+            driver?.dispatch('RESET');
             return;
         }
-        if (phase.value === 'idle') {
+
+        if (mode.value === 'synoptophore') {
+            if (synopPhase.value === 'idle') {
+                completed.value = false;
+                driver?.dispatch('START');
+            } else if (synopPhase.value === 'aligning') {
+                synopPullStart.value = synopDistance.value;
+                driver?.dispatch('LOCK');
+            } else if (synopPhase.value === 'pulling') {
+                driver?.dispatch('SLIP');
+            }
+            return;
+        }
+
+        if (mode.value === 'rds') {
+            if (rdsPhase.value === 'idle') {
+                milestone.value = 'none';
+                driver?.dispatch('START');
+            }
+            return;
+        }
+
+        if (gaborPhase.value === 'awaiting') {
+            reuseStimulus = true;
+            driver?.dispatch('ABORT');
+            driver?.dispatch('START');
+            return;
+        }
+        if (gaborPhase.value === 'idle') {
             milestone.value = 'none';
             reuseStimulus = false;
-            runtime.dispatch('START');
+            driver?.dispatch('START');
         }
+    }
+
+    function moveTarget(dx: number, dy: number): void {
+        moveTargetTo(synopTargetX.value + dx, synopTargetY.value + dy);
+    }
+
+    function resetTarget(): void {
+        if (mode.value !== 'synoptophore' || synopPhase.value !== 'aligning') return;
+        moveTargetTo(0, 0);
+    }
+
+    function beginDrag(): void {
+        dragStartX = synopTargetX.value;
+        dragStartY = synopTargetY.value;
+    }
+
+    function dragTo(dx: number, dy: number): void {
+        moveTargetTo(dragStartX + dx, dragStartY + dy);
+    }
+
+    function endDrag(): void {
+        dragStartX = synopTargetX.value;
+        dragStartY = synopTargetY.value;
     }
 
     function togglePause(): void {
         if (completed.value) return;
+
         if (paused.value) {
             paused.value = false;
-            runtime.resume();
-            if (phase.value === 'exposing' || (phase.value === 'awaiting' && isStatic.value)) startRenderLoop();
+            driver?.resume();
+            if (mode.value === 'gabor' && (gaborPhase.value === 'exposing' || (gaborPhase.value === 'awaiting' && isStatic.value))) {
+                startGaborLoop();
+            }
+            if (mode.value === 'rds' && rdsPhase.value === 'awaiting') startRdsLoop();
             return;
         }
+
         if (hud.value.pause.disabled) return;
         paused.value = true;
-        stopRenderLoop();
-        runtime.pause();
+        stopLoop();
+        driver?.pause();
     }
 
     function toggleMute(): void {
@@ -402,7 +882,21 @@ function createFacade(): SessionFacade {
         audio.play('uiClick');
     }
 
+    function setMode(next: AppMode): void {
+        if (next === mode.value) return;
+        driver?.dispose();
+        stopLoop();
+        mode.value = next;
+        resetSessionState();
+        driver = createDriver(next);
+        renderIdle();
+    }
+
+    driver = createDriver(mode.value);
+    renderIdle();
+
     return {
+        mode,
         snapshot,
         hud,
         settings,
@@ -411,13 +905,20 @@ function createFacade(): SessionFacade {
         attachArena(elements) {
             arena.value = elements;
             renderPort().resize();
+            renderIdle();
         },
         detachArena() {
-            stopRenderLoop();
+            stopLoop();
             arena.value = null;
         },
+        setMode,
         primary,
         answer,
+        moveTarget,
+        beginDrag,
+        dragTo,
+        endDrag,
+        resetTarget,
         togglePause,
         toggleMute,
         openOverlay: (name) => ui.open(name),

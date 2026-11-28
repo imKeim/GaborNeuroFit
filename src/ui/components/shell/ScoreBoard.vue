@@ -9,20 +9,44 @@ const { t } = useI18n()
 
 <template>
   <section id="shell-score" class="score" aria-live="polite" aria-atomic="true">
-    <div class="score__line">
+    <div v-if="snapshot.mode === 'synoptophore'" class="score__line">
+      {{ t('lblPrismDeviation') }}
+    </div>
+    <div v-else class="score__line">
       {{ t('correctLabel') }}: <strong>{{ snapshot.score }}</strong> /
       {{ t('totalLabel') }}: <strong>{{ snapshot.total }}</strong>
     </div>
+
     <div class="score__badges">
-      <span class="score__badge score__badge--success">
-        {{ t('stage') }}: <strong>{{ snapshot.level }}</strong>/5
-      </span>
-      <span class="score__badge score__badge--info">
-        {{ t('contrast') }}: <strong>{{ Math.round(snapshot.contrast * 100) }}</strong>%
-      </span>
-      <span class="score__badge score__badge--warning">
-        🔥 <strong>{{ snapshot.streak }}</strong>
-      </span>
+      <template v-if="snapshot.mode === 'gabor'">
+        <span class="score__badge score__badge--success">
+          {{ t('stage') }}: <strong>{{ snapshot.level }}</strong>/5
+        </span>
+        <span class="score__badge score__badge--info">
+          {{ t('contrast') }}: <strong>{{ Math.round(snapshot.contrast * 100) }}</strong>%
+        </span>
+        <span class="score__badge score__badge--warning">🔥 <strong>{{ snapshot.streak }}</strong></span>
+      </template>
+
+      <template v-else-if="snapshot.mode === 'rds'">
+        <span class="score__badge score__badge--success">
+          {{ t('stage') }}: <strong>{{ snapshot.level }}</strong>/5
+        </span>
+        <span class="score__badge score__badge--info">
+          {{ t('lblActiveDepth') }}: <strong>{{ snapshot.disparity }}</strong>px
+        </span>
+        <span class="score__badge score__badge--warning">🔥 <strong>{{ snapshot.streak }}</strong></span>
+      </template>
+
+      <template v-else>
+        <span class="score__badge score__badge--info">
+          X: <strong>{{ snapshot.targetX }}</strong>px
+        </span>
+        <span class="score__badge score__badge--danger">
+          Y: <strong>{{ snapshot.targetY }}</strong>px
+        </span>
+        <span class="score__badge score__badge--warning">🏆 <strong>{{ snapshot.score }}</strong></span>
+      </template>
     </div>
   </section>
 </template>
@@ -74,5 +98,11 @@ const { t } = useI18n()
   color: #eab308;
   background: rgba(234, 179, 8, 0.12);
   border-color: rgba(234, 179, 8, 0.35);
+}
+
+.score__badge--danger {
+  color: #ef4444;
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.35);
 }
 </style>

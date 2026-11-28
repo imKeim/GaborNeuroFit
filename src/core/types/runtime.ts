@@ -17,7 +17,7 @@ import type { AppMode, EyeSide } from './clinical';
 export type GaborPhase = 'idle' | 'cueing' | 'exposing' | 'awaiting' | 'feedback' | 'advancing' | 'completed';
 
 /** Random dot stereogram trial phases. */
-export type RdsPhase = 'idle' | 'cueing' | 'exposing' | 'awaiting' | 'feedback' | 'advancing' | 'completed';
+export type RdsPhase = 'idle' | 'cueing' | 'awaiting' | 'feedback' | 'advancing' | 'completed';
 
 /** Synoptophore session phases. */
 export type SynopPhase = 'idle' | 'aligning' | 'pulling' | 'completed';
@@ -99,3 +99,4 @@ export function isMode<M extends AppMode>(
 ): snapshot is Extract<SessionSnapshot, { mode: M }> {
     return snapshot.mode === mode;
 }
+
