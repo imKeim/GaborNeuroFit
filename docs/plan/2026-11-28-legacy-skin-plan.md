@@ -148,6 +148,45 @@
 
 ---
 
+### Задача 3b: Семантика настроек
+
+Ревью задачи 3 нашло два расхождения поведения с `main`; оба — в ядре, вид уже совпадает. (1) После ручной правки контрола пресет не пересчитывается, а клик по уже активной карточке затирает правки — в `main` карточка переходит в `custom`, повторный клик глушится. (2) Выключение Static при включённом Flicker — мёртвый клик; в `main` Static выключается и Flicker гаснет вместе с ним.
+
+**Файлы:**
+- Создать `src/core/settings/conflicts.ts`: `export type SettingTrigger = 'peripheral' | 'crowding' | 'static' | 'flicker' | 'rdsRandomizeVertical' | 'rdsIsFloating' | null`; `export function resolveConflicts(settings: SettingsV2, trigger: SettingTrigger): SettingsV2` — дословный перенос правил `main:src/store.ts:361-390` на поля `SettingsV2`.
+- Изменить `src/core/settings/presets.ts`: `export function detectPreset(settings: SettingsV2): GaborPreset` — дословный перенос `main:src/store.ts:576-584`, включая условие `gabor.crowding.flankerDistance === 2` для binocular/peripheral/flicker.
+- Изменить `src/ui/components/shell/SettingsModal.vue`: `setGabor(patch, trigger?)` и `setRds(patch, trigger?)` прогоняют `resolveConflicts`, затем для одиночного контрола — `detectPreset`; клик по уже активной карточке пресета — no-op (`main:src/controller/settings.ts:404`); `onAccordionKey` игнорирует заголовок с `pointer-events: none`.
+- Создать `src/__tests__/settings-semantics.test.ts`.
+- Изменить `src/e2e/settings.spec.ts`: сценарии из шага 4.
+
+**Правила (verbatim, не переосмысливать):**
+```
+peripheral/crowding: trigger 'peripheral' && peripheral → crowding.enabled=false;
+                     trigger 'crowding' && crowding.enabled → peripheral=false;
+                     иначе оба true → crowding.enabled=false.
+!crowding.enabled → orthogonal=false, dynamic=false.
+static/flicker:      trigger 'static' && !static → flicker=false;
+                     иначе trigger 'flicker' && flicker → static=true;
+                     иначе trigger=null && flicker → static=true.
+rds:                 trigger 'rdsRandomizeVertical' && randomizeVertical → floating=false;
+                     trigger 'rdsIsFloating' && floating → randomizeVertical=false;
+                     иначе оба true → floating=false.
+```
+`detectPreset`: occlusion, binocular, peripheral, blitz, flicker — по полям из `main:src/store.ts:576-584`; иначе `custom`.
+
+**Шаги:**
+
+- [ ] **Шаг 1.** Написать падающие unit-тесты: матрица `resolveConflicts` (все триггеры и значения, включая static/flicker в обе стороны), `detectPreset` (каждый шаблон распознаёт себя; любое отличие → `custom`; `flankerDistance=4` ломает binocular/peripheral/flicker).
+- [ ] **Шаг 2.** Реализовать `resolveConflicts` и `detectPreset`; тесты зелёные.
+- [ ] **Шаг 3.** Привязать в `SettingsModal`: смена контрола пересчитывает пресет; клик по активной карточке ничего не делает; применение пресета не пересчитывается.
+- [ ] **Шаг 4.** E2E: (a) Flicker on → Static off → оба off; (b) ручная смена flash duration → активна карточка `custom`; (c) клик по активной карточке не меняет ручные правки; (d) `#row-flicker` при `static=false` имеет `opacity: 0.5` и `disabled` (закрывает слепоту гейта к inline-стилям).
+- [ ] **Шаг 5.** Проверка: `npm run type-check`, unit, settings e2e; `capture settings-gabor` + `diff --scope "#settings-modal"` — пиксели 0, вид не изменился; `npm run audit:css`.
+- [ ] **Шаг 6.** Коммит: `fix(settings): restore preset detection and conflict resolution`.
+
+**Границы:** пороги, тайминги и лестницы не меняются; меняются только производные флаги настроек. Ядро трогается только этими двумя чистыми функциями (решение 11 дизайна).
+
+---
+
 ### Задача 4: Настройки — Gabor & Complexity
 
 **Файлы:**
@@ -207,7 +246,7 @@
 - [ ] **Шаг 3.** Привязать контролы и реализовать `calibration-mode`: класс на `#settings-modal`, скрытие лишних строк — существующим CSS, без новых правил.
 - [ ] **Шаг 4.** Реализовать `.nudge-btn` и связку процентов с коэффициентом, включая выбор поля по режиму.
 - [ ] **Шаг 5.** Проверка: `diff.mjs --states calibration` — 0.
-- [ ] **Шаг 6.** Тест: `src/e2e/calibration.spec.ts` — клавиша `#btn-fusion-test` открывает калибровку, лишние строки скрыты, «+» на `#range-strong-attenuation` даёт ровно +5 %, значение не превышает 100 %, ползунок в режиме синоптофора пишет в `synopCalibrators`, `Esc` закрывает.
+- [ ] **Шаг 6.** Тест: `src/e2e/calibration.spec.ts` — клавиша `#btn-fusion-test` открывает калибровку, лишние строки скрыты, «+» на `#range-strong-attenuation` даёт ровно +5 %, значение не превышает 100 %, ползунок в режиме синоптофора пишет в `synopCalibrators`, `Esc` закрывает. Вернуть покрытие fusion-теста, снятое в задаче 3: `panel--translucent` и реальная отрисовка арены (`paintedPixels > 5000`).
 - [ ] **Шаг 7.** Коммит: `feat(ui): restore the calibration panel and 3d setup group`.
 
 ---
@@ -267,7 +306,7 @@
 **Шаги:**
 
 - [ ] **Шаг 1.** Удалить баннер завершения, `#shell-rotate`, `#shell-root`, `data-feedback` и прочие новые идентификаторы; завершение показывается как в `main` (`Reset Session` + `victory-pulse`).
-- [ ] **Шаг 1a.** Портал диалогов: фокус-ловушка Tab внутри открытого диалога и `aria-hidden="true"` на `#app-wrapper` с возвратом при закрытии, как в `main:src/ui/modal.ts`. Общий механизм для всех модалок, не по одному компоненту.
+- [ ] **Шаг 1a.** Портал диалогов: фокус-ловушка Tab внутри открытого диалога и `aria-hidden="true"` на `#app-wrapper` с возвратом при закрытии, как в `main:src/ui/modal.ts`. Закрытие — фейд `modal-open` 300 мс и возврат фокуса на кнопку-триггер. Общий механизм для всех модалок, не по одному компоненту.
 - [ ] **Шаг 2.** `grep`-проверка: `#shell-` в `src` и `styles.css` отсутствует; `npm run audit:css` — код 0 (14 модулей совпадают с `a77e82e:styles.css`, в `src/ui` нет ни одного `<style>`).
 - [ ] **Шаг 3.** Полный прогон: `npm run type-check`, `npx vitest run`, `npx playwright test`, `npm run build`.
 - [ ] **Шаг 4.** Снять все состояния: `capture.mjs --states all --out docs/research/skin/cur`; `diff.mjs --ref docs/research/skin/ref --cur docs/research/skin/cur` → 0 необъяснённых расхождений по всему `body` (без `<script>`); `--scope` здесь не используется: модалки уже перенесены в задачах 3–8. Единственное разрешённое расхождение — данные сессии в `completed` (счёт, этап, скорость): кадр вне полосы счёта обязан совпасть попиксельно, DOM — кроме `data-level` (решение 9 дизайна).
