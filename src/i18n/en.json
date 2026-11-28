@@ -266,5 +266,11 @@
   "titleWarning": "⚠️ Warning",
   "totalLabel": "Total",
   "unitMs": "ms",
-  "unitMsAdaptive": "Adapt."
+  "unitMsAdaptive": "Adapt.",
+  "ariaMute": "Sound",
+  "ariaPause": "Pause session",
+  "ariaSettings": "Therapy settings",
+  "ariaStats": "Patient dashboard",
+  "ariaInfo": "Clinical handbook",
+  "shellPlaceholder": "This panel is rebuilt in the next step. The training itself is fully functional."
 }

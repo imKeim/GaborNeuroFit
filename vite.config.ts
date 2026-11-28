@@ -32,9 +32,7 @@ export default defineConfig({
         'icon-192.png',
         'icon-192-maskable.png',
         'icon-512.png',
-        'icon-512-maskable.png',
-        'i18n/en.json',
-        'i18n/ru.json'
+        'icon-512-maskable.png'
       ],
       manifest: {
         name: 'GaborNeuroFit Training Suite',

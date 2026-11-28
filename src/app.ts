@@ -343,6 +343,8 @@ function runFlash(): void {
  * @description Orchestrator bootstrap initialization block
  */
 window.addEventListener('load', async () => {
+    // The reactive shell owns the interface when ?shell=next is present.
+    if (new URLSearchParams(globalThis.location?.search ?? '').has('shell')) return;
     // Instantiate the UI View Controller layer
     viewController = new ViewController();
 

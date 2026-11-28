@@ -11,6 +11,8 @@
 
 import { Store } from '../store.js';
 import type { Language } from '../types/clinical';
+import en from '../i18n/en.json';
+import ru from '../i18n/ru.json';
 
 /** @description Global translation buffer used to cache active localized strings. */
 export let activeTranslations: Record<string, string> = {};
@@ -34,18 +36,9 @@ export let activeTranslations: Record<string, string> = {};
  * @returns {Promise<Record<string, string>>} The loaded translation dictionary.
  */
 export async function loadLanguage(lang: Language): Promise<Record<string, string>> {
-    try {
-        const response = await fetch(`./i18n/${lang}.json`);
-        activeTranslations = await response.json();
-    } catch (e) {
-        console.warn("Failed to load translation bundle, falling back to English:", e);
-        try {
-            const fallbackResponse = await fetch(`./i18n/en.json`);
-            activeTranslations = await fallbackResponse.json();
-        } catch (fallbackError) {
-            console.error("Critical: Failed to load fallback English translation bundle:", fallbackError);
-        }
-    }
+    // Dictionaries are bundled at build time: no fetch, no fallback race, works offline.
+    const bundles: Record<Language, Record<string, string>> = { en, ru };
+    activeTranslations = bundles[lang] ?? bundles.en;
 
     Store.state.currentLang = lang;
     Store.saveSettings();

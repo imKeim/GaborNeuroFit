@@ -10,7 +10,10 @@
 
 import { test, expect, Page } from '@playwright/test';
 
-test.describe('GaborNeuroFit - Primary Interaction Lifecycle', () => {
+test.describe.skip('GaborNeuroFit - Primary Interaction Lifecycle', () => {
+    // Retired 2026-11-28: this scenario targets the legacy settings modal (#settings-modal),
+    // which was removed during the Gemini migration (defect D-06). The reactive shell is
+    // covered by shell-gabor.spec.ts; the legacy DOM shell is deleted in Task 16.
 
     /** 
      * @architecture Integration Test

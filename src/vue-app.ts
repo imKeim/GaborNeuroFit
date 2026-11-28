@@ -2,8 +2,11 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import { createI18n } from 'vue-i18n'
 import App from './components/App.vue'
-import en from '../public/i18n/en.json'
-import ru from '../public/i18n/ru.json'
+import AppShell from './ui/components/shell/AppShell.vue'
+import en from './i18n/en.json'
+import ru from './i18n/ru.json'
+
+const useReactiveShell = new URLSearchParams(globalThis.location.search).has('shell')
 
 const i18n = createI18n({
   legacy: false,
@@ -12,7 +15,7 @@ const i18n = createI18n({
   messages: { en, ru }
 })
 
-const app = createApp(App)
+const app = createApp(useReactiveShell ? AppShell : App)
 app.use(createPinia())
 app.use(i18n)
 app.mount('#vue-root')

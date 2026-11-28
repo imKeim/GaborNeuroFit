@@ -1,0 +1,74 @@
+/**
+ * @file useHotkeys.ts
+ * @description Keyboard contract of the shell. Physical keys are translated into
+ * session actions; layout-independent bindings keep the same keys on RU and EN.
+ */
+
+import { onBeforeUnmount, onMounted } from 'vue';
+
+export interface HotkeyActions {
+    primary(): void;
+    answer(direction: 'left' | 'right'): void;
+    togglePause(): void;
+    toggleMute(): void;
+    closeOverlay(): void;
+    isOverlayOpen(): boolean;
+}
+
+const LEFT_KEYS = ['arrowleft', 'a', 'ф'];
+const RIGHT_KEYS = ['arrowright', 'd', 'в'];
+const PAUSE_KEYS = ['p', 'з'];
+const MUTE_KEYS = ['m', 'ь'];
+
+function isTyping(target: EventTarget | null): boolean {
+    if (!(target instanceof HTMLElement)) return false;
+    return target.tagName === 'TEXTAREA' || target.tagName === 'INPUT' || target.isContentEditable;
+}
+
+export function useHotkeys(actions: HotkeyActions): void {
+    const onKeyDown = (event: KeyboardEvent): void => {
+        if (event.ctrlKey || event.metaKey || event.altKey) return;
+        if (isTyping(event.target)) return;
+
+        const key = event.key.toLowerCase();
+
+        if (key === 'escape') {
+            if (actions.isOverlayOpen()) actions.closeOverlay();
+            return;
+        }
+
+        if (actions.isOverlayOpen()) return;
+
+        if (PAUSE_KEYS.includes(key)) {
+            event.preventDefault();
+            actions.togglePause();
+            return;
+        }
+
+        if (MUTE_KEYS.includes(key)) {
+            event.preventDefault();
+            actions.toggleMute();
+            return;
+        }
+
+        if (LEFT_KEYS.includes(key)) {
+            event.preventDefault();
+            actions.answer('left');
+            return;
+        }
+
+        if (RIGHT_KEYS.includes(key)) {
+            event.preventDefault();
+            actions.answer('right');
+            return;
+        }
+
+        if (key === ' ' || key === 'enter') {
+            event.preventDefault();
+            actions.primary();
+        }
+    };
+
+    onMounted(() => window.addEventListener('keydown', onKeyDown));
+    onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
+}
