@@ -5,7 +5,14 @@ import { test, expect, type Page } from '@playwright/test';
  * the OK button reachable and the page underneath still, and accordion 2 must open
  * and close by pointer and keyboard and survive a tab switch.
  */
-const openSheet = (page: Page) => page.click('#btn-settings');
+const openSheet = async (page: Page) => {
+    await page.click('#btn-settings');
+    // The portal hands focus to the dialog and, one fade-in tick later (~50 ms,
+    // measured 25–30 ms on this machine), to the active tab. A keyboard action that
+    // races that hand-off is lost: the header gets blurred mid-press and Enter does
+    // nothing. Wait for the hand-off to settle before touching the keyboard.
+    await expect(page.locator('#settings-tab-gabor')).toBeFocused();
+};
 
 test.describe('settings sheet on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 } });
