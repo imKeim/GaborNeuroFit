@@ -11,7 +11,7 @@
  * @license GNU GPL v3
  */
 
-import { computed, ref, shallowRef, type ComputedRef, type Ref } from 'vue';
+import { computed, ref, type ComputedRef, type Ref } from 'vue';
 import { useShellUi } from '../ui/stores/ui.store';
 import { SettingsRepository, resolveLanguage } from '../core/settings/settings-repository';
 import { createLocalStorageAdapter } from '../adapters/storage.local.adapter';
@@ -24,33 +24,24 @@ import type { Effect } from '../core/fsm/effects';
 import { browserClock } from '../adapters/clock.browser.adapter';
 import { applyGaborTrial, flashDurationMs, minContrastFor } from '../core/psychometrics/gabor-staircase';
 import { applyRdsTrial, levelFromDisparity } from '../core/psychometrics/rds-staircase';
-import { createGaborStimulus } from '../core/psychometrics/gabor-stimulus';
 import { buildHudModel, type HudModel } from '../core/hud/hud-model';
-import { createRenderAdapter } from '../adapters/canvas/render.adapter';
 import { createAudioAdapter } from '../adapters/audio.adapter';
 import { createRepositoryAdapter } from '../adapters/repository.adapter';
 import { normalizeSettings } from '../core/settings/normalize';
 import { restorePreset, restorePresetForMode } from '../core/settings/presets';
-import { selectArenaFrame } from './arena-frame';
+import { createArenaRenderer, type ArenaElements } from './session/arena';
 import { createDialogService, type DialogModel } from './session/dialogs';
 import { createHintPresenter } from './session/hints';
 import { createSessionJournal } from './session/journal';
 import type { AppMode, EyeSide } from '../core/types/clinical';
 import type { GaborPhase, RdsPhase, SessionSnapshot, SynopPhase } from '../core/types/runtime';
 
-const FLICKER_FREQUENCY = 0.062831853;
-const FLICKER_STEP = 0.0072;
-const RDS_NOISE_INTERVAL = 55;
 const MILESTONE_STREAK = 12;
 const TARGET_LIMIT = 50;
 
 type AnyEvent = GaborEvent | RdsEvent | SynopEvent;
 
-export interface ArenaElements {
-    gabor: HTMLCanvasElement;
-    overlay: HTMLCanvasElement;
-    overlayCtx: CanvasRenderingContext2D;
-}
+export type { ArenaElements } from './session/arena';
 
 export type { DialogModel } from './session/dialogs';
 
@@ -163,7 +154,6 @@ function createFacade(): SessionFacade {
 
     const audio = createAudioAdapter(() => settings.value);
     const repository = createRepositoryAdapter();
-    const arena = shallowRef<ArenaElements | null>(null);
 
     const paused = ref(false);
     const completed = ref(false);
@@ -233,20 +223,7 @@ function createFacade(): SessionFacade {
         synop: { targetX: synopTargetX, targetY: synopTargetY, pullStart: synopPullStart },
     });
 
-    let reuseStimulus = false;
-    let frameHandle = 0;
-    let loopStart = 0;
-    let flankerPhase = 0;
-    let rdsNoiseAt = 0;
     let driver: ModeDriver | null = null;
-
-    const renderPort = () =>
-        createRenderAdapter({
-            gaborCanvas: arena.value?.gabor ?? null,
-            overlayCanvas: arena.value?.overlay ?? null,
-            overlayCtx: arena.value?.overlayCtx ?? null,
-            settings: () => settings.value,
-        });
 
     const isStatic = computed(() => settings.value.gabor.static || settings.value.gabor.flicker);
     /** A RAF loop owns the Gabor frame: flicker, or the dynamic crowding flanks. */
@@ -260,6 +237,42 @@ function createFacade(): SessionFacade {
         if (mode.value === 'rds') return rdsPhase.value;
         if (mode.value === 'synoptophore') return synopPhase.value;
         return gaborPhase.value;
+    });
+
+    /**
+     * The arena owns its canvases, its stimulus seed and the single animation-frame
+     * handle. Everything it reads from the session arrives as a `Ref` or as a getter,
+     * so the clinical state never leaves the root.
+     */
+    const arenaRenderer = createArenaRenderer({
+        clock: browserClock,
+        settings,
+        mode,
+        paused,
+        fusionTest,
+        phase: () => activePhase.value,
+        isStatic: () => isStatic.value,
+        gaborAnimated: () => gaborAnimated.value,
+        gabor: {
+            phase: gaborPhase,
+            level: gaborLevel,
+            contrast: gaborContrast,
+            angleDeg,
+            frequency,
+            sigma,
+            aspectRatio,
+            offsetX,
+            offsetY,
+        },
+        rds: {
+            phase: rdsPhase,
+            disparity: rdsDisparity,
+            targetSide: rdsTargetSide,
+            targetY: rdsTargetY,
+            driftX: rdsDriftX,
+            driftY: rdsDriftY,
+        },
+        synop: { phase: synopPhase, targetX: synopTargetX, targetY: synopTargetY },
     });
 
     const snapshot = computed<SessionSnapshot>(() => {
@@ -385,10 +398,10 @@ function createFacade(): SessionFacade {
                 onTransition: (state, event) => {
                     rdsPhase.value = state;
                     if (state === 'feedback') {
-                        drawRds(false, true);
-                        stopLoop();
+                        arenaRenderer.drawRds(false, true);
+                        arenaRenderer.stopLoop();
                     } else if (state === 'idle' || state === 'completed') {
-                        stopLoop();
+                        arenaRenderer.stopLoop();
                     }
                     if (state === 'completed' && event !== 'RESET') completed.value = true;
                 },
@@ -419,7 +432,7 @@ function createFacade(): SessionFacade {
                     }
                     if (state === 'completed' && event !== 'RESET') {
                         completed.value = true;
-                        stopLoop();
+                        arenaRenderer.stopLoop();
                     }                },
             });
             return {
@@ -439,7 +452,7 @@ function createFacade(): SessionFacade {
             onTransition: (state, event) => {
                 gaborPhase.value = state;
                 if (state === 'completed' && event !== 'RESET') completed.value = true;
-                if (state === 'idle' || state === 'completed') stopLoop();
+                if (state === 'idle' || state === 'completed') arenaRenderer.stopLoop();
             },
         });
         return {
@@ -457,8 +470,8 @@ function createFacade(): SessionFacade {
                 audio.play(effect.cue);
                 break;
             case 'render':
-                if (effect.kind === 'stimulus') renderStimulus();
-                else renderIdle();
+                if (effect.kind === 'stimulus') arenaRenderer.renderStimulus();
+                else arenaRenderer.renderIdle();
                 break;
             case 'persistSession':
                 persistSession();
@@ -479,264 +492,13 @@ function createFacade(): SessionFacade {
         }
     }
 
-    function renderIdle(): void {
-        stopLoop();
-        if (mode.value === 'rds') {
-            renderPort().rds({
-                disparity: 0,
-                dotSize: settings.value.rds.dotSize,
-                density: settings.value.rds.density,
-                targetSide: rdsTargetSide.value,
-                targetY: rdsTargetY.value,
-                driftX: 0,
-                driftY: 0,
-                floating: false,
-                shuffleNoise: true,
-                hideShape: true,
-            });
-            return;
-        }
-        renderPort().idle(mode.value, mode.value === 'gabor' ? settings.value.gabor.fusionLock : false);
-    }
-
-    function renderStimulus(): void {
-        if (mode.value === 'gabor') {
-            ensureGaborStimulus();
-            renderPort().resize();
-            drawGaborFrame(gaborContrast.value, 0);
-            startGaborLoop();
-            return;
-        }
-        if (mode.value === 'rds') {
-            prepareRdsTrial();
-            startRdsLoop();
-            return;
-        }
-        drawSynoptophore(1);
-        startSynopLoop();
-    }
-
-    /**
-     * Paints whatever the arena is supposed to show right now, without touching the
-     * canvas bitmaps: `selectArenaFrame` answers what that is — a static frame is
-     * repainted with the renderer that produced it, a running RAF loop is left alone
-     * because it repaints itself on its next frame.
-     *
-     * Two kinds of change land here, which is why it is one function: a layout change
-     * (the bitmap was cleared) and a settings write (the picture has to be derived
-     * again — the calibration sliders were dead on screen without this, `main` did it
-     * in `onSyncCallback`). `renderPort().resize()` belongs to `resizeArena` only.
-     */
-    function repaintArenaFrame(): void {
-        switch (
-            selectArenaFrame({
-                mode: mode.value,
-                phase: activePhase.value,
-                paused: paused.value,
-                fusionTest: fusionTest.value,
-                gaborAnimated: gaborAnimated.value,
-                gaborStatic: isStatic.value,
-                synopFlicker: settings.value.synop.flicker,
-            })
-        ) {
-            case 'fusion-test':
-                renderPort().fusionTest(mode.value);
-                break;
-            case 'live':
-                break;
-            case 'idle':
-                renderIdle();
-                break;
-            case 'gabor':
-                // The parameters of the live trial are already in `angleDeg` /
-                // `frequency` / `sigma`: repaint them as they are. `ensureGaborStimulus`
-                // must not run here — it re-rolls the orientation whenever
-                // `reuseStimulus` is false, and a repaint must never change the patch.
-                drawGaborFrame(gaborContrast.value, 0);
-                break;
-            case 'synoptophore':
-                drawSynoptophore(1);
-                break;
-        }
-    }
-
-    /**
-     * Rebuilds the canvas bitmaps after a layout change (window resize, calibration
-     * fit). Assigning `canvas.width` clears the bitmap, so whatever the arena was
-     * showing has to be painted again.
-     */
-    function resizeArena(): void {
-        renderPort().resize();
-        repaintArenaFrame();
-    }
-
-    // ================= Gabor =================
-
-    function ensureGaborStimulus(): void {
-        if (reuseStimulus) return;
-        const stimulus = createGaborStimulus({
-            level: gaborLevel.value,
-            contrast: gaborContrast.value,
-            dynamicLevelDrift: settings.value.gabor.dynamicLevelDrift,
-            densityVariance: settings.value.gabor.densityVariance,
-            shapeVariance: settings.value.gabor.shapeVariance,
-            peripheral: settings.value.gabor.peripheral,
-        });
-        angleDeg.value = stimulus.angleDeg;
-        frequency.value = stimulus.frequency;
-        sigma.value = stimulus.sigma;
-        aspectRatio.value = stimulus.aspectRatio;
-        offsetX.value = stimulus.offsetX;
-        offsetY.value = stimulus.offsetY;
-    }
-
-    function drawGaborFrame(centralContrast: number, phaseOffset: number): void {
-        renderPort().gabor({
-            angleDeg: angleDeg.value,
-            contrast: centralContrast,
-            flankerContrast: gaborContrast.value,
-            frequency: frequency.value,
-            sigma: sigma.value,
-            offsetX: offsetX.value,
-            offsetY: offsetY.value,
-            flankerPhaseOffset: phaseOffset,
-            aspectRatio: aspectRatio.value,
-            hideCentral: false,
-        });
-    }
-
-    function startGaborLoop(): void {
-        const gabor = settings.value.gabor;
-        const animate = gaborAnimated.value;
-        if (!animate || frameHandle !== 0) return;
-
-        loopStart = browserClock.now();
-        const tick = (): void => {
-            frameHandle = 0;
-            if (paused.value || mode.value !== 'gabor') return;
-
-            const elapsed = browserClock.now() - loopStart;
-            if (gabor.crowding.enabled && gabor.crowding.dynamic) {
-                flankerPhase = (elapsed * FLICKER_STEP) % (2 * Math.PI);
-            }
-            const central = gabor.flicker ? gaborContrast.value * Math.sin(elapsed * FLICKER_FREQUENCY) : gaborContrast.value;
-            drawGaborFrame(central, flankerPhase);
-
-            const visible = gaborPhase.value === 'exposing' || (gaborPhase.value === 'awaiting' && isStatic.value);
-            if (visible && !paused.value) frameHandle = requestAnimationFrame(tick);
-        };
-        frameHandle = requestAnimationFrame(tick);
-    }
-
-    // ================= RDS =================
-
-    function prepareRdsTrial(): void {
-        renderPort().resize();
-        const side: EyeSide = Math.random() < 0.5 ? 'left' : 'right';
-        rdsTargetSide.value = side;
-
-        const dotSize = settings.value.rds.dotSize || 4;
-        const rows = Math.floor(256 / dotSize);
-        const squareSize = Math.floor(rows * 0.375);
-        const halfSquare = Math.floor(squareSize / 2);
-        const maxOffset = Math.floor(rows / 2) - halfSquare - 2;
-
-        let targetY = 0;
-        if (settings.value.rds.randomizeVertical && maxOffset > 0) {
-            targetY = Math.floor(Math.random() * (2 * maxOffset + 1)) - maxOffset;
-        }
-        rdsTargetY.value = targetY;
-        rdsDriftX.value = 0;
-        rdsDriftY.value = 0;
-    }
-
-    function drawRds(shuffleNoise: boolean, hideShape: boolean): void {
-        renderPort().rds({
-            disparity: rdsDisparity.value,
-            dotSize: settings.value.rds.dotSize,
-            density: settings.value.rds.density,
-            targetSide: rdsTargetSide.value,
-            targetY: rdsTargetY.value,
-            driftX: rdsDriftX.value,
-            driftY: rdsDriftY.value,
-            floating: settings.value.rds.floating,
-            shuffleNoise,
-            hideShape,
-        });
-    }
-
-    function startRdsLoop(): void {
-        stopLoop();
-        loopStart = browserClock.now();
-        rdsNoiseAt = 0;
-
-        const tick = (): void => {
-            frameHandle = 0;
-            if (paused.value || mode.value !== 'rds') return;
-            if (rdsPhase.value !== 'awaiting') return;
-
-            const now = browserClock.now();
-            const elapsed = now - loopStart;
-
-            if (settings.value.rds.floating) {
-                const dotSize = settings.value.rds.dotSize || 4;
-                const rows = Math.floor(256 / dotSize);
-                const squareSize = Math.floor(rows * 0.28);
-                const halfSquare = Math.floor(squareSize / 2);
-                const amplitudeX = Math.max(1, Math.floor(rows * 0.09));
-                const amplitudeY = Math.max(1, Math.floor(rows / 2) - halfSquare - 2);
-                const speed: Record<string, number> = { slow: 1.5, medium: 1.0, fast: 0.6 };
-                const coefficient = speed[settings.value.rds.floatSpeed] ?? 1.0;
-                rdsDriftX.value = Math.round(bounce(elapsed, 4800 * coefficient, amplitudeX));
-                rdsDriftY.value = Math.round(bounce(elapsed, 7100 * coefficient, amplitudeY));
-            }
-
-            const reshuffle = now - rdsNoiseAt >= RDS_NOISE_INTERVAL;
-            if (reshuffle) rdsNoiseAt = now;
-            drawRds(reshuffle, false);
-
-            frameHandle = requestAnimationFrame(tick);
-        };
-
-        frameHandle = requestAnimationFrame(tick);
-    }
-
-    function bounce(elapsed: number, period: number, amplitude: number): number {
-        const t = (elapsed / period) % 1.0;
-        return t < 0.5 ? -amplitude + (t / 0.5) * (2 * amplitude) : amplitude - ((t - 0.5) / 0.5) * (2 * amplitude);
-    }
-
     // ================= Synoptophore =================
-
-    function drawSynoptophore(factor: number): void {
-        renderPort().synop({ targetX: synopTargetX.value, targetY: synopTargetY.value, flickerFactor: factor });
-    }
-
-    function startSynopLoop(): void {
-        stopLoop();
-        if (!settings.value.synop.flicker) {
-            drawSynoptophore(1);
-            return;
-        }
-
-        loopStart = browserClock.now();
-        const tick = (): void => {
-            frameHandle = 0;
-            if (paused.value || mode.value !== 'synoptophore') return;
-            if (synopPhase.value !== 'aligning' && synopPhase.value !== 'pulling') return;
-            const elapsed = browserClock.now() - loopStart;
-            drawSynoptophore(Math.sin(elapsed * FLICKER_FREQUENCY));
-            frameHandle = requestAnimationFrame(tick);
-        };
-        frameHandle = requestAnimationFrame(tick);
-    }
-
     function stepTarget(): void {
         const nextX = synopTargetX.value > 0 ? synopTargetX.value - 1 : synopTargetX.value < 0 ? synopTargetX.value + 1 : 0;
         const nextY = synopTargetY.value > 0 ? synopTargetY.value - 1 : synopTargetY.value < 0 ? synopTargetY.value + 1 : 0;
         synopTargetX.value = nextX;
         synopTargetY.value = nextY;
-        drawSynoptophore(1);
+        arenaRenderer.drawSynoptophore(1);
 
         if (nextX === 0 && nextY === 0) {
             // Deferred: the runtime is still applying the PULL_STEP effects.
@@ -788,9 +550,9 @@ function createFacade(): SessionFacade {
             completed.value = true;
             completionReason.value = 'timer';
             paused.value = true;
-            stopLoop();
+            arenaRenderer.stopLoop();
             driver?.pause();
-            renderIdle();
+            arenaRenderer.renderIdle();
             audio.play('gold');
             return;
         }
@@ -833,8 +595,8 @@ function createFacade(): SessionFacade {
         milestone.value = 'none';
         resetHintState();
         completionReason.value = null;
-        reuseStimulus = false;
-        stopLoop();
+        arenaRenderer.resetStimulusReuse();
+        arenaRenderer.stopLoop();
         stopTimer();
         timerRemaining.value = settings.value.gabor.timerLimitMinutes * 60;
         rotateSessionId();
@@ -859,14 +621,7 @@ function createFacade(): SessionFacade {
             paused.value = true;
             driver?.pause();
         }
-        renderIdle();
-    }
-
-    function stopLoop(): void {
-        if (frameHandle !== 0) {
-            cancelAnimationFrame(frameHandle);
-            frameHandle = 0;
-        }
+        arenaRenderer.renderIdle();
     }
 
     function evaluateGaborMilestone(): void {
@@ -1015,7 +770,7 @@ function createFacade(): SessionFacade {
         }
 
         if (gaborPhase.value === 'awaiting') {
-            reuseStimulus = true;
+            arenaRenderer.setReuseStimulus(true);
             showHint('hintBtnStart');
             driver?.dispatch('ABORT');
             driver?.dispatch('START');
@@ -1023,7 +778,7 @@ function createFacade(): SessionFacade {
         }
         if (gaborPhase.value === 'idle') {
             milestone.value = 'none';
-            reuseStimulus = false;
+            arenaRenderer.setReuseStimulus(false);
             startTimerIfNeeded();
             showHint('hintBtnStart');
             driver?.dispatch('START');
@@ -1067,16 +822,16 @@ function createFacade(): SessionFacade {
             paused.value = false;
             driver?.resume();
             if (mode.value === 'gabor' && (gaborPhase.value === 'exposing' || (gaborPhase.value === 'awaiting' && isStatic.value))) {
-                startGaborLoop();
+                arenaRenderer.startGaborLoop();
             }
-            if (mode.value === 'rds' && rdsPhase.value === 'awaiting') startRdsLoop();
+            if (mode.value === 'rds' && rdsPhase.value === 'awaiting') arenaRenderer.startRdsLoop();
             showHint('hintBtnResume');
             return;
         }
 
         if (hud.value.pause.disabled) return;
         paused.value = true;
-        stopLoop();
+        arenaRenderer.stopLoop();
         driver?.pause();
         showHint('hintBtnPause');
     }
@@ -1114,7 +869,7 @@ function createFacade(): SessionFacade {
         settings.value = enforced;
         settingsRepository.save(enforced);
         if (!timerRunning) timerRemaining.value = enforced.gabor.timerLimitMinutes * 60;
-        if (options.repaint !== false) repaintArenaFrame();
+        if (options.repaint !== false) arenaRenderer.repaintArenaFrame();
     }
 
     function toggleFusionTest(): void {
@@ -1124,7 +879,7 @@ function createFacade(): SessionFacade {
                 paused.value = false;
                 driver?.resume();
             }
-            renderIdle();
+            arenaRenderer.renderIdle();
             return;
         }
 
@@ -1133,12 +888,11 @@ function createFacade(): SessionFacade {
             paused.value = true;
             driver?.pause();
         }
-        stopLoop();
+        arenaRenderer.stopLoop();
         fusionTest.value = true;
         // The card is what the arena holds now, so ask the same decision point that
         // paints it after a resize instead of drawing it here.
-        renderPort().resize();
-        repaintArenaFrame();
+        arenaRenderer.resize();
     }
 
     /** Drag in the alignment test: vertical movement attenuates the strong eye. */
@@ -1191,7 +945,7 @@ function createFacade(): SessionFacade {
         const wasPaused = paused.value;
 
         driver?.dispose();
-        stopLoop();
+        arenaRenderer.stopLoop();
 
         // Mid-transition the selected frame still belongs to the outgoing mode, so the
         // write must not paint; the swap below ends in `renderIdle()` for the new mode.
@@ -1217,7 +971,7 @@ function createFacade(): SessionFacade {
             paused.value = true;
             driver.pause();
         }
-        renderIdle();
+        arenaRenderer.renderIdle();
     }
 
     function openOverlay(name: 'settings' | 'stats' | 'info'): void {
@@ -1226,7 +980,7 @@ function createFacade(): SessionFacade {
             if (!paused.value) {
                 paused.value = true;
                 driver?.pause();
-                stopLoop();
+                arenaRenderer.stopLoop();
             }
         }
         ui.open(name);
@@ -1243,7 +997,7 @@ function createFacade(): SessionFacade {
     }
 
     driver = createDriver(mode.value);
-    renderIdle();
+    arenaRenderer.renderIdle();
 
     return {
         mode,
@@ -1268,13 +1022,10 @@ function createFacade(): SessionFacade {
         toggleFusionTest,
         adjustStrongBalance,
         attachArena(elements) {
-            arena.value = elements;
-            renderPort().resize();
-            renderIdle();
+            arenaRenderer.attach(elements);
         },
         detachArena() {
-            stopLoop();
-            arena.value = null;
+            arenaRenderer.detach();
         },
         setMode,
         primary,
@@ -1289,7 +1040,7 @@ function createFacade(): SessionFacade {
         resetSessionProgress,
         openOverlay,
         closeOverlay,
-        resize: resizeArena,
+        resize: arenaRenderer.resize,
     };
 }
 
