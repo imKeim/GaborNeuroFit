@@ -209,8 +209,9 @@ test.describe('reactive shell: binocular 3D setup and calibration', () => {
         // handler; the keyboard path is refused by the same rule.
         await header.evaluate((element) => (element as HTMLElement).click());
         await expect(content).toBeHidden();
-        // The sheet hands focus to its first control 50 ms after opening; let that
-        // land before stealing focus for the keyboard path.
+        // `openSettingsSheet` already made the tab the focus owner. This only confirms
+        // the synthetic click above did not move focus; the keyboard path below then
+        // steals it on purpose.
         await expect(page.locator('#settings-tab-gabor')).toBeFocused();
         await header.focus();
         await page.keyboard.press('Enter');
