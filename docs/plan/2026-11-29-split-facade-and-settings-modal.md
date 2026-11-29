@@ -510,13 +510,17 @@ Expected: 296/296; 87 passed / 87 skipped; CSS 51 825 bytes; parity only the two
 ### Task 12: Record the result
 
 **Files:** modify `docs/changelog.md`, `docs/research/2026-11-29-rubric-main-vs-dev.md`,
-`docs/01-architecture.md` (module map), `docs/changelog.md` «Следующие шаги» (mark item 1 done).
+`docs/01-architecture.md` (module map), `docs/design/2026-11-28-legacy-skin.md` (decision 2 names
+`src/app/useSession.ts` for the hint timings; they now live in `src/app/session/hints.ts`), and the
+changelog «Следующие шаги» (mark item 1 done).
 
 - [ ] **Step 1: Measure** line counts of the two former giants and the new modules; record the
   exact commands and numbers.
 - [ ] **Step 2: Update the rubric** «Чистота кода» and the largest-file row if the evidence changes
   the score; do not hand-wave — keep the old number if the measurement does not justify 8.
-- [ ] **Step 3: Gates** (same full set as Task 11) and **Commit**
+- [ ] **Step 3: Record the parked follow-ups** (the `hints.test.ts` unit test with the fake ClockPort, the calibration fit 3 px/7.3125 px finding and the portal 50 ms vs 0.2 s focus finding from Task 5b) under «Отложено».
+
+- [ ] **Step 4: Gates** (same full set as Task 11) and **Commit**
   `docs: record the facade and settings split`.
 
 ---
