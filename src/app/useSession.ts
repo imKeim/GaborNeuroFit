@@ -85,6 +85,15 @@ interface ModeDriver {
     dispose(): void;
 }
 
+/** Options of the single settings write path (`SessionFacade.updateSettings`). */
+export interface SettingsWriteOptions {
+    /**
+     * Repaint the arena after the tree is stored (default `true`). Only a mode swap
+     * opts out: the frame selected before the swap belongs to the outgoing mode.
+     */
+    readonly repaint?: boolean;
+}
+
 export interface SessionFacade {
     mode: Ref<AppMode>;
     snapshot: ComputedRef<SessionSnapshot>;
@@ -113,7 +122,7 @@ export interface SessionFacade {
     completionReason: Ref<'limit' | 'mastered' | 'timer' | null>;
     timerRemaining: Ref<number>;
     fusionTestActive: Ref<boolean>;
-    updateSettings(next: SettingsV2): void;
+    updateSettings(next: SettingsV2, options?: SettingsWriteOptions): void;
     toggleFusionTest(): void;
     adjustStrongBalance(deltaPercent: number): void;
     attachArena(elements: ArenaElements): void;
@@ -535,15 +544,17 @@ function createFacade(): SessionFacade {
     }
 
     /**
-     * Rebuilds the canvas bitmaps after a layout change (window resize, calibration
-     * fit). Assigning `canvas.width` clears the bitmap, so whatever the arena was
-     * showing has to be painted again. `selectArenaFrame` answers what that is — a
-     * static frame is repainted with the renderer that produced it, a running RAF
-     * loop is left alone because it repaints itself on its next frame.
+     * Paints whatever the arena is supposed to show right now, without touching the
+     * canvas bitmaps: `selectArenaFrame` answers what that is — a static frame is
+     * repainted with the renderer that produced it, a running RAF loop is left alone
+     * because it repaints itself on its next frame.
+     *
+     * Two kinds of change land here, which is why it is one function: a layout change
+     * (the bitmap was cleared) and a settings write (the picture has to be derived
+     * again — the calibration sliders were dead on screen without this, `main` did it
+     * in `onSyncCallback`). `renderPort().resize()` belongs to `resizeArena` only.
      */
-    function resizeArena(): void {
-        renderPort().resize();
-
+    function repaintArenaFrame(): void {
         switch (
             selectArenaFrame({
                 mode: mode.value,
@@ -567,13 +578,23 @@ function createFacade(): SessionFacade {
                 // The parameters of the live trial are already in `angleDeg` /
                 // `frequency` / `sigma`: repaint them as they are. `ensureGaborStimulus`
                 // must not run here — it re-rolls the orientation whenever
-                // `reuseStimulus` is false, and a resize must never change the patch.
+                // `reuseStimulus` is false, and a repaint must never change the patch.
                 drawGaborFrame(gaborContrast.value, 0);
                 break;
             case 'synoptophore':
                 drawSynoptophore(1);
                 break;
         }
+    }
+
+    /**
+     * Rebuilds the canvas bitmaps after a layout change (window resize, calibration
+     * fit). Assigning `canvas.width` clears the bitmap, so whatever the arena was
+     * showing has to be painted again.
+     */
+    function resizeArena(): void {
+        renderPort().resize();
+        repaintArenaFrame();
     }
 
     // ================= Gabor =================
@@ -1260,8 +1281,17 @@ function createFacade(): SessionFacade {
         showHint('hintBtnMute');
     }
 
-    /** Single write path for the settings tree: normalize, persist, apply. */
-    function updateSettings(next: SettingsV2): void {
+    /**
+     * Single write path for the settings tree: normalize, persist, apply, repaint.
+     *
+     * The repaint is the reference behaviour (`main:src/controller/settings.ts`
+     * called `onSyncCallback()` after every input): a calibration slider is only
+     * useful if the card follows it at once, instead of on the next redraw. The one
+     * caller that must not paint is `setMode`: it writes in the middle of a mode
+     * transition, where the selected frame still belongs to the outgoing mode — it
+     * paints the new one itself once the swap has landed.
+     */
+    function updateSettings(next: SettingsV2, options: SettingsWriteOptions = {}): void {
         const normalized = normalizeSettings(next);
         const enforced: SettingsV2 =
             mode.value === 'rds'
@@ -1275,6 +1305,7 @@ function createFacade(): SessionFacade {
         settings.value = enforced;
         settingsRepository.save(enforced);
         if (!timerRunning) timerRemaining.value = enforced.gabor.timerLimitMinutes * 60;
+        if (options.repaint !== false) repaintArenaFrame();
     }
 
     function toggleFusionTest(): void {
@@ -1295,8 +1326,10 @@ function createFacade(): SessionFacade {
         }
         stopLoop();
         fusionTest.value = true;
+        // The card is what the arena holds now, so ask the same decision point that
+        // paints it after a resize instead of drawing it here.
         renderPort().resize();
-        renderPort().fusionTest(mode.value);
+        repaintArenaFrame();
     }
 
     /** Drag in the alignment test: vertical movement attenuates the strong eye. */
@@ -1308,13 +1341,14 @@ function createFacade(): SessionFacade {
         const percent = Math.max(10, Math.min(100, Math.round(current * 100 + deltaPercent)));
         const factor = percent / 100;
 
+        // No repaint of its own: the write path paints the fusion card like every
+        // other settings change, so there is one place that decides what is on the
+        // arena (`selectArenaFrame`).
         if (mode.value === 'synoptophore') {
             updateSettings({ ...settings.value, synop: { ...settings.value.synop, strongEyeContrastFactor: factor } });
         } else {
             updateSettings({ ...settings.value, hardware: { ...settings.value.hardware, strongEyeContrastFactor: factor } });
         }
-
-        if (fusionTest.value) renderPort().fusionTest(mode.value);
     }
 
     /**
@@ -1323,15 +1357,16 @@ function createFacade(): SessionFacade {
      * `anaglyph=true` and the template owns that flag, so without this the round trip
      * leaves the card on `custom`. `custom` is the user's own mode: no write at all.
      */
-    function reapplyActivePreset(): void {
+    function reapplyActivePreset(repaint = true): void {
         const restored = restorePreset(settings.value);
-        if (restored !== settings.value) updateSettings(restored);
+        if (restored !== settings.value) updateSettings(restored, { repaint });
     }
 
     function setMode(next: AppMode): void {
         if (next === mode.value) {
             // `main` re-applies the template on the tab click even when that tab is
             // already active; the `custom` guard lives inside `restorePreset`.
+            // Nothing else paints here, so this write has to.
             if (next === 'gabor') reapplyActivePreset();
             return;
         }
@@ -1349,18 +1384,23 @@ function createFacade(): SessionFacade {
         driver?.dispose();
         stopLoop();
 
+        // Mid-transition the selected frame still belongs to the outgoing mode, so the
+        // write must not paint; the swap below ends in `renderIdle()` for the new mode.
         if (settings.value.system.mode !== next || (next === 'rds' && !settings.value.hardware.anaglyph)) {
-            updateSettings({
-                ...settings.value,
-                system: { ...settings.value.system, mode: next },
-                hardware: next === 'rds' ? { ...settings.value.hardware, anaglyph: true } : settings.value.hardware,
-            });
+            updateSettings(
+                {
+                    ...settings.value,
+                    system: { ...settings.value.system, mode: next },
+                    hardware: next === 'rds' ? { ...settings.value.hardware, anaglyph: true } : settings.value.hardware,
+                },
+                { repaint: false }
+            );
         }
 
         mode.value = next;
         // After the swap, not before: `updateSettings` pins `anaglyph` while RDS is
         // still the active mode, which would undo the template's `anaglyph=false`.
-        if (next === 'gabor') reapplyActivePreset();
+        if (next === 'gabor') reapplyActivePreset(false);
 
         resetSessionState();
         driver = createDriver(next);
