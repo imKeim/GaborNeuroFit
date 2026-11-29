@@ -40,7 +40,10 @@ describe('Synoptophore machine', () => {
     it('keeps pulling one step at a time', () => {
         const result = reduce(synopMachine, 'pulling', 'PULL_STEP', ctx);
         expect(result.state).toBe('pulling');
-        expect(result.effects).toEqual([{ type: 'schedule', delayMs: 2500, event: 'PULL_STEP' }]);
+        expect(result.effects).toEqual([
+            { type: 'play', cue: 'cue' },
+            { type: 'schedule', delayMs: 2500, event: 'PULL_STEP' },
+        ]);
     });
 
     it('finishes with success when the targets reach the center', () => {

@@ -76,7 +76,10 @@ export const synopMachine = createMachine<SynopState, SynopEvent, SynopContext>(
         pulling: {
             PULL_STEP: {
                 to: 'pulling',
-                effects: (context) => [{ type: 'schedule', delayMs: context.pullSpeed, event: 'PULL_STEP' }],
+                effects: (context) => [
+                    { type: 'play', cue: 'cue' },
+                    { type: 'schedule', delayMs: context.pullSpeed, event: 'PULL_STEP' },
+                ],
             },
             TARGET_REACHED: {
                 to: 'completed',
