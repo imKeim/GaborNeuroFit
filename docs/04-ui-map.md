@@ -9,16 +9,16 @@
 | Оболочка | `AppShell.vue` | `SessionSnapshot`, `HudModel` | маршрутизация ввода |
 | Верхняя панель | `TopBar.vue` | `HudModel.mute/pause/settings/stats/info` | mute, pause, открыть модалку |
 | Арена | `Arena.vue` | `mode`, `phase`, размеры canvas | клик = primary, drag = ответ / вергенция |
-| Занавес | `Curtain.vue` | `curtainActive` | — |
-| Крест фиксации | `FixationCross.vue` | `permanentCross`, `phase` | — |
+| Занавес | `shell/Arena.vue` (`#calibration-curtain`) | `curtainActive` | — |
+| Крест фиксации | `shell/Arena.vue` (`#cross`) | `permanentCross`, `crossState` | — |
 | Счётчики | `ScoreBoard.vue` | `score`, `total`, `contrast`, `level`, `streak`, таймер | — |
 | Статус режима | `ModeStatusBar.vue` | пресет/скорость, `hintKey` | — |
 | Кнопки | `ControlsDock.vue` | `HudModel.primary/left/right/reset` | dispatch |
-| Настройки | `modals/SettingsModal.vue` | `SettingsV2`, активный таб | изменение настроек |
-| Дашборд | `modals/StatsModal.vue` | профили, сессии | CSV, профили, табы |
-| Руководство | `modals/InfoModal.vue` | i18n | — |
-| Алерт / подтверждение | `AlertDialog.vue`, `ConfirmDialog.vue` | очередь диалогов | OK / Yes / No |
-| Калибровка | `modals/FusionTestOverlay.vue` | `isFusionTestActive`, `strongEyeContrastFactor` | drag вверх/вниз, закрыть |
+| Настройки | `shell/SettingsModal.vue` + `settings/*` | `SettingsV2`, активный таб | изменение настроек |
+| Дашборд | `shell/StatsModal.vue` | профили, сессии | CSV, профили, табы |
+| Руководство | `shell/InfoModal.vue` | i18n | — |
+| Алерт / подтверждение | `shell/DialogHost.vue` (`custom-alert-modal`, `custom-confirm-modal`) | очередь диалогов | OK / Yes / No |
+| Калибровка | `shell/SettingsModal.vue` (`calibration-mode`) + `settings/SettingsHardwareTab.vue` | `fusionTestActive`, `strongEyeContrastFactor` | drag вверх/вниз, закрыть |
 
 ## 2. Правила кнопок (реализуются в `core/hud/hud-model.ts`)
 
