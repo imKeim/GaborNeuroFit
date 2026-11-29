@@ -33,6 +33,7 @@ import { normalizeSettings } from '../core/settings/normalize';
 import { restorePreset, restorePresetForMode } from '../core/settings/presets';
 import { selectArenaFrame } from './arena-frame';
 import { createDialogService, type DialogModel } from './session/dialogs';
+import { createHintPresenter } from './session/hints';
 import type { AppMode, EyeSide } from '../core/types/clinical';
 import type { GaborPhase, RdsPhase, SessionSnapshot, SynopPhase } from '../core/types/runtime';
 
@@ -41,19 +42,6 @@ const FLICKER_STEP = 0.0072;
 const RDS_NOISE_INTERVAL = 55;
 const MILESTONE_STREAK = 12;
 const TARGET_LIMIT = 50;
-
-/**
- * Presentation timings of `main:src/ui/hint.ts`. They are hud-only: no clinical
- * value depends on them.
- */
-const GAMEPLAY_HINT_KEYS = new Set(['hintBtnStart', 'hintBtnLeft', 'hintBtnRight', 'hintBtnReset']);
-const GAMEPLAY_HINT_MS = 1200;
-const SYSTEM_HINT_MS = 2000;
-const HOVER_HINT_MS = 2500;
-const HOVER_DEBOUNCE_MS = 50;
-const HOVER_HIDE_MS = 100;
-/** The reference keeps the anti-cheat warning on the scoreboard for three seconds. */
-const WARNING_MS = 3000;
 
 type AnyEvent = GaborEvent | RdsEvent | SynopEvent;
 
@@ -180,22 +168,14 @@ function createFacade(): SessionFacade {
 
     const paused = ref(false);
     const completed = ref(false);
-    const hintKey = ref<string | null>(null);
-    const warning = ref<string | null>(null);
-    const feedback = ref<'none' | 'success' | 'error'>('none');
+    // --- Hint presentation ---
+    const { hintKey, warning, feedback, showHint, hoverHint, showWarning, pulseFeedback, resetHintState } =
+        createHintPresenter(browserClock);
     const completionReason = ref<'limit' | 'mastered' | 'timer' | null>(null);
     const timerRemaining = ref(settings.value.gabor.timerLimitMinutes * 60);
     let timerRunning = false;
     let timerEndAt = 0;
     let timerHandle = 0;
-    let hintHandle = 0;
-    let hoverDebounceHandle = 0;
-    let hoverHideHandle = 0;
-    let warningHandle = 0;
-    /** An action hint owns the bar and ignores `mouseout`, exactly like the reference. */
-    let hintActionLocked = false;
-    /** Gameplay hints educate once per page load, not once per trial. */
-    const gameplayHintsShown = new Set<string>();
     const fusionTest = ref(false);
     let wasPausedBeforeFusion = false;
     let wasPausedBeforeOverlay = false;
@@ -891,105 +871,6 @@ function createFacade(): SessionFacade {
         }
     }
 
-    // ================= Hint presentation =================
-
-    function clearHintTimers(): void {
-        if (hintHandle !== 0) {
-            browserClock.clearTimeout(hintHandle);
-            hintHandle = 0;
-        }
-        if (hoverDebounceHandle !== 0) {
-            browserClock.clearTimeout(hoverDebounceHandle);
-            hoverDebounceHandle = 0;
-        }
-        if (hoverHideHandle !== 0) {
-            browserClock.clearTimeout(hoverHideHandle);
-            hoverHideHandle = 0;
-        }
-    }
-
-    /** Shows `key` for `durationMs`, replacing whatever hint was on screen. */
-    function displayHint(key: string, durationMs: number): void {
-        if (hintHandle !== 0) browserClock.clearTimeout(hintHandle);
-        hintKey.value = key;
-        hintHandle = browserClock.setTimeout(() => {
-            hintHandle = 0;
-            hintActionLocked = false;
-            hintKey.value = null;
-        }, durationMs);
-    }
-
-    /**
-     * Action hint: gameplay keys educate once per page load for 1.2 s, systemic
-     * keys answer an action for 2 s, and either of them holds the bar until it
-     * retires (`mouseout` cannot cut it short).
-     */
-    function showHint(key: string): void {
-        const gameplay = GAMEPLAY_HINT_KEYS.has(key);
-        if (gameplay) {
-            if (gameplayHintsShown.has(key)) return;
-            gameplayHintsShown.add(key);
-        }
-        clearHintTimers();
-        hintActionLocked = true;
-        displayHint(key, gameplay ? GAMEPLAY_HINT_MS : SYSTEM_HINT_MS);
-    }
-
-    /**
-     * Hover hint: silent for gameplay keys, 50 ms debounce on entry, 2.5 s display
-     * and a 100 ms retreat once the pointer leaves. `immediate` mirrors keyboard
-     * focus, which the reference renders without debounce.
-     */
-    function hoverHint(key: string | null, immediate = false): void {
-        if (key !== null && GAMEPLAY_HINT_KEYS.has(key)) return;
-        if (hintActionLocked) return;
-        if (hoverHideHandle !== 0) {
-            browserClock.clearTimeout(hoverHideHandle);
-            hoverHideHandle = 0;
-        }
-
-        if (key === null) {
-            hoverHideHandle = browserClock.setTimeout(() => {
-                hoverHideHandle = 0;
-                if (!hintActionLocked) hintKey.value = null;
-            }, HOVER_HIDE_MS);
-            return;
-        }
-
-        if (hoverDebounceHandle !== 0) {
-            browserClock.clearTimeout(hoverDebounceHandle);
-            hoverDebounceHandle = 0;
-        }
-        const render = (): void => {
-            hoverDebounceHandle = 0;
-            if (hintActionLocked) return;
-            displayHint(key, HOVER_HINT_MS);
-        };
-        if (immediate || hintKey.value !== null) render();
-        else hoverDebounceHandle = browserClock.setTimeout(render, HOVER_DEBOUNCE_MS);
-    }
-
-    /**
-     * Anti-cheat warning of the synoptophore (`main:src/controller/synop.ts`): the
-     * scoreboard shows the sentence for 3 s on its own timer, independent of the
-     * status-bar hint.
-     */
-    function showWarning(key: string): void {
-        if (warningHandle !== 0) browserClock.clearTimeout(warningHandle);
-        warning.value = key;
-        warningHandle = browserClock.setTimeout(() => {
-            warningHandle = 0;
-            warning.value = null;
-        }, WARNING_MS);
-    }
-
-    function pulseFeedback(kind: 'success' | 'error'): void {
-        feedback.value = kind;
-        browserClock.setTimeout(() => {
-            if (feedback.value === kind) feedback.value = 'none';
-        }, 360);
-    }
-
     function resetSessionState(): void {
         gaborScore.value = 0;
         gaborTotal.value = 0;
@@ -1015,15 +896,7 @@ function createFacade(): SessionFacade {
         completed.value = false;
         paused.value = false;
         milestone.value = 'none';
-        hintKey.value = null;
-        warning.value = null;
-        hintActionLocked = false;
-        clearHintTimers();
-        if (warningHandle !== 0) {
-            browserClock.clearTimeout(warningHandle);
-            warningHandle = 0;
-        }
-        feedback.value = 'none';
+        resetHintState();
         completionReason.value = null;
         reuseStimulus = false;
         stopLoop();
