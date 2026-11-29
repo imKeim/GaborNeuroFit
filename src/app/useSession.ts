@@ -31,6 +31,7 @@ import { createAudioAdapter } from '../adapters/audio.adapter';
 import { createRepositoryAdapter } from '../adapters/repository.adapter';
 import { normalizeSettings } from '../core/settings/normalize';
 import { restorePreset, restorePresetForMode } from '../core/settings/presets';
+import { selectArenaFrame } from './arena-frame';
 import type { AppMode, EyeSide } from '../core/types/clinical';
 import type { GaborPhase, RdsPhase, SessionSnapshot, SynopPhase } from '../core/types/runtime';
 
@@ -266,6 +267,10 @@ function createFacade(): SessionFacade {
         });
 
     const isStatic = computed(() => settings.value.gabor.static || settings.value.gabor.flicker);
+    /** A RAF loop owns the Gabor frame: flicker, or the dynamic crowding flanks. */
+    const gaborAnimated = computed(
+        () => settings.value.gabor.flicker || (settings.value.gabor.crowding.enabled && settings.value.gabor.crowding.dynamic)
+    );
     const flashMs = computed(() => flashDurationMs(settings.value.gabor.flashDuration, gaborLevel.value));
     const synopDistance = computed(() => Math.hypot(synopTargetX.value, synopTargetY.value));
 
@@ -531,15 +536,44 @@ function createFacade(): SessionFacade {
 
     /**
      * Rebuilds the canvas bitmaps after a layout change (window resize, calibration
-     * fit). Assigning `canvas.width` clears the bitmap, so the static frames the
-     * shell shows have to be repainted — otherwise the L/R card and the idle fusion
-     * lock disappear until the next state transition. A paused trial owns no frame
-     * of its own: repainting the idle state is what keeps it from going blank.
+     * fit). Assigning `canvas.width` clears the bitmap, so whatever the arena was
+     * showing has to be painted again. `selectArenaFrame` answers what that is — a
+     * static frame is repainted with the renderer that produced it, a running RAF
+     * loop is left alone because it repaints itself on its next frame.
      */
     function resizeArena(): void {
         renderPort().resize();
-        if (fusionTest.value) renderPort().fusionTest(mode.value);
-        else if (paused.value || activePhase.value === 'idle' || activePhase.value === 'completed') renderIdle();
+
+        switch (
+            selectArenaFrame({
+                mode: mode.value,
+                phase: activePhase.value,
+                paused: paused.value,
+                fusionTest: fusionTest.value,
+                gaborAnimated: gaborAnimated.value,
+                gaborStatic: isStatic.value,
+                synopFlicker: settings.value.synop.flicker,
+            })
+        ) {
+            case 'fusion-test':
+                renderPort().fusionTest(mode.value);
+                break;
+            case 'live':
+                break;
+            case 'idle':
+                renderIdle();
+                break;
+            case 'gabor':
+                // The parameters of the live trial are already in `angleDeg` /
+                // `frequency` / `sigma`: repaint them as they are. `ensureGaborStimulus`
+                // must not run here — it re-rolls the orientation whenever
+                // `reuseStimulus` is false, and a resize must never change the patch.
+                drawGaborFrame(gaborContrast.value, 0);
+                break;
+            case 'synoptophore':
+                drawSynoptophore(1);
+                break;
+        }
     }
 
     // ================= Gabor =================
@@ -579,7 +613,7 @@ function createFacade(): SessionFacade {
 
     function startGaborLoop(): void {
         const gabor = settings.value.gabor;
-        const animate = gabor.flicker || (gabor.crowding.enabled && gabor.crowding.dynamic);
+        const animate = gaborAnimated.value;
         if (!animate || frameHandle !== 0) return;
 
         loopStart = browserClock.now();
