@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test';
 
+import { observeHint } from './support/hints';
+
 /**
  * Status bar contract of `main:src/ui/hint.ts` (design decision 2): a hint takes over
  * the mode line instead of the mode text, gameplay onboarding is shown once per page
@@ -23,9 +25,12 @@ test.describe('status bar hints', () => {
         await page.goto('/');
         await expect(bar(page)).not.toHaveClass(/hint-mode/);
 
+        // Start watching before the click: on a cold server the click call itself can
+        // outlast the 1.2 s hint budget, so the observer holds the proof instead of a
+        // post-click assertion that would arrive after the hint retired.
+        const observed = observeHint(page);
         await clickStart(page);
-        await expect(bar(page)).toHaveClass(/hint-mode/);
-        await expect(hint(page)).toHaveText(/Start/i);
+        expect(await observed).toMatch(/Start/i);
 
         // 1.2 s budget, then the mode line is back.
         await expect(bar(page)).not.toHaveClass(/hint-mode/, { timeout: 4000 });

@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test';
 
+import { observeHint } from './support/hints';
+
 /**
  * Acceptance: onboarding hints, the portrait shield and a phone-sized layout that
  * keeps the arena and controls inside the viewport. The hints are a mode of the
@@ -43,9 +45,12 @@ test.describe('reactive shell: mobile viewport and hints', () => {
 
         await expect(bar).not.toHaveClass(/hint-mode/);
 
+        // Watch from before the click: a cold server can spend more than the 1.2 s
+        // hint budget inside `click()` itself, so the observer proves the hint
+        // appeared even when its window closed before the click returned.
+        const observed = observeHint(page);
         await clickStart(page);
-        await expect(bar).toHaveClass(/hint-mode/);
-        await expect(hint).not.toBeEmpty();
+        expect(await observed).toMatch(/Start/i);
 
         // 1.2 s gameplay budget: the status bar returns to mode/speed.
         await expect(bar).not.toHaveClass(/hint-mode/, { timeout: 5000 });
