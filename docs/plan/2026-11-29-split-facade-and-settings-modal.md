@@ -30,7 +30,7 @@ Playwright, Vite 8, the skin parity harness (`scripts/audit/skin`).
 - No new dependency, no config change.
 - `useSession()` keeps its 37-key return shape and all exported types
   (`ArenaElements`, `SettingsWriteOptions`, `SessionFacade`, `DialogModel`, `ModeDriver`).
-- Every task ends with: `npm run type-check`, `npm test` (293/293, 29 files) and the task's targeted
+- Every task ends with: `npm run type-check`, `npm test` (296/296, 30 files; 293 baseline + 3 predicate tests) and the task's targeted
   e2e specs green. Tasks 5 and 11 additionally run the full `npx playwright test` (86 passed) and the
   16-state parity; the final task repeats everything.
 - Parity expectation: the only diff lines are the two explained `completed` rows (decision 9);
@@ -207,7 +207,7 @@ npm run audit:css
 node scripts/audit/skin/capture.mjs --url http://localhost:5199/ --out docs/research/skin/cur --states all
 node scripts/audit/skin/diff.mjs --ref docs/research/skin/ref --cur docs/research/skin/cur
 ```
-Expected: 293/293, e2e green, CSS 51 825 bytes, parity only the two `completed` rows.
+Expected: 296/296, e2e green, CSS 51 825 bytes, parity only the two `completed` rows.
 
 - [ ] **Step 5: Commit**
 
@@ -266,7 +266,15 @@ same order and the same inline styles.
 
 `nudgeTimers` and `onBeforeUnmount` move together. Do not leave a timer in the parent writing to a
 detached slider.
-- [ ] **Step 2: Gates**
+- [ ] **Step 2: Remove the now-dead root wrappers**
+
+After all five sections have moved, `isActive`, `isPresetActive` and `visibleIn` in the root have no
+callers (Task 1's child and tasks 2–5 use the pure helpers directly). Delete the three wrappers and
+any import that only served them (`applyPreset` if `choosePreset` moved, `resolveConflicts`,
+`detectPreset`, `SettingsV2`, `SettingTrigger`). `npm run type-check` and the unit/e2e suite prove the
+removal is clean; do not delete anything still referenced by the root shell/footer.
+
+- [ ] **Step 3: Gates**
 
 ```powershell
 npm run type-check
@@ -277,9 +285,9 @@ node scripts/audit/skin/capture.mjs --url http://localhost:5199/ --out docs/rese
 node scripts/audit/skin/diff.mjs --ref docs/research/skin/ref --cur docs/research/skin/cur
 ```
 Expected: `calibration` state identical; only the two `completed` rows; calibration e2e green.
-- [ ] **Step 3: Commit** `refactor(settings): split the hardware tab into a component`
+- [ ] **Step 4: Commit** `refactor(settings): split the hardware tab into a component`
 
-**Phase A exit gate:** `npm run type-check`, `npm test` (293), full `npx playwright test` (86),
+**Phase A exit gate:** `npm run type-check`, `npm test` (296), full `npx playwright test` (86),
 `npm run audit:css`, full parity (2 explained rows). Record the final line count of
 `SettingsModal.vue` in the ledger; target ≤ 300 lines.
 
@@ -442,7 +450,7 @@ npm run audit:css
 node scripts/audit/skin/capture.mjs --url http://localhost:5199/ --out docs/research/skin/cur --states all
 node scripts/audit/skin/diff.mjs --ref docs/research/skin/ref --cur docs/research/skin/cur
 ```
-Expected: 293/293; 86 passed / 86 skipped; CSS 51 825 bytes; parity only the two explained rows.
+Expected: 296/296; 86 passed / 86 skipped; CSS 51 825 bytes; parity only the two explained rows.
 - [ ] **Step 3: Commit** `refactor(session): extract the machine drivers`
 
 **Phase B exit gate:** `useSession.ts` ≤ 640 lines, no new file > 450 lines; full gates; parity.
