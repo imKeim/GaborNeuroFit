@@ -1,0 +1,196 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useSession } from '../../../app/useSession'
+
+const session = useSession()
+const { snapshot, hud, settings, fusionTestActive, feedback, containerLevel } = session
+const { t } = useI18n()
+
+const gaborCanvas = ref<HTMLCanvasElement | null>(null)
+const overlayCanvas = ref<HTMLCanvasElement | null>(null)
+const dragging = ref(false)
+const didDrag = ref(false)
+let dragOriginX = 0
+let dragOriginY = 0
+let fusionDragging = false
+let fusionLastY = 0
+
+/**
+ * `data-start-disabled` mirrors the legacy view controller, which copied the
+ * attribute *before* writing the button property. The dataset therefore trails the
+ * button by one synchronisation: on the first frame of a flash it still reports the
+ * previous phase, and while the pause watermark is up it says `false`.
+ */
+const startDisabledMirror = ref(false)
+let lastWrittenStartDisabled = false
+watch(
+  snapshot,
+  () => {
+    // The legacy controller runs one extra synchronisation when a session completes,
+    // so the victory frame carries the live value instead of the lagging one.
+    startDisabledMirror.value = snapshot.value.sessionCompleted
+      ? hud.value.primary.disabled
+      : lastWrittenStartDisabled
+    lastWrittenStartDisabled = hud.value.primary.disabled
+  },
+  { flush: 'pre' }
+)
+
+/** Legacy mirror of `#container.disabled`: the synoptophore rule is its own. */
+const containerDisabled = computed(() => {
+  const current = snapshot.value
+  if (current.mode === 'synoptophore') return current.phase !== 'aligning' && current.phase !== 'pulling'
+  return hud.value.primary.disabled
+})
+
+/** Port of `main:src/ui/view-controller.ts → resolveCrossState`. */
+const crossState = computed(() => {
+  const current = snapshot.value
+  if (fusionTestActive.value) return 'visible'
+  if (current.curtainActive) return 'hidden'
+  if (current.mode === 'synoptophore') return 'hidden'
+
+  if (current.mode === 'rds') {
+    if (!settings.value.rds.permanentCross) return 'hidden'
+    const stimulusActive = current.phase === 'awaiting' && !current.paused
+    return stimulusActive ? 'white-halo' : 'hidden'
+  }
+
+  if (current.paused) return 'dimmed'
+  const stimulusVisible =
+    current.phase === 'exposing' ||
+    (current.phase === 'awaiting' && (settings.value.gabor.static || settings.value.gabor.flicker))
+  if (stimulusVisible) return settings.value.gabor.permanentCross ? 'dimmed' : 'hidden'
+  return 'visible'
+})
+
+/** Legacy `data-synop-state` uses `align` where the runtime says `aligning`. */
+const synopState = computed(() => {
+  const current = snapshot.value
+  if (current.mode !== 'synoptophore') return 'idle'
+  return current.phase === 'aligning' ? 'align' : current.phase
+})
+
+const canDrag = computed(() => snapshot.value.mode === 'synoptophore' && snapshot.value.phase === 'aligning')
+
+function attach(): void {
+  const gabor = gaborCanvas.value
+  const overlay = overlayCanvas.value
+  if (!gabor || !overlay) return
+  const overlayCtx = overlay.getContext('2d')
+  if (!overlayCtx) return
+  session.attachArena({ gabor, overlay, overlayCtx })
+}
+
+function onResize(): void {
+  session.resize()
+}
+
+function onPointerDown(event: PointerEvent): void {
+  if (fusionTestActive.value) {
+    fusionDragging = true
+    fusionLastY = event.clientY
+    ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
+    return
+  }
+  if (!canDrag.value) return
+  dragging.value = true
+  didDrag.value = false
+  dragOriginX = event.clientX
+  dragOriginY = event.clientY
+  session.beginDrag()
+  ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
+}
+
+function onPointerMove(event: PointerEvent): void {
+  if (fusionDragging) {
+    const delta = (fusionLastY - event.clientY) * 0.4
+    fusionLastY = event.clientY
+    if (delta !== 0) session.adjustStrongBalance(delta)
+    return
+  }
+  if (!dragging.value) return
+  const element = event.currentTarget as HTMLElement
+  const ratio = 256 / Math.max(1, element.clientWidth)
+  const dx = Math.round((event.clientX - dragOriginX) * ratio)
+  const dy = Math.round((event.clientY - dragOriginY) * ratio)
+  if (Math.abs(dx) > 1 || Math.abs(dy) > 1) didDrag.value = true
+  session.dragTo(dx, dy)
+}
+
+function onPointerUp(): void {
+  if (fusionDragging) {
+    fusionDragging = false
+    return
+  }
+  if (!dragging.value) return
+  dragging.value = false
+  session.endDrag()
+}
+
+function onArenaClick(): void {
+  if (fusionTestActive.value) return
+  if (didDrag.value) {
+    didDrag.value = false
+    return
+  }
+  if (canDrag.value) return
+  session.primary()
+}
+
+onMounted(() => {
+  attach()
+  window.addEventListener('resize', onResize)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', onResize)
+  session.detachArena()
+})
+</script>
+
+<template>
+  <!-- Section: Clinical Foveation Workspace -->
+  <main id="workspace" role="main" aria-label="Visual Stimulation Arena">
+    <div
+      id="container"
+      :data-app-mode="snapshot.mode"
+      :data-paused="String(snapshot.paused)"
+      :data-curtain-active="String(snapshot.curtainActive)"
+      :data-level="String(containerLevel)"
+      :data-synop-state="synopState"
+      :data-session-completed="String(snapshot.sessionCompleted)"
+      :data-start-disabled="String(startDisabledMirror)"
+      :data-cross-state="crossState"
+      :class="{
+        disabled: !snapshot.paused && containerDisabled,
+        'paused-state': snapshot.paused,
+        dragging,
+        'success-pulse': feedback === 'success',
+        'error-shake': feedback === 'error',
+        'calibration-active': fusionTestActive,
+      }"
+      @click="onArenaClick"
+      @pointerdown="onPointerDown"
+      @pointermove="onPointerMove"
+      @pointerup="onPointerUp"
+      @pointercancel="onPointerUp"
+    >
+      <!-- Logic: GPU Hardware-Accelerated Bottom Layer (WebGL) -->
+      <canvas id="gaborCanvas" ref="gaborCanvas" width="256" height="256" aria-hidden="true"></canvas>
+      <!-- Logic: HUD Transparent Top Layer (Canvas 2D) -->
+      <canvas id="overlayCanvas" ref="overlayCanvas" width="256" height="256" aria-hidden="true"></canvas>
+
+      <!-- Logic: Protective Rest Shutter (Melts dynamically to avoid visual shock) -->
+      <div id="calibration-curtain" :class="{ active: snapshot.curtainActive }" aria-hidden="true"></div>
+
+      <div id="pause-watermark" :class="{ active: snapshot.paused && !fusionTestActive }" data-i18n="pauseWatermark" aria-hidden="true">{{ t('pauseWatermark') }}</div>
+
+      <div id="cross" class="cross-dimmed" aria-hidden="true">
+        <div class="cross-line-h"></div>
+        <div class="cross-line-v"></div>
+      </div>
+    </div>
+  </main>
+</template>

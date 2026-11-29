@@ -1,0 +1,132 @@
+/**
+ * @file hud-model.ts
+ * @description The single source of truth for control availability. Given the mode,
+ * phase and session flags, it answers every "why is this button grey" question.
+ *
+ * No framework, no i18n, no DOM: it returns translation keys and booleans. The
+ * interface only renders the result.
+ *
+ * @copyright (C) 2026 Pavel Korotkov
+ * @license GNU GPL v3
+ */
+
+import type { AppMode } from '../types/clinical';
+import type { TrialPhase } from '../types/runtime';
+import { HUD_LABELS } from './labels';
+
+export interface HudSessionFlags {
+    readonly score: number;
+    readonly total: number;
+    readonly sessionCompleted: boolean;
+    readonly paused: boolean;
+}
+
+export interface HudInput {
+    readonly mode: AppMode;
+    readonly phase: TrialPhase;
+    readonly session: HudSessionFlags;
+    /** The stimulus stays on screen until answered (static or 10 Hz flicker). */
+    readonly staticStimulus: boolean;
+    /** A modal or calibration overlay owns the screen. */
+    readonly overlayOpen: boolean;
+}
+
+export interface HudButton {
+    readonly labelKey: string;
+    readonly disabled: boolean;
+    readonly visible: boolean;
+}
+
+export interface HudModel {
+    readonly primary: HudButton;
+    readonly left: HudButton;
+    readonly right: HudButton;
+    readonly reset: HudButton;
+    readonly pause: HudButton;
+    readonly mute: HudButton;
+    readonly settings: HudButton;
+    readonly stats: HudButton;
+    readonly info: HudButton;
+    readonly hintKey: string | null;
+}
+
+const button = (labelKey: string, disabled: boolean, visible = true): HudButton => ({ labelKey, disabled, visible });
+
+/** Pause is structurally refused during time-critical visual phases. */
+function pauseBlockedByPhase(input: HudInput): boolean {
+    if (input.mode === 'gabor') {
+        return input.phase === 'cueing' || input.phase === 'exposing' || input.phase === 'feedback';
+    }
+    if (input.mode === 'rds') {
+        return input.phase === 'cueing' || input.phase === 'feedback';
+    }
+    return input.phase === 'pulling';
+}
+
+function primaryLabel(input: HudInput): string {
+    const { mode, phase, session } = input;
+
+    if (session.sessionCompleted) return HUD_LABELS.resetSession;
+
+    if (mode === 'synoptophore') {
+        if (phase === 'aligning') return HUD_LABELS.lockFusion;
+        if (phase === 'pulling') return HUD_LABELS.slipReset;
+        return HUD_LABELS.startAlignment;
+    }
+
+    if (mode === 'rds') {
+        return session.total > 0 ? HUD_LABELS.nextStereogram : HUD_LABELS.startStereogram;
+    }
+
+    if (phase === 'awaiting') return HUD_LABELS.reflash;
+    return session.total > 0 ? HUD_LABELS.nextFlash : HUD_LABELS.startFlash;
+}
+
+function primaryDisabled(input: HudInput): boolean {
+    const { mode, phase, session, overlayOpen, staticStimulus } = input;
+
+    if (session.sessionCompleted) return overlayOpen;
+    if (session.paused || overlayOpen) return true;
+
+    if (mode === 'synoptophore') return false;
+
+    if (mode === 'rds') {
+        return phase !== 'idle';
+    }
+
+    // Gabor
+    if (phase === 'cueing' || phase === 'exposing' || phase === 'feedback' || phase === 'advancing') return true;
+    if (phase === 'awaiting') return staticStimulus;
+    return false;
+}
+
+function directionDisabled(input: HudInput): boolean {
+    const { session, overlayOpen, phase } = input;
+    if (session.sessionCompleted || session.paused || overlayOpen) return true;
+    return phase !== 'awaiting';
+}
+
+export function buildHudModel(input: HudInput): HudModel {
+    const { mode, phase, session, overlayOpen } = input;
+    const locked = session.sessionCompleted || overlayOpen;
+    const directionVisible = mode !== 'synoptophore';
+
+    const directionState = directionDisabled(input);
+
+    return {
+        primary: button(primaryLabel(input), primaryDisabled(input)),
+        left: button(HUD_LABELS.left, directionState || !directionVisible, directionVisible),
+        right: button(HUD_LABELS.right, directionState || !directionVisible, directionVisible),
+        reset: button(HUD_LABELS.reset, locked || session.paused || phase !== 'aligning', mode === 'synoptophore'),
+        pause: button(
+            session.paused ? HUD_LABELS.resume : HUD_LABELS.pause,
+            locked || pauseBlockedByPhase(input)
+        ),
+        mute: button(HUD_LABELS.mute, session.sessionCompleted),
+        settings: button(HUD_LABELS.settings, locked || pauseBlockedByPhase(input)),
+        stats: button(HUD_LABELS.stats, locked || pauseBlockedByPhase(input)),
+        info: button(HUD_LABELS.info, locked || pauseBlockedByPhase(input)),
+        hintKey: null,
+    };
+}
+

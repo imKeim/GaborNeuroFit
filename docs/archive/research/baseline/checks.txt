@@ -1,0 +1,18 @@
+=== type-check ===
+
+> gabor-neuro-fit@2.0.0 type-check
+> tsc --noEmit
+
+type-check exit=0
+=== unit tests ===
+
+ RUN  v4.1.9 S:/Yandex.Disk/dev/GaborNeuroFit
+
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+
+ Test Files  3 passed (3)
+      Tests  21 passed (21)
+   Start at  14:53:20
+   Duration  1.69s (transform 165ms, setup 0ms, import 358ms, tests 18ms, environment 4.12s)
+
+tests exit=0

@@ -1,0 +1,57 @@
+/* ==========================================================================
+   Block: DOM Reset & Clinical Typography
+   ========================================================================== */
+*, *::before, *::after {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+}
+
+body {
+    margin: 0;
+    padding: 0;
+    /* 
+     * @clinical Neutral sRGB gray radial gradient background prevents retinal 
+     * light adaptation and maintains pupil diameter stability between flashes.
+     */
+    background: radial-gradient(circle at center, #7f7f7f 0%, #585858 100%);
+    color: #f1f3f9;
+    font-family: 'Overpass', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    /* 
+     * @architecture Tabular nums ensure scoring digits don't shift layout 
+     * horizontally during fast tracking updates.
+     */
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100vw;
+    height: 100vh; /* Legacy browser fallback */
+    height: 100dvh; /* Modern dynamic bounds */
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+input, select, button, option, .badge {
+    font-family: inherit;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+}
+
+img.emoji {
+    height: 1.1em;
+    width: 1.1em;
+    margin: 0 .05em 0 .1em;
+    /* Clinical: middle alignment prevents subpixel line-height shifts during scaling */
+    vertical-align: middle;
+    display: inline-block;
+}
+
+.control-btn img.emoji {
+    width: clamp(12px, 2.5dvh, 18px);
+    height: clamp(12px, 2.5dvh, 18px);
+    margin: 0;
+    vertical-align: middle;
+}
+

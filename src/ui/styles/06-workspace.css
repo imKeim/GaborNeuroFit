@@ -1,0 +1,76 @@
+/* ==========================================================================
+   Block: Clinical Workspace (Foveal Arena)
+   ========================================================================== */
+#workspace {
+    flex: 1 1 0%;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+}
+
+#container {
+    position: relative;
+
+    /* Dynamic auto-scaling square layout driven by fluid viewport height constraints */
+    width: 100%;
+    height: 100%;
+    max-width: min(420px, 100% - 24px, 100dvh - 420px);
+    max-height: min(420px, 100% - 24px, 100dvh - 420px);
+    aspect-ratio: 1 / 1;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-premium);
+    overflow: hidden;
+    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
+    cursor: default; 
+    touch-action: none; /* Prevents absolutely all browser scrolling/zooming over the canvas */
+
+    will-change: transform, box-shadow;
+    backface-visibility: hidden;
+    transform: translateZ(0);
+    
+    transition: box-shadow 0.28s cubic-bezier(0.25, 0.8, 0.25, 1), opacity 0.3s ease, filter 0.3s ease;
+}
+
+/*
+ * @clinical Multisensory Kinesthetic Feedback
+ * Pulsing border when the patient actively swipes or drags the canvas.
+ * - Operant Conditioning: Provides immediate micro-reward confirmation for children.
+ * - Parietal Lobe Anchor: Syncs visual boundaries with tactile finger placement
+ *   during Synoptophore vergence training (Spatiomotor integration).
+ */
+#container:not(.disabled):active,
+#container.dragging {
+    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3),
+                0 0 0 2px rgba(255, 255, 255, 0.25),
+                0 0 24px rgba(59, 144, 255, 0.25);
+    transition: box-shadow 0.1s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    position: absolute;
+    top: 0;
+    left: 0;
+    will-change: transform;
+    transform: translateZ(0);
+    transition: opacity 0.3s ease, filter 0.3s ease;
+}
+
+#gaborCanvas {
+    z-index: var(--z-canvas-gpu);
+    background-color: #7f7f7f;
+}
+
+#overlayCanvas {
+    z-index: var(--z-canvas-hud);
+    background-color: transparent;
+    pointer-events: none;
+}
+

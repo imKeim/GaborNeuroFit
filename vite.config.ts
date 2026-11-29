@@ -11,12 +11,14 @@
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { configDefaults } from 'vitest/config';
+import vue from '@vitejs/plugin-vue';
 
 export default defineConfig({
   /** @description Force relative base paths to enable standalone local deployments. */
   base: './',
 
   plugins: [
+    vue(),
     /**
      * @block PWA Orchestration
      * @clinical Offline Continuity: Guarantees that vision therapy remains accessible 
@@ -30,9 +32,7 @@ export default defineConfig({
         'icon-192.png',
         'icon-192-maskable.png',
         'icon-512.png',
-        'icon-512-maskable.png',
-        'i18n/en.json',
-        'i18n/ru.json'
+        'icon-512-maskable.png'
       ],
       manifest: {
         name: 'GaborNeuroFit Training Suite',

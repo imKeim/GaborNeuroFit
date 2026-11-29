@@ -1,0 +1,71 @@
+/* ==========================================================================
+   Block: App Shell (Fluid Adaptive Container)
+   ========================================================================== */
+#app-wrapper {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+
+    /* Maximum expansion bounds for mobile baseline */
+    width: 100%;
+    height: 100%;
+    max-width: 100vw;
+    max-height: 100dvh;
+
+    /* Universal Glassmorphism Baseline */
+    background: rgba(120, 120, 120, 0.35);
+    -webkit-backdrop-filter: blur(16px) saturate(120%);
+    backdrop-filter: blur(16px) saturate(120%);
+
+    box-shadow: 0 30px 100px rgba(0, 0, 0, 0.12),
+                0 10px 25px rgba(0, 0, 0, 0.08);
+
+    border: 1px solid transparent;
+    border-radius: 0;
+
+    /* Graceful edge constraints respecting OS hardware cutouts (e.g., Dynamic Island) */
+    padding: calc(var(--pad-v) + env(safe-area-inset-top, 0px))
+             calc(var(--pad-h) + env(safe-area-inset-right, 0px))
+             calc(var(--pad-v) + env(safe-area-inset-bottom, 0px))
+             calc(var(--pad-h) + env(safe-area-inset-left, 0px));
+    gap: var(--gap-core);
+
+    /* Orchestrated Transition and Post-load fade */
+    opacity: 0;
+    /* Hardware acceleration restricted strictly to compositing layer properties to prevent VRAM bloat */
+    will-change: opacity, transform;
+    transition:
+        opacity 0.3s ease-out,
+        max-width 0.4s cubic-bezier(0.25, 1, 0.5, 1),
+        max-height 0.4s cubic-bezier(0.25, 1, 0.5, 1),
+        border-radius 0.4s cubic-bezier(0.25, 1, 0.5, 1),
+        padding 0.4s cubic-bezier(0.25, 1, 0.5, 1),
+        border-color 0.4s ease;
+}
+
+#app-wrapper.loaded {
+    opacity: 1;
+}
+
+body.modal-is-open #app-wrapper {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+
+/*
+ * @architecture Enterprise Desktop Mutation
+ * Smoothly morphs the full-screen canvas into a centered, floating frosted-glass console.
+ */
+@media (min-width: 530px) {
+    #app-wrapper {
+        max-width: clamp(480px, 90vw, 640px);
+        height: 100%;
+        max-height: clamp(600px, 98dvh, 1080px);
+
+        border-color: rgba(127, 127, 127, 0.2);
+        border-radius: var(--radius-premium);
+
+        padding: 16px clamp(20px, 3vw, 32px);
+    }
+}
+

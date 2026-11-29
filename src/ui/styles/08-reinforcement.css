@@ -1,0 +1,107 @@
+/* ==========================================================================
+   Block: Clinical Reinforcement Animations
+   ========================================================================== */
+#flash-overlay {
+    z-index: var(--z-flash-overlay);
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none;
+    opacity: 0;
+    will-change: opacity;
+    transition: opacity 0.5s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+#flash-overlay.flash-success { background-color: #0a4b5c; opacity: 0.22; }
+#flash-overlay.flash-error { background-color: #5c161b; opacity: 0.22; }
+#flash-overlay.fade-out { opacity: 0 !important; }
+
+@keyframes successPulse {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.04); }
+    100% { transform: scale(1); }
+}
+
+.success-pulse {
+    animation: successPulse 0.25s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+}
+
+@keyframes errorShake {
+    0% { transform: translate3d(0, 0, 0); }
+    15% { transform: translate3d(-8px, 0, 0); }
+    30% { transform: translate3d(6px, 0, 0); }
+    45% { transform: translate3d(-5px, 0, 0); }
+    60% { transform: translate3d(4px, 0, 0); }
+    75% { transform: translate3d(-2px, 0, 0); }
+    90% { transform: translate3d(1px, 0, 0); }
+    100% { transform: translate3d(0, 0, 0); }
+}
+
+.error-shake {
+    animation: errorShake 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+/* 
+ * @a11y Medical Standard: 
+ * Disable threatening animations for patients with vestibular disorders 
+ */
+@media (prefers-reduced-motion: reduce) {
+    .success-pulse, .error-shake {
+        animation: none !important;
+        transform: none !important;
+    }
+    #flash-overlay {
+        transition: none !important;
+    }
+}
+
+/* Kill the ugly jagged browser-default rectangle outline on mouse clicks globally */
+button:focus, input:focus, select:focus, [tabindex="0"]:focus {
+    outline: none !important;
+}
+
+/* 
+ * @a11y Safe, rounded neon halos strictly for keyboard navigation 
+ */
+.control-btn:focus-visible, .tab-btn:focus-visible, .dash-btn:focus-visible, .dash-input:focus-visible, .pill-btn:focus-visible, .preset-card:focus-visible, .close-btn:focus-visible, .accordion-header:focus-visible, .nudge-btn:focus-visible, input[type="range"]:focus-visible, input[type="checkbox"]:focus-visible {
+    box-shadow: 0 0 0 3px rgba(59, 144, 255, 0.45) !important;
+    outline: none !important;
+    position: relative;
+    z-index: 10;
+}
+
+.action-btn:focus-visible, #btn-start:focus-visible {
+    /* Merge existing drop shadows with neon rings for primary elevated buttons */
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2), 0 0 0 3px rgba(59, 144, 255, 0.45) !important;
+}
+
+/* Portrait Force Constraint */
+#rotation-blocker {
+    display: none;
+}
+
+@media (orientation: landscape) and (max-width: 900px) and (max-height: 480px) {
+    #rotation-blocker {
+        z-index: var(--z-rotation-blocker);
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100dvh;
+        background-color: #1a222f;
+        color: #f1f3f9;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 32px;
+        font-size: clamp(14px, 4vw, 18px);
+        font-weight: bold;
+    }
+    #app-wrapper {
+        display: none !important;
+    }
+}
+

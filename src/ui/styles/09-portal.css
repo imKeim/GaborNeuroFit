@@ -1,0 +1,241 @@
+/* ==========================================================================
+   Block: Portal Layer (Modals & Dialogs)
+   ========================================================================== */
+.modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--pad-h);
+    z-index: var(--z-modal-backdrop);
+    background: rgba(0, 0, 0, 0.5);
+
+    /* Blurring (Disabled by default to prevent performance overhead) */
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    will-change: opacity;
+    transition: opacity 0.3s ease, background-color 0.2s ease, visibility 0s linear 0.3s;
+}
+
+/* Specificity overrides for high-level systemic dialogs */
+.modal.modal--alert {
+    z-index: 3000;
+}
+
+.modal.modal--confirm {
+    z-index: 3010;
+}
+
+.modal.modal-open {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    -webkit-backdrop-filter: blur(12px) !important;
+    backdrop-filter: blur(12px) !important;
+    transition: opacity 0.3s ease, background-color 0.2s ease, visibility 0s linear 0s;
+}
+
+/* Compact Alerts & Confirms Portal Layer overrides */
+.modal-content.modal-content--compact {
+    height: auto;
+    max-height: 280px;
+    width: 88%;
+    max-width: 320px;
+    text-align: center;
+    border-radius: var(--radius-elements);
+    padding: 16px;
+}
+
+.modal-title--compact {
+    margin-top: 0;
+    margin-bottom: 12px;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.modal-scroll-body.modal-scroll-body--compact {
+    font-size: 12px;
+    color: #cbd5e1;
+    line-height: 1.45;
+    text-align: center;
+    margin-bottom: 12px;
+    padding: 0 4px;
+    min-height: 0;
+}
+
+.close-btn.close-btn--compact {
+    margin-top: 0;
+    padding: 8px;
+}
+
+.confirm-btn-group {
+    display: flex;
+    gap: 10px;
+    width: 100%;
+}
+
+.close-btn.confirm-btn-yes {
+    flex: 1;
+    margin-top: 0;
+    padding: 8px;
+    background: rgba(239, 68, 68, 0.12);
+    border: 1px solid rgba(239, 68, 68, 0.25);
+    color: #ef4444;
+    font-weight: bold;
+}
+
+.close-btn.confirm-btn-no {
+    flex: 1;
+    margin-top: 0;
+    padding: 8px;
+    background: #2b354a;
+    font-weight: bold;
+}
+
+.modal.modal-clear-backdrop {
+    background-color: transparent !important;
+    -webkit-backdrop-filter: blur(0px) !important;
+    backdrop-filter: blur(0px) !important;
+}
+
+.modal-content {
+    background: #1c2331;
+    border: 1px solid #2b354a;
+    border-radius: var(--radius-premium);
+    box-shadow: 0 20px 48px rgba(0, 0, 0, 0.45);
+    width: 100%;
+    max-width: 640px;
+    max-height: min(85dvh, 800px);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+
+    /* 
+     * @architecture Hardware & Type Stability:
+     * 1. antialiased: forces consistent font rendering between motion and rest states.
+     * 2. will-change: preserves the GPU layer to prevent subpixel layout "snapping" at the end of transition.
+     */
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    will-change: transform, opacity;
+    backface-visibility: hidden;
+
+    /* Spring physics entrance */
+    transform: scale(0.92) translateZ(0);
+    opacity: 0;
+    transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s ease;
+}
+
+.modal.modal-open .modal-content {
+    transform: scale(1) translateZ(0);
+    opacity: 1;
+}
+
+.modal-content.modal-transitioning {
+    opacity: 0 !important;
+    transform: scale(0.95) !important;
+    transition: transform 0.2s ease, opacity 0.2s ease !important;
+}
+
+/*
+ * @clinical Spatial Memory Anchors
+ * Locks operational databoards to a strictly projected height.
+ * Prevents the "OK" action-button from jarringly moving up/down during accordion reflows,
+ * keeping spatial user expectations perfectly intact.
+ */
+#settings-modal:not(.calibration-mode) .modal-content,
+#info-modal .modal-content,
+#stats-modal .modal-content {
+    height: min(85dvh, 800px);
+}
+
+/* Modals Core Typography & Margins */
+.modal-content { padding: clamp(16px, 4vw, 24px); }
+.modal-content h2 { margin: 0 0 16px 0; font-size: clamp(16px, 4vw, 20px); text-align: center; color: #3b90ff; font-weight: 700; flex-shrink: 0; }
+.modal-content h4 { margin: 16px 0 8px 0; font-size: clamp(14px, 3.5vw, 16px); border-bottom: 1px solid #2b354a; padding-bottom: 6px; color: #f1f3f9; }
+.modal-content p, .modal-content li { font-size: clamp(12px, 3vw, 14px); line-height: 1.5; color: #cbd5e1; }
+
+/* 
+ * Hardware Isolation for text containers: prevents subpixel line-flow jumping 
+ * and horizontal "snapping" of emojis/text during modal transitions.
+ */
+.modal-content h2, 
+.modal-content h4, 
+.modal-content p, 
+.modal-content li,
+.preset-card-title {
+    transform: translateZ(0);
+    backface-visibility: hidden;
+}
+
+.modal-content ul { padding-left: 20px; margin: 8px 0; }
+
+.close-btn {
+    appearance: none;
+    width: 100%;
+    padding: clamp(12px, 3vh, 16px);
+    margin-top: 16px;
+    background: #2b354a;
+    color: #fff;
+    border: none;
+    border-radius: var(--radius-elements);
+    font-size: clamp(13px, 3.5vw, 15px);
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0; 
+    transition: background 0.15s ease, transform 0.1s ease, opacity 0.15s ease;
+    touch-action: manipulation;
+}
+
+.close-btn:active {
+    background: #384560;
+    transform: scale(0.98);
+}
+
+.close-btn:disabled {
+    opacity: 0.3;
+    cursor: default;
+    pointer-events: none;
+}
+
+/* Internal Scroll Body */
+.modal-scroll-body {
+    flex: 1 1 auto;
+    min-height: 0; 
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-left: 8px;
+    padding-right: 8px;
+    scroll-padding-top: 12px;
+    scroll-padding-bottom: 24px;
+
+    /* Permanently reserves scrollbar track space to prevent horizontal jumping */
+    scrollbar-gutter: stable;
+
+    scrollbar-width: thin;
+    scrollbar-color: #2b354a transparent;
+}
+
+.modal-scroll-body::-webkit-scrollbar { width: 6px; }
+.modal-scroll-body::-webkit-scrollbar-track { background: transparent; }
+.modal-scroll-body::-webkit-scrollbar-thumb {
+    background-color: #2b354a;
+    border-radius: 6px;
+}
+
+.modal-scroll-body::after {
+    content: '';
+    display: block;
+    height: 20px;
+    width: 100%;
+    flex-shrink: 0;
+}
+

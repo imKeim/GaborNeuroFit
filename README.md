@@ -41,6 +41,13 @@
   <a href="https://imkeim.github.io/GaborNeuroFit/">▶️ PLAY GABORNEUROFIT LIVE NOW</a>
 </p>
 
+## 🚀 Running Locally
+
+- Windows: double-click `start.cmd`. On the first run it installs dependencies, then serves the app on port 5199.
+- Manual: `npm install`, then `npm run dev -- --host --port 5199`.
+- The console prints a `Network:` address (look for `192.168.1.x`). Open it on a phone connected to the same network — that is how the mobile layout and touch controls get tested on a real device.
+- Press `Ctrl+C` in that window to stop the server.
+
 ## ✍️ A Note from the Author: From Frustration to Healing
 
 My name is Pavel. I have had anisometropic amblyopia (lazy eye caused by unequal refractive power between the eyes) since childhood. At age 26, after undergoing laser eye correction, I set a goal: to do whatever it took to wake up my lazy eye and teach my brain to see binocularly.
