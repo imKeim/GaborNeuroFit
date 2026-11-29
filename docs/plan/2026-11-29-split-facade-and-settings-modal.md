@@ -102,9 +102,10 @@ export function useSettingsEditor(): SettingsEditorApi
   These are the current bodies of `isActive` / `isPresetActive` / `visibleIn` (original lines 69–71,
   81–88) moved verbatim — do not "simplify" the un-hydrated preset branch.
 - `SettingsGlobalGroup.vue`: props `{ hydrated: boolean }`, no emits, one root `div.settings-group`,
-  template moved verbatim from the original lines 456–513 (General group: language, mute, mono audio,
-  anaglyph). Script: `useI18n`, `useSession` (`settings`), `useSettingsEditor`, `pillActive`,
-  `visibleInMode`.
+  template moved verbatim from the original lines 456–513 (language, Gabor/RDS session limits,
+  Pomodoro timer, mono audio). The anaglyph rows are NOT here — they live in the 3D group that
+  becomes `SettingsHardwareTab` in task 5. Script: `useI18n`, `useSession` (`settings`, `mode`),
+  `useSettingsEditor`, `pillActive`, `visibleInMode`, plus the local `gabor`/`rds` computeds.
 
 - [ ] **Step 1: Write the failing characterization test for the predicates**
 
@@ -164,16 +165,18 @@ git commit -m "refactor(settings): extract the settings editor and global group"
 
 **Interfaces:**
 - `SettingsAccordionSection.vue`: fragment of `div.accordion-header` + `div.accordion-content`.
-  Props `{ id: number; headerKey: string; open: boolean; visibleIn: 'gabor' | 'synoptophore' | 'rds' | null; disabled?: boolean }`,
-  emits `toggle`. Required attributes exactly:
-  header `:id="'accordion-header-' + id"`, `:tabindex="disabled ? -1 : 0"`,
+  Props `{ id: number; headerKey: string; open: boolean; visibleIn: 'gabor' | 'synoptophore' | 'rds' }`,
+  emits `toggle`. Move the header **whole**, including `role="button"` and
+  `span.accordion-arrow` with `:id="'accordion-arrow-' + id"`, `:class="{ active: open }"`,
+  `aria-hidden="true"`. Required attributes exactly:
+  header `:id="'accordion-header-' + id"`, `tabindex="0"`,
   `:aria-expanded="String(open)"`, `:aria-controls="'accordion-content-' + id"`,
-  `:data-visible-in="visibleIn ?? undefined"`, `v-show="visibleIn ? visibleInMode(...) : true"`,
-  `:style="disabled ? { opacity: '0.35', pointerEvents: 'none' } : null"`;
+  `:data-visible-in="visibleIn"`, `v-show="visibleInMode(mode, visibleIn)"`;
   content `:class="{ open }"`, `:id="'accordion-content-' + id"`,
-  `:data-visible-in="visibleIn ?? undefined"`, `role="region"`,
+  `:data-visible-in="visibleIn"`, `v-show="visibleInMode(mode, visibleIn)"`, `role="region"`,
   `:aria-labelledby="'accordion-header-' + id"`.
   Click/Enter/Space emit `toggle`; the local key handler is moved from the original lines 132–138.
+  No `disabled` prop: header 4 is the only disabled one and stays literal in task 5 (ruling R5).
 - `SettingsGaborTab.vue`: fragment of six roots, original lines 517–796; props
   `{ hydrated: boolean; openAccordion: number | null }`, emits `toggle` with `2 | 3`.
   Keeps `choosePreset`, `onPresetKey`, `flickerRowEnabled` local; `pillActive`, `presetActive`,
