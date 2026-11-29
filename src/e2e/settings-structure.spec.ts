@@ -1,5 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 
+import { openSettingsSheet } from './support/settings-sheet';
+
 /**
  * Structure guard of the settings sheet.
  *
@@ -11,13 +13,6 @@ import { test, expect, type Page } from '@playwright/test';
  * row or a dropped `data-visible-in` changes what the calibration state hides
  * without changing any class or id the DOM diff would notice.
  */
-const openSheet = async (page: Page) => {
-    await page.click('#btn-settings');
-    // The portal hands focus to the dialog and, one fade-in tick later (~50 ms),
-    // to the active tab; wait for the hand-off before reading the live tree.
-    await expect(page.locator('#settings-tab-gabor')).toBeFocused();
-};
-
 const childLabels = (page: Page, selector: string) =>
     page.evaluate((parentSelector) => {
         const parent = document.querySelector(parentSelector);
@@ -36,7 +31,7 @@ test.describe('settings sheet structure', () => {
 
     test('keeps the 15 scroll-body roots and the seven calibration panel children in order', async ({ page }) => {
         await page.goto('/');
-        await openSheet(page);
+        await openSettingsSheet(page);
 
         // Global group; six Gabor roots; three Synoptophore roots; three RDS roots;
         // the hardware header and its content, which carry no `data-visible-in`.

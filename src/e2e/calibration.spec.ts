@@ -1,5 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 
+import { openSettingsSheet } from './support/settings-sheet';
+
 /**
  * Task 6 acceptance: the 3D group of the settings sheet and the L/R calibration
  * flow behave like `main@a77e82e` — the test runs over the live arena, the sheet
@@ -10,20 +12,6 @@ import { test, expect, type Page } from '@playwright/test';
 test.describe('reactive shell: binocular 3D setup and calibration', () => {
     test.skip(({ browserName }) => browserName !== 'chromium', 'canvas shell verification runs on Chromium');
 
-    const openSheet = async (page: Page): Promise<void> => {
-        await page.click('#btn-settings');
-        // The portal focuses the dialog at once and its first control 50 ms later, as
-        // `main` does. But `.tab-btn { transition: all 0.2s }` keeps the tab
-        // `visibility: hidden` through the first half of the entrance, and a hidden
-        // button silently refuses focus: under load the hand-off can land inside that
-        // window and never arrive, leaving the focus on the dialog itself. Wait until
-        // the tab can take focus, then make it the focus owner so a keyboard action
-        // cannot race the hand-off.
-        const tab = page.locator('#settings-tab-gabor');
-        await expect(tab).toBeVisible();
-        await tab.focus();
-        await expect(tab).toBeFocused();
-    };
     const pill = (page: Page, group: string, value: string) =>
         page.locator(`#${group} .pill-btn[data-value="${value}"]`);
     const preset = (page: Page, value: string) => page.locator(`#select-preset-mode .preset-card[data-value="${value}"]`);
@@ -53,7 +41,7 @@ test.describe('reactive shell: binocular 3D setup and calibration', () => {
     /** A dichoptic training tree: the 3D group leaves the inert monocular state. */
     const enterBinocular = async (page: Page): Promise<void> => {
         await page.goto('/');
-        await openSheet(page);
+        await openSettingsSheet(page);
         await preset(page, 'binocular').click();
         await expect(preset(page, 'binocular')).toHaveClass(/active/);
         await expect(page.locator('#accordion-header-4')).toHaveCSS('opacity', '1');
@@ -167,7 +155,7 @@ test.describe('reactive shell: binocular 3D setup and calibration', () => {
 
     test('writes the synoptophore calibrators in synoptophore mode', async ({ page }) => {
         await page.goto('/');
-        await openSheet(page);
+        await openSettingsSheet(page);
         await page.click('#settings-tab-synop');
         await page.click('#accordion-header-4');
 
@@ -196,7 +184,7 @@ test.describe('reactive shell: binocular 3D setup and calibration', () => {
 
     test('keeps the 3D group inert outside a dichoptic preset', async ({ page }) => {
         await page.goto('/');
-        await openSheet(page);
+        await openSettingsSheet(page);
 
         const header = page.locator('#accordion-header-4');
         const content = page.locator('#accordion-content-4');
@@ -355,7 +343,7 @@ test.describe('reactive shell: binocular 3D setup and calibration', () => {
             );
         });
         await page.goto('/');
-        await openSheet(page);
+        await openSettingsSheet(page);
 
         await expect(page.locator('#slider-left-r')).toHaveValue('127');
         await expect(page.locator('#slider-right-g')).toHaveValue('127');
@@ -387,7 +375,7 @@ test.describe('reactive shell: binocular 3D setup and calibration', () => {
         await expect(page.locator('#container')).toHaveAttribute('data-paused', 'true');
 
         // Enter the L/R test (the binocular preset enables it) at a short viewport.
-        await openSheet(page);
+        await openSettingsSheet(page);
         await preset(page, 'binocular').click();
         await page.click('#accordion-header-4');
         await page.click('#btn-fusion-test');

@@ -1,18 +1,12 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
+
+import { openSettingsSheet } from './support/settings-sheet';
 
 /**
  * Task 3 focus checks of the plan: the phone sheet must scroll inside itself with
  * the OK button reachable and the page underneath still, and accordion 2 must open
  * and close by pointer and keyboard and survive a tab switch.
  */
-const openSheet = async (page: Page) => {
-    await page.click('#btn-settings');
-    // The portal hands focus to the dialog and, one fade-in tick later (~50 ms,
-    // measured 25–30 ms on this machine), to the active tab. A keyboard action that
-    // races that hand-off is lost: the header gets blurred mid-press and Enter does
-    // nothing. Wait for the hand-off to settle before touching the keyboard.
-    await expect(page.locator('#settings-tab-gabor')).toBeFocused();
-};
 
 test.describe('settings sheet on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 } });
@@ -20,7 +14,7 @@ test.describe('settings sheet on a phone', () => {
 
     test('scrolls inside itself, keeps OK reachable and leaves the page still', async ({ page }) => {
         await page.goto('/');
-        await openSheet(page);
+        await openSettingsSheet(page);
 
         const sheet = page.locator('#settings-modal');
         await expect(sheet).toBeVisible();
@@ -48,7 +42,7 @@ test.describe('settings accordions', () => {
 
     test('accordion 2 opens and closes by click, mirrors aria-expanded', async ({ page }) => {
         await page.goto('/');
-        await openSheet(page);
+        await openSettingsSheet(page);
 
         const header = page.locator('#accordion-header-2');
         const content = page.locator('#accordion-content-2');
@@ -70,7 +64,7 @@ test.describe('settings accordions', () => {
 
     test('accordion 2 answers Enter and Space', async ({ page }) => {
         await page.goto('/');
-        await openSheet(page);
+        await openSettingsSheet(page);
 
         const header = page.locator('#accordion-header-2');
         const content = page.locator('#accordion-content-2');
@@ -88,7 +82,7 @@ test.describe('settings accordions', () => {
 
     test('the open accordion survives a tab switch inside the open sheet', async ({ page }) => {
         await page.goto('/');
-        await openSheet(page);
+        await openSettingsSheet(page);
 
         const header = page.locator('#accordion-header-2');
         const content = page.locator('#accordion-content-2');
