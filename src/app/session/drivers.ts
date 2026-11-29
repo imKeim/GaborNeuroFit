@@ -228,8 +228,9 @@ export function createMachineDrivers(deps: DriverDeps): MachineDrivers {
     }
 
     /**
-     * Stops the current runtime. The handle deliberately stays assigned: the reset
-     * path aborts and disposes the same runtime through it again — never null it here.
+     * Stops the current runtime. The handle deliberately stays assigned: `setMode` disposes
+     * it and then replaces it via `create`; the reset path aborts or pauses the same runtime
+     * through it and never disposes it here — never null it here.
      */
     function dispose(): void {
         driver?.dispose();
