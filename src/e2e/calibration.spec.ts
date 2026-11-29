@@ -363,6 +363,35 @@ test.describe('reactive shell: binocular 3D setup and calibration', () => {
             .toEqual({ r: 127, g: 127, b: 127 });
     });
 
+    test('keeps the paused arena painted after the calibration fit', async ({ page }) => {
+        await page.setViewportSize({ width: 1280, height: 820 });
+        await page.goto('/');
+
+        // A paused trial is the frame nobody else will repaint after the fit clears.
+        await page.locator('#btn-start').click({ force: true });
+        await expect(page.locator('#btn-start')).toHaveText(/Re-Flash/, { timeout: 4000 });
+        await page.keyboard.press('p');
+        await expect(page.locator('#container')).toHaveAttribute('data-paused', 'true');
+
+        // Enter the L/R test (the binocular preset enables it) at a short viewport.
+        await openSheet(page);
+        await preset(page, 'binocular').click();
+        await page.click('#accordion-header-4');
+        await page.click('#btn-fusion-test');
+        await expect(page.locator('#settings-modal')).toHaveClass(/calibration-mode/);
+        await expect(page.locator('#container')).toHaveCSS('width', '360px');
+
+        // Leaving the test clears the inline sizing and resizes the canvas bitmaps.
+        await page.keyboard.press('Escape');
+        await expect(page.locator('#settings-modal')).not.toHaveClass(/calibration-mode/);
+        await expect(page.locator('#container')).toHaveAttribute('data-paused', 'true');
+        await expect(page.locator('#container')).toHaveCSS('width', '400px');
+
+        // The paused idle frame (fusion-lock rings) is repainted instead of a blank
+        // canvas: before the fix the resize cleared it and no repaint followed.
+        await expect.poll(() => paintedPixels(page)).toBeGreaterThan(0);
+    });
+
     test('fits the arena above the calibration sheet only on short viewports', async ({ page }) => {
         /** Everything the fit reads and the assertions judge, in one read. */
         const geometry = () =>
