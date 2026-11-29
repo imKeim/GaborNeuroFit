@@ -1004,10 +1004,23 @@ onBeforeUnmount(() => {
                                     <label data-i18n="lblSettingStrongAttenuation" for="range-strong-attenuation">{{ t('lblSettingStrongAttenuation') }}</label>
                                     <span id="val-strong-attenuation" style="color: #3b90ff; font-weight: bold;" aria-hidden="true">{{ strongPercent }}%</span>
                                 </div>
+                                <!--
+                                    Optical centring of the nudge glyphs (user-reported, measured):
+                                    `.nudge-btn` (11-sliders.css, frozen legacy layer) centres a
+                                    23 px line box in a 32 px circle, but Overpass draws `+` and `−`
+                                    on the mathematical axis, so the ink centre sits 1.25 px above the
+                                    circle centre (32/32 buttons at DPR 1 and 2, calibration sheet and
+                                    settings sheet). The UA padding-top is 1 px; 3.5 px moves the line
+                                    box down by 2.5/2 = 1.25 px, which puts the ink centre on the circle
+                                    centre. Do NOT "clean this up" into the stylesheet: the CSS layers
+                                    are byte-frozen for parity (npm run audit:css), and the nudge is an
+                                    inline style so the parity DOM gate (tag/id/class/data only) still
+                                    matches the reference. Chromium snaps text baselines to whole CSS
+                                    px, so the renderer lands within 0.45 px of dead centre. -->
                                 <div class="slider-row" style="display: flex; align-items: center; width: 100%; gap: 8px;">
-                                    <button type="button" class="nudge-btn" data-nudge-target="range-strong-attenuation" data-nudge-step="5" data-nudge-dir="-1" aria-label="Decrease attenuation" :disabled="!anaglyphPanelActive" @pointerdown="onNudgePointerDown" @pointerup="onNudgeRelease" @pointerleave="onNudgeRelease" @pointercancel="onNudgeRelease" @keydown="onNudgeKey">−</button>
+                                    <button type="button" class="nudge-btn" data-nudge-target="range-strong-attenuation" data-nudge-step="5" data-nudge-dir="-1" aria-label="Decrease attenuation" :disabled="!anaglyphPanelActive" @pointerdown="onNudgePointerDown" @pointerup="onNudgeRelease" @pointerleave="onNudgeRelease" @pointercancel="onNudgeRelease" @keydown="onNudgeKey" style="padding-top: 3.5px">−</button>
                                     <input type="range" id="range-strong-attenuation" min="10" max="100" step="5" :value="strongPercent" :style="{ flex: 1, accentColor: '#007aff', cursor: 'pointer', marginTop: '6px', '--percent': trackPercent(strongPercent, 10, 100) }" :disabled="!anaglyphPanelActive" @input="onStrongPercentInput">
-                                    <button type="button" class="nudge-btn" data-nudge-target="range-strong-attenuation" data-nudge-step="5" data-nudge-dir="1" aria-label="Increase attenuation" :disabled="!anaglyphPanelActive" @pointerdown="onNudgePointerDown" @pointerup="onNudgeRelease" @pointerleave="onNudgeRelease" @pointercancel="onNudgeRelease" @keydown="onNudgeKey">+</button>
+                                    <button type="button" class="nudge-btn" data-nudge-target="range-strong-attenuation" data-nudge-step="5" data-nudge-dir="1" aria-label="Increase attenuation" :disabled="!anaglyphPanelActive" @pointerdown="onNudgePointerDown" @pointerup="onNudgeRelease" @pointerleave="onNudgeRelease" @pointercancel="onNudgeRelease" @keydown="onNudgeKey" style="padding-top: 3.5px">+</button>
                                 </div>
                                 <span class="settings-help" data-i18n-html="helpStrongAttenuation" v-html="t('helpStrongAttenuation')"></span>
                             </div>
@@ -1028,9 +1041,9 @@ onBeforeUnmount(() => {
                                 </div>
                                 <div class="slider-row">
                                         <span style="width: 12px; font-size: 11px; font-weight: bold; color: #ef4444;" aria-hidden="true">R</span>
-                                        <button type="button" class="nudge-btn" data-nudge-target="slider-left-r" data-nudge-step="1" data-nudge-dir="-1" aria-label="Decrease Red Amplitude" :disabled="!anaglyphPanelActive" @pointerdown="onNudgePointerDown" @pointerup="onNudgeRelease" @pointerleave="onNudgeRelease" @pointercancel="onNudgeRelease" @keydown="onNudgeKey">−</button>
+                                        <button type="button" class="nudge-btn" data-nudge-target="slider-left-r" data-nudge-step="1" data-nudge-dir="-1" aria-label="Decrease Red Amplitude" :disabled="!anaglyphPanelActive" @pointerdown="onNudgePointerDown" @pointerup="onNudgeRelease" @pointerleave="onNudgeRelease" @pointercancel="onNudgeRelease" @keydown="onNudgeKey" style="padding-top: 3.5px">−</button>
                                         <input type="range" id="slider-left-r" :min="calibratorMin" max="255" :value="calibrators.r" :style="{ '--slider-thumb-color': '#ef4444', flex: 1, height: '4px', cursor: 'pointer', '--percent': trackPercent(calibrators.r, calibratorMin, 255) }" :disabled="!anaglyphPanelActive" @input="setCalibrator('r', $event)">
-                                        <button type="button" class="nudge-btn" data-nudge-target="slider-left-r" data-nudge-step="1" data-nudge-dir="1" aria-label="Increase Red Amplitude" :disabled="!anaglyphPanelActive" @pointerdown="onNudgePointerDown" @pointerup="onNudgeRelease" @pointerleave="onNudgeRelease" @pointercancel="onNudgeRelease" @keydown="onNudgeKey">+</button>
+                                        <button type="button" class="nudge-btn" data-nudge-target="slider-left-r" data-nudge-step="1" data-nudge-dir="1" aria-label="Increase Red Amplitude" :disabled="!anaglyphPanelActive" @pointerdown="onNudgePointerDown" @pointerup="onNudgeRelease" @pointerleave="onNudgeRelease" @pointercancel="onNudgeRelease" @keydown="onNudgeKey" style="padding-top: 3.5px">+</button>
                                 </div>
                             </div>
                             <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 8px; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
@@ -1044,15 +1057,15 @@ onBeforeUnmount(() => {
                                 <div style="width: 100%; display: flex; flex-direction: column; gap: 6px;">
                                     <div class="slider-row">
                                         <span style="width: 12px; font-size: 11px; font-weight: bold; color: #22c55e;" aria-hidden="true">G</span>
-                                        <button type="button" class="nudge-btn" data-nudge-target="slider-right-g" data-nudge-step="1" data-nudge-dir="-1" aria-label="Decrease Green Amplitude" :disabled="!anaglyphPanelActive" @pointerdown="onNudgePointerDown" @pointerup="onNudgeRelease" @pointerleave="onNudgeRelease" @pointercancel="onNudgeRelease" @keydown="onNudgeKey">−</button>
+                                        <button type="button" class="nudge-btn" data-nudge-target="slider-right-g" data-nudge-step="1" data-nudge-dir="-1" aria-label="Decrease Green Amplitude" :disabled="!anaglyphPanelActive" @pointerdown="onNudgePointerDown" @pointerup="onNudgeRelease" @pointerleave="onNudgeRelease" @pointercancel="onNudgeRelease" @keydown="onNudgeKey" style="padding-top: 3.5px">−</button>
                                         <input type="range" id="slider-right-g" :min="calibratorMin" max="255" :value="calibrators.g" :style="{ '--slider-thumb-color': '#22c55e', flex: 1, height: '4px', cursor: 'pointer', '--percent': trackPercent(calibrators.g, calibratorMin, 255) }" :disabled="!anaglyphPanelActive" @input="setCalibrator('g', $event)">
-                                        <button type="button" class="nudge-btn" data-nudge-target="slider-right-g" data-nudge-step="1" data-nudge-dir="1" aria-label="Increase Green Amplitude" :disabled="!anaglyphPanelActive" @pointerdown="onNudgePointerDown" @pointerup="onNudgeRelease" @pointerleave="onNudgeRelease" @pointercancel="onNudgeRelease" @keydown="onNudgeKey">+</button>
+                                        <button type="button" class="nudge-btn" data-nudge-target="slider-right-g" data-nudge-step="1" data-nudge-dir="1" aria-label="Increase Green Amplitude" :disabled="!anaglyphPanelActive" @pointerdown="onNudgePointerDown" @pointerup="onNudgeRelease" @pointerleave="onNudgeRelease" @pointercancel="onNudgeRelease" @keydown="onNudgeKey" style="padding-top: 3.5px">+</button>
                                     </div>
                                     <div class="slider-row">
                                         <span style="width: 12px; font-size: 11px; font-weight: bold; color: #3b82f6;" aria-hidden="true">B</span>
-                                        <button type="button" class="nudge-btn" data-nudge-target="slider-right-b" data-nudge-step="1" data-nudge-dir="-1" aria-label="Decrease Blue Amplitude" :disabled="!anaglyphPanelActive" @pointerdown="onNudgePointerDown" @pointerup="onNudgeRelease" @pointerleave="onNudgeRelease" @pointercancel="onNudgeRelease" @keydown="onNudgeKey">−</button>
+                                        <button type="button" class="nudge-btn" data-nudge-target="slider-right-b" data-nudge-step="1" data-nudge-dir="-1" aria-label="Decrease Blue Amplitude" :disabled="!anaglyphPanelActive" @pointerdown="onNudgePointerDown" @pointerup="onNudgeRelease" @pointerleave="onNudgeRelease" @pointercancel="onNudgeRelease" @keydown="onNudgeKey" style="padding-top: 3.5px">−</button>
                                         <input type="range" id="slider-right-b" :min="calibratorMin" max="255" :value="calibrators.b" :style="{ '--slider-thumb-color': '#3b82f6', flex: 1, height: '4px', cursor: 'pointer', '--percent': trackPercent(calibrators.b, calibratorMin, 255) }" :disabled="!anaglyphPanelActive" @input="setCalibrator('b', $event)">
-                                        <button type="button" class="nudge-btn" data-nudge-target="slider-right-b" data-nudge-step="1" data-nudge-dir="1" aria-label="Increase Blue Amplitude" :disabled="!anaglyphPanelActive" @pointerdown="onNudgePointerDown" @pointerup="onNudgeRelease" @pointerleave="onNudgeRelease" @pointercancel="onNudgeRelease" @keydown="onNudgeKey">+</button>
+                                        <button type="button" class="nudge-btn" data-nudge-target="slider-right-b" data-nudge-step="1" data-nudge-dir="1" aria-label="Increase Blue Amplitude" :disabled="!anaglyphPanelActive" @pointerdown="onNudgePointerDown" @pointerup="onNudgeRelease" @pointerleave="onNudgeRelease" @pointercancel="onNudgeRelease" @keydown="onNudgeKey" style="padding-top: 3.5px">+</button>
                                     </div>
                                 </div>
                             </div>
