@@ -6,6 +6,9 @@
 
 import { onBeforeUnmount, onMounted } from 'vue';
 
+/** The three top-bar sheets of `TopBar.vue`: handbook, dashboard, settings. */
+export type HotkeyPanel = 'info' | 'stats' | 'settings';
+
 export interface HotkeyActions {
     primary(): void;
     answer(direction: 'left' | 'right'): void;
@@ -13,12 +16,26 @@ export interface HotkeyActions {
     toggleMute(): void;
     closeOverlay(): void;
     isOverlayOpen(): boolean;
+    openPanel(panel: HotkeyPanel): void;
+    /** Mirrors `hud.<panel>.disabled`: the key dies where the button is greyed. */
+    isPanelEnabled(panel: HotkeyPanel): boolean;
 }
 
 const LEFT_KEYS = ['arrowleft', 'a', 'ф'];
 const RIGHT_KEYS = ['arrowright', 'd', 'в'];
 const PAUSE_KEYS = ['p', 'з'];
 const MUTE_KEYS = ['m', 'ь'];
+
+/**
+ * Panel keys by physical position, so the same finger works on both layouts. `d`
+ * (choose right) and `p` (pause) are taken; `s` sits free because the start/next
+ * trigger is Space/Enter.
+ */
+const PANEL_KEYS: ReadonlyArray<readonly [HotkeyPanel, readonly string[]]> = [
+    ['info', ['h', 'р']],
+    ['stats', ['s', 'ы']],
+    ['settings', [',', 'б']],
+];
 
 /**
  * `main:src/ui/controls.ts:313-317` guards only real text entry: `text`/`search`
@@ -61,6 +78,14 @@ export function useHotkeys(actions: HotkeyActions): void {
         if (isTextEntry(event.target)) return;
 
         if (actions.isOverlayOpen()) return;
+
+        for (const [panel, keys] of PANEL_KEYS) {
+            if (!keys.includes(key)) continue;
+            if (!actions.isPanelEnabled(panel)) return;
+            event.preventDefault();
+            actions.openPanel(panel);
+            return;
+        }
 
         if (PAUSE_KEYS.includes(key)) {
             event.preventDefault();

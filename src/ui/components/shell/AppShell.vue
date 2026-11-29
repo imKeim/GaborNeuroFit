@@ -15,7 +15,7 @@ import { createCalibrationFit } from '../../calibration-fit'
 import { mountTwemoji } from '../../theme/twemoji'
 
 const session = useSession()
-const { overlay, feedback, fusionTestActive, dialog, completionReason, mode, settings } = session
+const { overlay, feedback, fusionTestActive, dialog, completionReason, mode, settings, hud } = session
 const { t } = useI18n()
 
 /**
@@ -45,6 +45,10 @@ useHotkeys({
     else session.closeOverlay()
   },
   isOverlayOpen: () => overlay.value !== null || dialog.value !== null,
+  // The same source `TopBar.vue` feeds `lockedByOverlay`: while a sheet is open the
+  // hotkey pass already stops above, so the HUD flag alone decides the rest.
+  openPanel: (panel) => session.openOverlay(panel),
+  isPanelEnabled: (panel) => !hud.value[panel].disabled,
 })
 
 /** #app-wrapper is the Vue mount point declared in index.html. */
