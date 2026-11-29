@@ -15,6 +15,20 @@ import { parseSettings, SETTINGS_VERSION, type SettingsV2 } from './schema';
 
 export const SETTINGS_STORAGE_KEY = 'gnf.settings.v2';
 
+/**
+ * Picks the first-launch interface language from the browser locale.
+ *
+ * Mirrors `main:src/store.ts:421-427` exactly: the primary subtag is compared
+ * against the only two translated languages, everything else opens in English.
+ * It is a *fallback* only — stored settings always win in the repository.
+ *
+ * @param browser `navigator.language`, possibly missing outside a browser
+ */
+export function resolveLanguage(browser: string | undefined): Language {
+    const primary = (browser ?? '').split('-')[0].toLowerCase();
+    return primary === 'ru' ? 'ru' : 'en';
+}
+
 export class SettingsRepository {
     constructor(
         private readonly storage: StoragePort,

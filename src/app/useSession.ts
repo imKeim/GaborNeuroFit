@@ -13,7 +13,7 @@
 
 import { computed, ref, shallowRef, type ComputedRef, type Ref } from 'vue';
 import { useShellUi } from '../ui/stores/ui.store';
-import { SettingsRepository } from '../core/settings/settings-repository';
+import { SettingsRepository, resolveLanguage } from '../core/settings/settings-repository';
 import { createLocalStorageAdapter } from '../adapters/storage.local.adapter';
 import type { SettingsV2 } from '../core/settings/schema';
 import { gaborMachine, type GaborContext, type GaborEvent } from '../core/fsm/gabor.machine';
@@ -164,7 +164,14 @@ function readInitialMode(settings: SettingsV2): AppMode {
 function createFacade(): SessionFacade {
     const ui = useShellUi();
 
-    const settingsRepository = new SettingsRepository(createLocalStorageAdapter());
+    /**
+     * `main` reads the browser language on first launch (`src/store.ts:421-427`);
+     * the stored tree still wins, so an explicit choice is never overridden.
+     */
+    const settingsRepository = new SettingsRepository(
+        createLocalStorageAdapter(),
+        resolveLanguage(globalThis.navigator?.language)
+    );
     /**
      * `main:src/store.ts:493 → loadSettings` finishes with
      * `applyPresetTemplate(this.state.presetMode)`, but only on its Gabor branch:

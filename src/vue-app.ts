@@ -2,9 +2,15 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import { createI18n } from 'vue-i18n'
 import AppShell from './ui/components/shell/AppShell.vue'
+import { resolveLanguage } from './core/settings/settings-repository'
 import en from './i18n/en.json'
 import ru from './i18n/ru.json'
 
+/**
+ * First launch follows the browser language like `main@a77e82e`; the same
+ * resolver feeds the settings repository, so the very first paint is already in
+ * the right language instead of translating on load.
+ */
 const readLocale = (): string => {
   try {
     const stored = localStorage.getItem('gnf.settings.v2')
@@ -15,7 +21,7 @@ const readLocale = (): string => {
   } catch {
     /* corrupted settings fall back to the legacy key */
   }
-  return localStorage.getItem('gabor_lang') || 'en'
+  return localStorage.getItem('gabor_lang') || resolveLanguage(navigator.language)
 }
 
 const i18n = createI18n({
