@@ -269,8 +269,7 @@ detached slider.
 - [ ] **Step 2: Remove the now-dead root wrappers**
 
 After all five sections have moved, `isActive`, `isPresetActive` and `visibleIn` in the root have no
-callers (Task 1's child and tasks 2–5 use the pure helpers directly). Delete the three wrappers and
-any import that only served them (`applyPreset` if `choosePreset` moved, `resolveConflicts`,
+callers (Task 1's child and tasks 2–5 use the pure helpers directly). Delete the three wrappers, `onAccordionKey` (header 4 gets its own local copy) and any import that only served them (`applyPreset` if `choosePreset` moved, `resolveConflicts`,
 `detectPreset`, `SettingsV2`, `SettingTrigger`). `npm run type-check` and the unit/e2e suite prove the
 removal is clean; do not delete anything still referenced by the root shell/footer.
 
