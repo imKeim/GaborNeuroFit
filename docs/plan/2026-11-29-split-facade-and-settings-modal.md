@@ -31,7 +31,7 @@ Playwright, Vite 8, the skin parity harness (`scripts/audit/skin`).
 - `useSession()` keeps its 37-key return shape and all exported types
   (`ArenaElements`, `SettingsWriteOptions`, `SessionFacade`, `DialogModel`, `ModeDriver`).
 - Every task ends with: `npm run type-check`, `npm test` (296/296, 30 files; 293 baseline + 3 predicate tests) and the task's targeted
-  e2e specs green. Tasks 5 and 11 additionally run the full `npx playwright test` (86 passed) and the
+  e2e specs green. Tasks 5 and 11 additionally run the full `npx playwright test` (87 passed / 87 skipped after Task 5) and the
   16-state parity; the final task repeats everything.
 - Parity expectation: the only diff lines are the two explained `completed` rows (decision 9);
   `calibration` and all settings states must stay identical.
@@ -252,41 +252,58 @@ git commit -m "refactor(settings): split the Gabor tab into components"
 
 **Files:**
 - Create: `src/ui/components/settings/SettingsHardwareTab.vue`
+- Create: `src/e2e/settings-structure.spec.ts`
 - Modify: `src/ui/components/shell/SettingsModal.vue`
 
-**Interfaces:** original lines 1004–1113. The accordion-4 header stays a literal inside this
-component (different attribute set: no `data-visible-in`, `tabindex`/`style` from `disabled`).
-Props `{ hydrated: boolean; disabled: boolean; openAccordion: number | null }`, emits `toggle` with `4`.
+**Interfaces:** the accordion-4 header stays a literal inside this component (different attribute
+set: no `data-visible-in`, `tabindex`/`style` from `disabled`). Props
+`{ hydrated: boolean; disabled: boolean; openAccordion: number | null }`, emits `toggle` with `4`.
 Moves `anaglyphPanelActive`, `strongPercent`, `calibrators`, `calibratorMin`,
 `signedCalibration`/`trackPercent`, `onStrongPercentInput`, `setCalibrator`, the nudge map/timers/
-handlers and `onBeforeUnmount` verbatim. `#anaglyph-settings-panel` keeps its six children in the
-same order and the same inline styles.
+handlers and `onBeforeUnmount` verbatim. `#anaglyph-settings-panel` keeps its seven children in the
+same order (six `.settings-row` + `#btn-fusion-test` last) and the same inline styles.
 
-- [ ] **Step 1: Extract the hardware tab and keep timer ownership with the buttons**
+- [ ] **Step 1: Write the structural guard before the move**
+
+Create `src/e2e/settings-structure.spec.ts`: open the sheet, read the direct children of
+`#settings-modal .modal-scroll-body` as `tag#id` (or `tag.class` when there is no id), and assert the
+known 15-element order: the global group, the six Gabor roots, the three Synoptophore roots, the three
+RDS roots, `#accordion-header-4`, `#accordion-content-4`. Also assert
+`#anaglyph-settings-panel` has seven direct children and the last is `#btn-fusion-test`.
+Run it before the extraction — it must be green and characterizes the current tree.
+
+- [ ] **Step 2: Extract the hardware tab and keep timer ownership with the buttons**
 
 `nudgeTimers` and `onBeforeUnmount` move together. Do not leave a timer in the parent writing to a
-detached slider.
-- [ ] **Step 2: Remove the now-dead root wrappers**
+detached slider. The root keeps `accordion4Disabled` + its watcher and `raiseGaborCalibrators` +
+`watch(mode)`; pass `disabled` to the child.
+
+- [ ] **Step 3: Remove the now-dead root wrappers**
 
 After all five sections have moved, `isActive`, `isPresetActive` and `visibleIn` in the root have no
-callers (Task 1's child and tasks 2–5 use the pure helpers directly). Delete the three wrappers, `onAccordionKey` (header 4 gets its own local copy) and any import that only served them (`applyPreset` if `choosePreset` moved, `resolveConflicts`,
-`detectPreset`, `SettingsV2`, `SettingTrigger`). `npm run type-check` and the unit/e2e suite prove the
-removal is clean; do not delete anything still referenced by the root shell/footer.
+callers (Task 1's child and tasks 2–5 use the pure helpers directly). Delete the three wrappers,
+`onAccordionKey` (header 4 gets its own local copy) and any import that only served them
+(`applyPreset` if `choosePreset` moved, `resolveConflicts`, `detectPreset`, `SettingsV2`,
+`SettingTrigger`). `npm run type-check` and the unit/e2e suite prove the removal is clean; do not
+delete anything still referenced by the root shell/footer.
 
-- [ ] **Step 3: Gates**
+- [ ] **Step 4: Gates**
 
 ```powershell
 npm run type-check
 npm test
-npx playwright test src/e2e/calibration.spec.ts src/e2e/calibration-live.spec.ts src/e2e/settings.spec.ts src/e2e/settings-mobile.spec.ts
+npx playwright test src/e2e/calibration.spec.ts src/e2e/calibration-live.spec.ts src/e2e/settings.spec.ts src/e2e/settings-mobile.spec.ts src/e2e/settings-structure.spec.ts
 npm run audit:css
 node scripts/audit/skin/capture.mjs --url http://localhost:5199/ --out docs/research/skin/cur --states all
 node scripts/audit/skin/diff.mjs --ref docs/research/skin/ref --cur docs/research/skin/cur
 ```
-Expected: `calibration` state identical; only the two `completed` rows; calibration e2e green.
-- [ ] **Step 4: Commit** `refactor(settings): split the hardware tab into a component`
+Expected: `calibration` state identical; only the two `completed` rows; all settings/calibration e2e
+green, including the 15-child structure guard. Then run the full `npx playwright test` once for the Phase A
+exit: 87 passed / 87 skipped.
 
-**Phase A exit gate:** `npm run type-check`, `npm test` (296), full `npx playwright test` (86),
+- [ ] **Step 5: Commit** `refactor(settings): split the hardware tab into a component`
+
+**Phase A exit gate:** `npm run type-check`, `npm test` (296), full `npx playwright test` (87 passed / 87 skipped after the new structure spec),
 `npm run audit:css`, full parity (2 explained rows). Record the final line count of
 `SettingsModal.vue` in the ledger; target ≤ 300 lines.
 
@@ -449,7 +466,7 @@ npm run audit:css
 node scripts/audit/skin/capture.mjs --url http://localhost:5199/ --out docs/research/skin/cur --states all
 node scripts/audit/skin/diff.mjs --ref docs/research/skin/ref --cur docs/research/skin/cur
 ```
-Expected: 296/296; 86 passed / 86 skipped; CSS 51 825 bytes; parity only the two explained rows.
+Expected: 296/296; 87 passed / 87 skipped; CSS 51 825 bytes; parity only the two explained rows.
 - [ ] **Step 3: Commit** `refactor(session): extract the machine drivers`
 
 **Phase B exit gate:** `useSession.ts` ≤ 640 lines, no new file > 450 lines; full gates; parity.
