@@ -34,6 +34,7 @@ import { restorePreset, restorePresetForMode } from '../core/settings/presets';
 import { selectArenaFrame } from './arena-frame';
 import { createDialogService, type DialogModel } from './session/dialogs';
 import { createHintPresenter } from './session/hints';
+import { createSessionJournal } from './session/journal';
 import type { AppMode, EyeSide } from '../core/types/clinical';
 import type { GaborPhase, RdsPhase, SessionSnapshot, SynopPhase } from '../core/types/runtime';
 
@@ -162,8 +163,6 @@ function createFacade(): SessionFacade {
 
     const audio = createAudioAdapter(() => settings.value);
     const repository = createRepositoryAdapter();
-    repository.init({ defaultPatientName: 'Default Patient' });
-    repository.migrateLegacyDatabase();
     const arena = shallowRef<ArenaElements | null>(null);
 
     const paused = ref(false);
@@ -220,9 +219,19 @@ function createFacade(): SessionFacade {
     const synopTargetX = ref(0);
     const synopTargetY = ref(0);
     const synopPullStart = ref(0);
-    let synopOutcome: 'success' | 'slip' = 'slip';
     let dragStartX = 0;
     let dragStartY = 0;
+
+    // --- Live session journal ---
+    const { persistSession, rotateSessionId, setOutcome } = createSessionJournal({
+        repository,
+        clock: browserClock,
+        mode,
+        settings,
+        gabor: { score: gaborScore, total: gaborTotal, level: gaborLevel, contrast: gaborContrast },
+        rds: { score: rdsScore, total: rdsTotal, disparity: rdsDisparity, level: rdsLevel },
+        synop: { targetX: synopTargetX, targetY: synopTargetY, pullStart: synopPullStart },
+    });
 
     let reuseStimulus = false;
     let frameHandle = 0;
@@ -230,17 +239,6 @@ function createFacade(): SessionFacade {
     let flankerPhase = 0;
     let rdsNoiseAt = 0;
     let driver: ModeDriver | null = null;
-
-    /**
-     * Identity of the therapy block being written. `main:Store` kept one `sessionId`
-     * per block and rotated it on a reset and on every mode/preset change, so each
-     * answer UPSERTs the same record instead of appending a row per attempt.
-     */
-    let liveSessionId = `session_${browserClock.now()}`;
-
-    function rotateSessionId(): void {
-        liveSessionId = `session_${browserClock.now()}`;
-    }
 
     const renderPort = () =>
         createRenderAdapter({
@@ -413,8 +411,8 @@ function createFacade(): SessionFacade {
                 onTransition: (state, event) => {
                     synopPhase.value = state;
 
-                    if (event === 'SLIP') synopOutcome = 'slip';
-                    if (event === 'TARGET_REACHED') synopOutcome = 'success';
+                    if (event === 'SLIP') setOutcome('slip');
+                    if (event === 'TARGET_REACHED') setOutcome('success');
 
                     if (state === 'pulling' && event === 'PULL_STEP') {
                         stepTarget();
@@ -756,69 +754,6 @@ function createFacade(): SessionFacade {
     }
 
     // ================= Shared effects =================
-
-    /**
-     * Writes the live block. `saveSession` takes ratios and scales them to the stored
-     * percentages (`contrast` 1..100, `balance` 10..100) exactly like the CSV import,
-     * so the caller must not pre-multiply: passing 23 instead of 0.23 stored 2300.
-     */
-    function persistSession(): void {
-        const protocol = mode.value === 'gabor' ? settings.value.gabor.preset : mode.value;
-
-        if (mode.value === 'rds') {
-            repository.saveSession({
-                sessionId: liveSessionId,
-                protocol: 'rds',
-                score: rdsScore.value,
-                total: rdsTotal.value,
-                level: rdsLevel.value,
-                contrast: 0,
-                speed: 'adaptive',
-                isAnaglyph: settings.value.hardware.anaglyph,
-                balance: settings.value.hardware.strongEyeContrastFactor,
-                lazyEyeSide: settings.value.hardware.lazyEyeSide,
-                rdsDotSize: settings.value.rds.dotSize,
-                rdsDensity: settings.value.rds.density,
-                rdsDisparity: rdsDisparity.value,
-            });
-            return;
-        }
-
-        if (mode.value === 'synoptophore') {
-            repository.saveSession({
-                sessionId: liveSessionId,
-                protocol: 'synoptophore',
-                speed: settings.value.synop.pullSpeed,
-                isAnaglyph: settings.value.hardware.anaglyph,
-                balance: settings.value.synop.strongEyeContrastFactor,
-                lazyEyeSide: settings.value.hardware.lazyEyeSide,
-                isFlicker: settings.value.synop.flicker,
-                targetX: synopTargetX.value,
-                targetY: synopTargetY.value,
-                startDistance: synopPullStart.value,
-                outcome: synopOutcome,
-            });
-            return;
-        }
-
-        repository.saveSession({
-            sessionId: liveSessionId,
-            score: gaborScore.value,
-            total: gaborTotal.value,
-            level: gaborLevel.value,
-            contrast: gaborContrast.value,
-            protocol,
-            speed: settings.value.gabor.flashDuration,
-            isAnaglyph: settings.value.hardware.anaglyph,
-            balance: settings.value.hardware.strongEyeContrastFactor,
-            lazyEyeSide: settings.value.hardware.lazyEyeSide,
-            isFlicker: settings.value.gabor.flicker,
-            isCrowding: settings.value.gabor.crowding.enabled,
-            isPeripheral: settings.value.gabor.peripheral,
-            isPermanentCross: settings.value.gabor.permanentCross,
-            flankerDistanceCoeff: settings.value.gabor.crowding.flankerDistance,
-        });
-    }
 
     /** Clinical fatigue protocol: counts active foveation time, freezes while paused. */
     function startTimerIfNeeded(): void {
