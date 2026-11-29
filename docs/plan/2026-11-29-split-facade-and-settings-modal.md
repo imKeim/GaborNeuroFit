@@ -309,6 +309,42 @@ exit: 87 passed / 87 skipped.
 
 ---
 
+### Task 5b: Stabilize the calibration measurements (test-only)
+
+**Files:** Modify `src/e2e/calibration.spec.ts`
+
+**Interfaces:** none; no application code changes.
+
+The Task 5 full-suite runs exposed two pre-existing load-sensitive points in this spec: the
+`openSheet` helper does not wait for the portal's 50 ms focus hand-off (same race fixed in
+`settings-mobile.spec.ts` by `b15b248`), and the geometry polls use the default 5 s timeout while the
+fit re-runs after a viewport change. Neither failure is caused by the settings split, and five
+consecutive full runs are green; this task removes the known race instead of relying on luck.
+
+- [ ] **Step 1: Make `openSheet` wait for the active tab**
+
+Replace `const openSheet = (page) => page.click('#btn-settings')` with an async helper that clicks and
+then `await expect(page.locator('#settings-tab-gabor')).toBeFocused()` — the same guard as
+`settings-mobile.spec.ts`.
+
+- [ ] **Step 2: Give the geometry polls room under parallel load**
+
+In the `fits the arena above the calibration sheet only on short viewports` test, pass
+`{ timeout: 10_000 }` to every `expect.poll` (gap, width, inlineWidth). Do not change any threshold:
+8 px, `< 0`, 420 and the inline-size expectations stay exactly as they are.
+
+- [ ] **Step 3: Stress and full-suite gates**
+
+```powershell
+npx playwright test src/e2e/calibration.spec.ts --repeat-each=4 --workers=8   # 44 passed, 44 skipped
+npx playwright test                                                            # 87 passed, 87 skipped
+npx playwright test                                                            # a second consecutive full run
+```
+Expected: all green; no threshold edits; no application file in the diff.
+
+- [ ] **Step 4: Commit** `test(e2e): stabilize the calibration measurements`
+
+---
 ## Phase B — session facade
 
 ### Task 6: Dialog service
