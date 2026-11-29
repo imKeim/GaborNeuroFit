@@ -714,6 +714,11 @@ function createFacade(): SessionFacade {
 
     // ================= Shared effects =================
 
+    /**
+     * Writes the live block. `saveSession` takes ratios and scales them to the stored
+     * percentages (`contrast` 1..100, `balance` 10..100) exactly like the CSV import,
+     * so the caller must not pre-multiply: passing 23 instead of 0.23 stored 2300.
+     */
     function persistSession(): void {
         const protocol = mode.value === 'gabor' ? settings.value.gabor.preset : mode.value;
 
@@ -727,7 +732,7 @@ function createFacade(): SessionFacade {
                 contrast: 0,
                 speed: 'adaptive',
                 isAnaglyph: settings.value.hardware.anaglyph,
-                balance: Math.round(settings.value.hardware.strongEyeContrastFactor * 100),
+                balance: settings.value.hardware.strongEyeContrastFactor,
                 lazyEyeSide: settings.value.hardware.lazyEyeSide,
                 rdsDotSize: settings.value.rds.dotSize,
                 rdsDensity: settings.value.rds.density,
@@ -742,7 +747,7 @@ function createFacade(): SessionFacade {
                 protocol: 'synoptophore',
                 speed: settings.value.synop.pullSpeed,
                 isAnaglyph: settings.value.hardware.anaglyph,
-                balance: Math.round(settings.value.synop.strongEyeContrastFactor * 100),
+                balance: settings.value.synop.strongEyeContrastFactor,
                 lazyEyeSide: settings.value.hardware.lazyEyeSide,
                 isFlicker: settings.value.synop.flicker,
                 targetX: synopTargetX.value,
@@ -758,11 +763,11 @@ function createFacade(): SessionFacade {
             score: gaborScore.value,
             total: gaborTotal.value,
             level: gaborLevel.value,
-            contrast: Math.round(gaborContrast.value * 100),
+            contrast: gaborContrast.value,
             protocol,
             speed: settings.value.gabor.flashDuration,
             isAnaglyph: settings.value.hardware.anaglyph,
-            balance: Math.round(settings.value.hardware.strongEyeContrastFactor * 100),
+            balance: settings.value.hardware.strongEyeContrastFactor,
             lazyEyeSide: settings.value.hardware.lazyEyeSide,
             isFlicker: settings.value.gabor.flicker,
             isCrowding: settings.value.gabor.crowding.enabled,

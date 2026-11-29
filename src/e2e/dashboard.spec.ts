@@ -554,6 +554,49 @@ test.describe('reactive shell: legacy patient dashboard', () => {
         await expect(page.locator('#leaderboard-list .leaderboard-item')).toHaveCount(1);
     });
 
+    test('stores live contrast as percentages and repairs the inflated history', async ({ page }) => {
+        // A row the previous build wrote: `saveSession` received percentages and
+        // stored them ×100 on top (contrast 2300, balance 3000).
+        await seed(page, [{ ...gabor('bad', 1, 2300, 6), balance: 3000 }]);
+        await page.goto('/');
+
+        await clickStart(page);
+        await expect(page.locator('#btn-start')).toHaveText(REFLASH, { timeout: 4000 });
+        await page.click('#btn-left');
+        await expect(page.locator('#score-text')).toContainText(totals(1));
+
+        // The live write and the boot-time repair both land inside the contract.
+        const rows = (await storedSessions(page)) as { id: string; contrast?: number; balance?: number }[];
+        expect(rows).toHaveLength(2);
+        for (const row of rows) {
+            expect(row.contrast).toBeGreaterThan(0);
+            expect(row.contrast).toBeLessThanOrEqual(100);
+            expect(row.balance).toBeGreaterThanOrEqual(10);
+            expect(row.balance).toBeLessThanOrEqual(100);
+        }
+        expect(rows.find((row) => row.id === 'bad')).toMatchObject({ contrast: 23, balance: 30 });
+
+        // The dashboard axis stays clinical: top is the low contrast, bottom the high,
+        // both within 1..100. The defect drew 1970% over 100%.
+        await page.click('#btn-stats');
+        await expect(page.locator('#progress-chart-container svg')).toHaveCount(1);
+        const labels = await page.locator('#progress-chart-container svg text').allTextContents();
+        const [top, bottom] = labels.map((label) => Number.parseFloat(label));
+        expect(top).toBeGreaterThanOrEqual(1);
+        expect(bottom).toBeLessThanOrEqual(100);
+        expect(top).toBeLessThan(bottom);
+        await expect(page.locator('#leaderboard-list')).not.toContainText('2300');
+
+        // Export sees the repaired percentage, not the inflated value.
+        const downloadPromise = page.waitForEvent('download');
+        await page.click('#btn-export-csv');
+        const path = await (await downloadPromise).path();
+        const csv = await fs.readFile(path as string, 'utf8');
+        expect(csv).not.toContain('3000');
+        expect(csv).toContain('23%');
+        expect(csv).toContain('30%');
+    });
+
     test('keeps the paused shell coherent when the dashboard resets the block', async ({ page }) => {
         const patientA = { id: 'usr_a', name: 'Пациент А' };
         const patientB = { id: 'usr_b', name: 'Пациент Б' };

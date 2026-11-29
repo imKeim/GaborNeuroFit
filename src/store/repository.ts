@@ -132,8 +132,54 @@ export class DataRepository {
             if (!activeExists && profiles.length > 0) {
                 localStorage.setItem(this.KEYS.ACTIVE_UID, profiles[0].id);
             }
+
+            // Repair rows a previous build stored with percentages instead of ratios.
+            this.normalizeSessionValues();
         } catch (e) {
             console.warn('DataRepository failed to initialize:', e);
+        }
+    }
+
+    /**
+     * @description One-time, idempotent repair of live sessions written before the shell
+     * passed ratios to {@link saveSession}. Those rows hold percentages scaled twice
+     * (`contrast` 2300 instead of 23, `balance` 3000 instead of 30), which drew an
+     * impossible chart axis and 100× exports. Legacy `main` rows (55 / 30) are already
+     * percentages and stay byte-identical. The cleaned array is persisted once, and a
+     * second load writes nothing.
+     */
+    static normalizeSessionValues(): void {
+        try {
+            const raw = localStorage.getItem(this.KEYS.SESSIONS);
+            if (!raw) return;
+
+            const parsed: unknown = JSON.parse(raw);
+            if (!Array.isArray(parsed)) return;
+
+            /** A value above the 1..100 contract can only be the double-scaled bug. */
+            const repair = (value: unknown): unknown => {
+                if (typeof value !== 'number' || !Number.isFinite(value) || value <= 100) return value;
+                return Math.round(value / 100);
+            };
+
+            let changed = false;
+            const sessions = (parsed as Record<string, unknown>[]).map((session) => {
+                if (!session || typeof session !== 'object') return session;
+
+                const next = { ...session };
+                for (const key of ['contrast', 'balance'] as const) {
+                    if (!(key in next)) continue;
+                    const repaired = repair(next[key]);
+                    if (repaired === next[key]) continue;
+                    next[key] = repaired;
+                    changed = true;
+                }
+                return next;
+            });
+
+            if (changed) localStorage.setItem(this.KEYS.SESSIONS, JSON.stringify(sessions));
+        } catch (e) {
+            console.warn('Failed to normalize session values:', e);
         }
     }
 

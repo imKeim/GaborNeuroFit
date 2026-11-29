@@ -123,6 +123,47 @@ describe('session facade: one history row per live session', () => {
         expect(rows[1].protocol).toBe('rds');
         expect(rows[1].id).not.toBe(first);
     });
+
+    /**
+     * `saveSession` receives ratios and multiplies both fields by 100 (the CSV import
+     * already does this). Passing percentages from the live game stored contrast
+     * 2300 and balance 3000, and the dashboard chart drew an impossible 1970% axis.
+     */
+    it('stores the live Gabor contrast and balance as percentages, once', async () => {
+        const session = await boot();
+
+        session.primary();
+        vi.advanceTimersByTime(OPEN_TRIAL_MS);
+        session.answer('left');
+
+        const [row] = storedSessions() as (SessionCore & { contrast?: number; balance?: number })[];
+        expect(row.contrast).toBeGreaterThan(0);
+        expect(row.contrast).toBeLessThanOrEqual(100);
+        expect(row.balance).toBeGreaterThanOrEqual(10);
+        expect(row.balance).toBeLessThanOrEqual(100);
+    });
+
+    it('stores the RDS and synoptophore balance as percentages, once', async () => {
+        const session = await boot();
+
+        session.setMode('rds');
+        session.primary();
+        vi.advanceTimersByTime(180);
+        session.answer('left');
+
+        session.setMode('synoptophore');
+        session.primary();
+        session.moveTarget(8, 0);
+        session.primary();
+        vi.advanceTimersByTime(8 * 2500 + 10);
+
+        const rows = storedSessions() as (SessionCore & { balance?: number })[];
+        expect(rows.map((row) => row.protocol).sort()).toEqual(['rds', 'synoptophore']);
+        for (const row of rows) {
+            expect(row.balance).toBeGreaterThanOrEqual(10);
+            expect(row.balance).toBeLessThanOrEqual(100);
+        }
+    });
 });
 
 describe('session facade: dashboard reset', () => {
