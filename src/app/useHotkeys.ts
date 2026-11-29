@@ -14,6 +14,8 @@ export interface HotkeyActions {
     answer(direction: 'left' | 'right'): void;
     togglePause(): void;
     toggleMute(): void;
+    /** `main:src/ui/controls.ts:342`: the `[R]` of `#btn-reset`. The session decides. */
+    resetDeviation(): void;
     closeOverlay(): void;
     isOverlayOpen(): boolean;
     openPanel(panel: HotkeyPanel): void;
@@ -25,6 +27,8 @@ const LEFT_KEYS = ['arrowleft', 'a', 'ф'];
 const RIGHT_KEYS = ['arrowright', 'd', 'в'];
 const PAUSE_KEYS = ['p', 'з'];
 const MUTE_KEYS = ['m', 'ь'];
+/** Reset deviation of the synoptophore, the `[R]` the reset button promises. */
+const RESET_KEYS = ['r', 'к'];
 
 /**
  * Panel keys by physical position, so the same finger works on both layouts. `d`
@@ -96,6 +100,15 @@ export function useHotkeys(actions: HotkeyActions): void {
         if (MUTE_KEYS.includes(key)) {
             event.preventDefault();
             actions.toggleMute();
+            return;
+        }
+
+        // The binding is global like every other key in this file; the machine is the
+        // authority and `session.resetTarget()` refuses outside `synoptophore`/`aligning`
+        // (and `moveTargetTo` refuses while paused), as `main:src/app.ts:477` does.
+        if (RESET_KEYS.includes(key)) {
+            event.preventDefault();
+            actions.resetDeviation();
             return;
         }
 

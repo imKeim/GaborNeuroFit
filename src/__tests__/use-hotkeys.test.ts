@@ -24,6 +24,7 @@ function createHarness(overrides: Partial<HotkeyActions> = {}): Harness {
         togglePause: () => calls.push('pause'),
         toggleMute: () => calls.push('mute'),
         closeOverlay: () => calls.push('close'),
+        resetDeviation: () => calls.push('reset'),
         isOverlayOpen: () => false,
         openPanel: (panel) => calls.push(`panel:${panel}`),
         isPanelEnabled: () => true,
@@ -143,5 +144,72 @@ describe('useHotkeys: HUD panel keys', () => {
         for (const key of ['k', 'z', 'q', 'ц']) press(key);
 
         expect(harness.calls).toEqual([]);
+    });
+});
+
+/**
+ * The reset button of the synoptophore promises `[R]` in its own label
+ * (`hud.hintBtnReset`), and `main:src/ui/controls.ts:342` binds the physical R on
+ * both layouts. The key only asks for a reset; `session.resetTarget()` stays the
+ * authority and is a no-op outside `synoptophore`/`aligning`.
+ */
+describe('useHotkeys: synoptophore deviation reset', () => {
+    for (const key of ['r', 'к']) {
+        it(`resets the deviation with "${key}"`, () => {
+            const harness = createHarness();
+            mount(harness.actions);
+
+            const event = press(key);
+
+            expect(harness.calls).toEqual(['reset']);
+            expect(event.defaultPrevented).toBe(true);
+        });
+    }
+
+    it('does not reset while a modifier is held', () => {
+        const harness = createHarness();
+        mount(harness.actions);
+
+        for (const modifier of ['ctrlKey', 'metaKey', 'altKey'] as const) {
+            const event = new KeyboardEvent('keydown', { key: 'r', bubbles: true, cancelable: true, [modifier]: true });
+            window.dispatchEvent(event);
+            expect(event.defaultPrevented).toBe(false);
+        }
+
+        expect(harness.calls).toEqual([]);
+    });
+
+    it('does not reset inside a text field', () => {
+        const harness = createHarness();
+        mount(harness.actions);
+
+        const input = document.createElement('input');
+        input.type = 'text';
+        document.body.appendChild(input);
+
+        press('r', input);
+        press('к', input);
+
+        expect(harness.calls).toEqual([]);
+        input.remove();
+    });
+
+    it('does not reset while an overlay is open', () => {
+        const harness = createHarness({ isOverlayOpen: () => true });
+        mount(harness.actions);
+
+        press('r');
+        press('к');
+
+        expect(harness.calls).toEqual([]);
+    });
+
+    it('keeps the reset independent of a disabled HUD panel', () => {
+        const harness = createHarness({ isPanelEnabled: () => false });
+        mount(harness.actions);
+
+        press('r');
+
+        expect(harness.calls).toEqual(['reset']);
     });
 });

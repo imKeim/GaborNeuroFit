@@ -36,6 +36,9 @@ useHotkeys({
   answer: (direction) => session.answer(direction),
   togglePause: () => session.togglePause(),
   toggleMute: () => session.toggleMute(),
+  // `main:src/ui/controls.ts:342`: R/к is the keyboard twin of `#btn-reset`; the
+  // facade refuses outside the synoptophore alignment, so no gate here.
+  resetDeviation: () => session.resetTarget(),
   // `main:onEscape`: inside the L/R test the first Escape leaves the test and keeps
   // the sheet, the next one closes the sheet itself. A legacy dialog sits above the
   // sheet, so it answers first (`main:showCustomConfirm` cancels on Escape).
