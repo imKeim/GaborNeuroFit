@@ -11,11 +11,25 @@ import InfoModal from './InfoModal.vue'
 import DialogHost from './DialogHost.vue'
 import { useSession } from '../../../app/useSession'
 import { useHotkeys } from '../../../app/useHotkeys'
+import { createCalibrationFit } from '../../calibration-fit'
 import { mountTwemoji } from '../../theme/twemoji'
 
 const session = useSession()
 const { overlay, feedback, fusionTestActive, dialog, completionReason, mode, settings } = session
 const { t } = useI18n()
+
+/**
+ * Design decision 13: on viewports shorter than the reference the L/R calibration
+ * bar covers the bottom of the arena. The fit only exists while the test is open;
+ * it writes inline sizing and asks the facade to rebuild the canvas buffer.
+ */
+const calibrationFit = createCalibrationFit(() => session.resize())
+
+watch(fusionTestActive, () => calibrationFit.sync(), { flush: 'post' })
+
+function onViewportResize(): void {
+  calibrationFit.sync()
+}
 
 useHotkeys({
   primary: () => session.primary(),
@@ -37,9 +51,12 @@ useHotkeys({
 onMounted(() => {
   document.getElementById('app-wrapper')?.classList.add('loaded')
   mountTwemoji()
+  window.addEventListener('resize', onViewportResize)
 })
 
 onBeforeUnmount(() => {
+  window.removeEventListener('resize', onViewportResize)
+  calibrationFit.clear()
   session.detachArena()
 })
 

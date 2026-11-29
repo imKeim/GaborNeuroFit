@@ -362,4 +362,107 @@ test.describe('reactive shell: binocular 3D setup and calibration', () => {
             )
             .toEqual({ r: 127, g: 127, b: 127 });
     });
+
+    test('fits the arena above the calibration sheet only on short viewports', async ({ page }) => {
+        /** Everything the fit reads and the assertions judge, in one read. */
+        const geometry = () =>
+            page.evaluate(() => {
+                const container = document.getElementById('container') as HTMLElement | null;
+                const sheet = document.querySelector('#settings-modal .modal-content') as HTMLElement | null;
+                const overlay = document.getElementById('overlayCanvas') as HTMLCanvasElement | null;
+                if (!container || !sheet || !overlay) return null;
+                const box = container.getBoundingClientRect();
+                const sheetBox = sheet.getBoundingClientRect();
+                return {
+                    top: box.top,
+                    bottom: box.bottom,
+                    width: box.width,
+                    height: box.height,
+                    sheetTop: sheetBox.top,
+                    gap: sheetBox.top - box.bottom,
+                    inlineWidth: container.style.width,
+                    inlineHeight: container.style.height,
+                    alignSelf: container.style.alignSelf,
+                    canvasWidth: overlay.width,
+                    canvasHeight: overlay.height,
+                    dpr: window.devicePixelRatio,
+                };
+            });
+
+        /** Non-transparent pixels inside the four corner anchors of the fusion card. */
+        const paintedCorners = () =>
+            page.evaluate(() => {
+                const overlay = document.getElementById('overlayCanvas') as HTMLCanvasElement | null;
+                const ctx = overlay?.getContext('2d');
+                if (!overlay || !ctx) return [];
+                const scale = overlay.width / 256;
+                const size = Math.max(1, Math.round(20 * scale));
+                return [
+                    [35, 35],
+                    [201, 35],
+                    [35, 201],
+                    [201, 201],
+                ].map(([x, y]) => {
+                    const data = ctx.getImageData(Math.round(x * scale), Math.round(y * scale), size, size).data;
+                    let painted = 0;
+                    for (let index = 3; index < data.length; index += 4) if (data[index] > 0) painted += 1;
+                    return painted;
+                });
+            });
+
+        // The reference viewport keeps its intended 19 px overlap and no inline sizing.
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await enterBinocular(page);
+        await page.click('#accordion-header-4');
+        await page.click('#btn-fusion-test');
+        await expect(page.locator('#settings-modal')).toHaveClass(/calibration-mode/);
+
+        const reference = (await geometry())!;
+        expect(reference.inlineWidth).toBe('');
+        expect(reference.inlineHeight).toBe('');
+        expect(reference.alignSelf).toBe('');
+        expect(reference.width).toBeCloseTo(420, 0);
+        expect(reference.gap).toBeLessThan(0);
+
+        // A short effective viewport lifts the sheet over the arena: the fit pulls the
+        // arena above it instead of letting the bottom corner anchors disappear.
+        await page.setViewportSize({ width: 1280, height: 820 });
+        await expect.poll(async () => (await geometry())!.gap).toBeGreaterThanOrEqual(8);
+
+        const fitted = (await geometry())!;
+        expect(fitted.width).toBeLessThan(420);
+        expect(fitted.inlineWidth).toBe(`${Math.round(fitted.width)}px`);
+        expect(fitted.inlineHeight).toBe(`${Math.round(fitted.width)}px`);
+        expect(fitted.alignSelf).toBe('flex-start');
+        // The canvas buffer follows the container, so the L/R card is sharp, not blurred.
+        expect(fitted.canvasWidth).toBe(Math.round(fitted.width * fitted.dpr));
+        expect(fitted.canvasHeight).toBe(Math.round(fitted.height * fitted.dpr));
+        for (const painted of await paintedCorners()) expect(painted).toBeGreaterThan(0);
+
+        // A resize while the test is open recomputes: tall viewport unfits, short refits.
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await expect.poll(async () => (await geometry())!.width).toBeCloseTo(420, 0);
+        expect((await geometry())!.inlineWidth).toBe('');
+        expect((await geometry())!.canvasWidth).toBe(420);
+
+        await page.setViewportSize({ width: 1280, height: 820 });
+        await expect.poll(async () => (await geometry())!.gap).toBeGreaterThanOrEqual(8);
+        const refitted = (await geometry())!;
+        expect(refitted.width).toBeLessThan(420);
+        expect(refitted.alignSelf).toBe('flex-start');
+        expect(refitted.canvasWidth).toBe(Math.round(refitted.width * refitted.dpr));
+
+        // Closing the L/R test clears the inline sizing and restores the natural arena.
+        await page.keyboard.press('Escape');
+        await expect(page.locator('#settings-modal')).not.toHaveClass(/calibration-mode/);
+        await expect.poll(async () => (await geometry())!.inlineWidth).toBe('');
+        const closed = (await geometry())!;
+        expect(closed.alignSelf).toBe('');
+        expect(closed.width).toBeCloseTo(400, 0); // natural size at 820
+        expect(closed.canvasWidth).toBe(Math.round(closed.width * closed.dpr));
+
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await expect.poll(async () => (await geometry())!.width).toBeCloseTo(420, 0);
+        expect((await geometry())!.inlineHeight).toBe('');
+    });
 });

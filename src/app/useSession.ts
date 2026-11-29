@@ -529,6 +529,18 @@ function createFacade(): SessionFacade {
         startSynopLoop();
     }
 
+    /**
+     * Rebuilds the canvas bitmaps after a layout change (window resize, calibration
+     * fit). Assigning `canvas.width` clears the bitmap, so the static frames the
+     * shell shows have to be repainted — otherwise the L/R card and the idle fusion
+     * lock disappear until the next state transition.
+     */
+    function resizeArena(): void {
+        renderPort().resize();
+        if (fusionTest.value) renderPort().fusionTest(mode.value);
+        else if (activePhase.value === 'idle' || activePhase.value === 'completed') renderIdle();
+    }
+
     // ================= Gabor =================
 
     function ensureGaborStimulus(): void {
@@ -1419,7 +1431,7 @@ function createFacade(): SessionFacade {
         resetSessionProgress,
         openOverlay,
         closeOverlay,
-        resize: () => renderPort().resize(),
+        resize: resizeArena,
     };
 }
 
