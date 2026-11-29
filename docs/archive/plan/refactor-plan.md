@@ -1,5 +1,7 @@
 # GaborNeuroFit: Implementation Plan (core + new shell)
 
+> **Архив.** Документ описывает прошлое состояние проекта и не является инструкцией. Актуальное — [../../README.md](../../README.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use `subagent-driven-development` (recommended) or `executing-plans` to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Replace the dual-owner UI (legacy DOM + Vue) with one Vue shell over a pure TypeScript core, preserving all clinical behavior and restoring the features lost during the Gemini migration.

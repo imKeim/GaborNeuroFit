@@ -1,5 +1,7 @@
 # Аудит текущего кода (baseline 2026-11-28)
 
+> **Архив.** Документ описывает прошлое состояние проекта и не является инструкцией. Актуальное — [../README.md](../README.md).
+
 Ветка `dev`, коммит `3df9c62`. Приложение запущено через `npx vite --port 5199`, проверено в Chromium (Playwright, viewport 1280×900). Скриншоты: [research/baseline/](research/baseline/).
 
 ## 1. Итоговая оценка
@@ -38,7 +40,7 @@
 | E2E-сценариев | 1 файл, 46 строк | `src/e2e/trial.spec.ts` |
 | Мёртвый `SettingsController` | 509 строк, 0 импортов | `src/controller/settings.ts` |
 
-Проверки на момент аудита: `npm run type-check` — без ошибок; `npm test` — 21/21. Вывод сохранён в [baseline/checks.txt](baseline/checks.txt).
+Проверки на момент аудита: `npm run type-check` — без ошибок; `npm test` — 21/21. Вывод сохранён в [baseline/checks.txt](research/baseline/checks.txt).
 
 ## 3. Подтверждённые дефекты
 
@@ -48,15 +50,15 @@
 
 ### D-02. Synoptophore: клик по Start не поднимает занавес
 `SynopModeAdapter.onPrimaryClick` меняет `Store`, но не вызывает `syncVisualState()`. Занавес остаётся `active`, мишени не видны, `data-synop-state` в DOM устарел.
-Скриншот: [16-synop-align.png](baseline/16-synop-align.png) — пустое серое поле и подпись «Lock Fusion».
+Скриншот: [16-synop-align.png](research/baseline/16-synop-align.png) — пустое серое поле и подпись «Lock Fusion».
 
 ### D-03. Модалка настроек показывает устаревшие значения
 `settings.ts` копирует 40 полей из `Store` один раз. `applyPresetTemplate` меняет `Store` напрямую, копии не обновляются.
-Скриншот: [20-preset-stale.png](baseline/20-preset-stale.png) — выбран «3D Flicker», но анаглиф, краудинг и fusion lock показаны как `Off`.
+Скриншот: [20-preset-stale.png](research/baseline/20-preset-stale.png) — выбран «3D Flicker», но анаглиф, краудинг и fusion lock показаны как `Off`.
 
 ### D-04. Переключение на вкладку RDS включает анаглиф, но не в модалке
 `Store.updateState('appMode','rds')` принудительно ставит `isAnaglyphEnabled = true`. Модалка об этом не узнаёт: после возврата на вкладку Gabor анаглиф отображается как `Off`.
-Скриншот: [21-after-rds-tab.png](baseline/21-after-rds-tab.png).
+Скриншот: [21-after-rds-tab.png](research/baseline/21-after-rds-tab.png).
 
 ### D-05. «Reset Session» не сбрасывает сессию
 - Gabor/RDS: адаптер вызывает `triggerTrial()`, то есть запускает новый стимул.
@@ -69,7 +71,7 @@
 `InteractionController.handleDragUpdate` ищет `#range-strong-attenuation`; в новом Vue-слайдере такого id нет.
 
 ### D-08. Потеряны настройки, существовавшие в `main`
-Язык, ведущий глаз (`redEyeSide`), ленивый глаз (`lazyEyeSide`), стартовый уровень, Static, Flicker, Fusion Lock, synop-калибровка RGB, synop-баланс, L/R Alignment Test. Инвентарь — [03-settings-schema.md](03-settings-schema.md).
+Язык, ведущий глаз (`redEyeSide`), ленивый глаз (`lazyEyeSide`), стартовый уровень, Static, Flicker, Fusion Lock, synop-калибровка RGB, synop-баланс, L/R Alignment Test. Инвентарь — [03-settings-schema.md](../03-settings-schema.md).
 
 ### D-09. Язык нельзя переключить
 `setLanguage()` вызывается только при старте и при закрытии настроек; контрол выбора языка удалён. Следствие: `currentLang` меняется только через `localStorage` руками.

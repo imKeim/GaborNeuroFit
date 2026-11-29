@@ -1,6 +1,9 @@
 # Схема настроек
 
-Источник истины для `SettingsV2`. Все значения, границы и семантика взяты из текущего `src/store.ts` (`loadSettings`, `saveSettings`, `updateState`) и `index.html` ветки `main`. При переносе значения не «улучшаются»: любое изменение — отдельное решение с ADR.
+Источник истины для `SettingsV2` — `src/core/settings/schema.ts`. Значения, границы и семантика
+исторически сняты с `main@a77e82e:src/store.ts` (`loadSettings`, `saveSettings`, `updateState`) и
+`index.html` эталона; в `main` этот файл ещё есть, в `dev` его нет. При переносе значения не
+«улучшаются»: любое изменение — отдельное решение с ADR.
 
 ## 0. Хранение
 

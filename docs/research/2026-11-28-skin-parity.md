@@ -127,7 +127,7 @@ exit code 0
 | Проверка | Результат |
 |---|---|
 | `npm run type-check` | без ошибок |
-| `npx vitest run` | 28 файлов, 285/285 |
+| `npx vitest run` | 29 файлов, 293/293 |
 | `npx playwright test` | 86 passed, 86 skipped (не-Chromium), 0 failed |
 | `npm run build` | собрано, PWA precache 49 записей |
 | `npm run audit:css` | 14 модулей == `a77e82e:styles.css` (51 825 байт), код 0 |
