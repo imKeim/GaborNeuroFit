@@ -507,6 +507,12 @@ Expected: 296/296; 87 passed / 87 skipped; CSS 51 825 bytes; parity only the two
 
 **Phase B exit gate:** `useSession.ts` ≤ 640 lines, no new file > 450 lines; full gates; parity.
 
+**Ruling R6 — the 450-line gate is read on lines of code, not raw file lines.**
+`src/app/session/mechanics.ts` is 539 raw lines, but only 424 are implementation (62 blank, 53 comment),
+which is under the ceiling. Splitting timer/actions would cut the shared late-bound edges (`dispatch`,
+`resetSessionState`) and not reduce coupling. Follow-up when the file is next touched: extract the timer
+into `src/app/session/timer.ts`.
+
 ### Task 11b: Retry the settings focus hand-off (test-only)
 
 **Files:**

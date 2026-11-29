@@ -174,7 +174,9 @@ export function createArenaRenderer(deps: ArenaDeps): ArenaRenderer {
      * Two kinds of change land here, which is why it is one function: a layout change
      * (the bitmap was cleared) and a settings write (the picture has to be derived
      * again — the calibration sliders were dead on screen without this, `main` did it
-     * in `onSyncCallback`). `renderPort().resize()` belongs to `resize()` only.
+     * in `onSyncCallback`). A full bitmap rebuild (`renderPort().resize()`) happens
+     * on a layout change (`resize()`), on a new trial (`renderStimulus`,
+     * `prepareRdsTrial`) and on `attach()`; a repaint must never resize.
      */
     function repaintArenaFrame(): void {
         switch (

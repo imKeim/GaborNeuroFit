@@ -203,7 +203,10 @@ function createFacade(): SessionFacade {
     });
     const { rotateSessionId, setOutcome } = journal;
 
-    /** Assigned below the mechanics, which reaches it through a call-time arrow. */
+    /**
+     * Available only after `createMachineDrivers()` has run below; the mechanics reach
+     * it through a call-time arrow. Never read it during construction.
+     */
     let drivers: MachineDrivers;
 
     const isStatic = computed(() => settings.value.gabor.static || settings.value.gabor.flicker);

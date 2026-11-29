@@ -1,9 +1,9 @@
 /**
  * @file journal.ts
  * @description Live session journal of the shell. It owns the identity of the
- * therapy block being written and the only write path into the repository, so the
- * composition root bootstraps the database once and forwards four members to the
- * facade / machine drivers.
+ * therapy block being written and the only write path into the repository, so
+ * `createSessionJournal` bootstraps the database once, and the composition root
+ * calls it exactly once and forwards four members to the facade / machine drivers.
  *
  * The journal keeps no state of its own besides the block id and the synoptophore
  * outcome: every counter it reads belongs to the root and arrives as a `Ref`, which
