@@ -7,6 +7,7 @@ import { applyPreset, detectPreset } from '../../../core/settings/presets'
 import type { SettingsV2 } from '../../../core/settings/schema'
 import type { GaborPreset } from '../../../core/types/clinical'
 import { closeDialog, openDialog } from '../../portal'
+import { revealInView, type ScrollReveal } from '../../scroll-reveal'
 import { parseEmoji } from '../../theme/twemoji'
 
 const props = defineProps<{ open: boolean }>()
@@ -36,6 +37,7 @@ watch(
   () => props.open,
   async (open) => {
     if (!open) {
+      stopReveal()
       closeDialog(root.value)
       return
     }
@@ -95,22 +97,31 @@ function isAccordionOpen(id: number): boolean {
   return openAccordion.value === id
 }
 
+/** The reveal that is scheduled or running; a newer panel or the user takes over. */
+let reveal: ScrollReveal | null = null
+
+function stopReveal(): void {
+  reveal?.cancel()
+  reveal = null
+}
+
 function toggleAccordion(id: number): void {
   // A header dimmed by the reference is a disabled control: the click guard lives
   // in `main` as `pointer-events: none`, so a programmatic click must be refused too.
   if (id === 4 && accordion4Disabled.value) return
   const wasOpen = openAccordion.value === id
   openAccordion.value = wasOpen ? null : id
+  // One reveal at a time: the new panel (or the closed one) owns the sheet now.
+  stopReveal()
   if (wasOpen) return
   // The reference brings the opened panel into view inside the scroll body only,
-  // so the dialog header never leaves the screen.
-  window.setTimeout(() => {
-    const header = root.value?.querySelector<HTMLElement>(`#accordion-header-${id}`)
-    const scrollBody = header?.closest<HTMLElement>('.modal-scroll-body')
-    if (!header || !scrollBody) return
-    const offset = header.getBoundingClientRect().top - scrollBody.getBoundingClientRect().top
-    scrollBody.scrollTo({ top: scrollBody.scrollTop + offset - 12, behavior: 'smooth' })
-  }, 220)
+  // so the dialog header never leaves the screen. Its `behavior: 'smooth'` kept
+  // running on top of the wheel, so the movement is driven here instead: same
+  // 220 ms wait, same 12 px gap, and the first user gesture stops it.
+  const header = root.value?.querySelector<HTMLElement>(`#accordion-header-${id}`)
+  const scrollBody = header?.closest<HTMLElement>('.modal-scroll-body')
+  if (!header || !scrollBody) return
+  reveal = revealInView(scrollBody, header)
 }
 
 /**
@@ -381,6 +392,7 @@ function onNudgeKey(event: KeyboardEvent): void {
 }
 
 onBeforeUnmount(() => {
+  stopReveal()
   for (const button of [...nudgeTimers.keys()]) clearNudgeTimers(button)
 })
 </script>
