@@ -284,19 +284,46 @@ watch(mode, (next) => {
 const savedScrollTop = ref<number | null>(null)
 
 watch(fusionTestActive, async (active) => {
-  const scrollBody = root.value?.querySelector<HTMLElement>('.modal-scroll-body')
-  if (!scrollBody) return
+  const body = root.value?.querySelector<HTMLElement>('.modal-scroll-body')
+  if (!body) return
   if (active) {
-    savedScrollTop.value = scrollBody.scrollTop
-    scrollBody.scrollTop = 0
+    savedScrollTop.value = body.scrollTop
+    body.scrollTop = 0
     return
   }
   // The class swap of this tick restores the normal overflow; restore after it.
   await nextTick()
   if (savedScrollTop.value === null) return
-  scrollBody.scrollTop = savedScrollTop.value
+  body.scrollTop = savedScrollTop.value
   savedScrollTop.value = null
 })
+
+/**
+ * `12-calibration.css` pins `#btn-fusion-test` to the top of the sheet with
+ * `order: -1` and clips that body with `overflow: hidden !important`, so the button's
+ * top border sat exactly on the clip line and its whole 3 px `:focus-visible` ring lost
+ * its top side (`clippedByBody = 3.00 px` — `main@a77e82e` has the same defect, and the
+ * user ruled it must be fixed, not reproduced). Growing the border box 3 px upward
+ * (`margin-top: -3px`) with the padding putting the content back (`padding-top: 3px`)
+ * gains exactly the ring width: the content, the sheet's top and its height stay put
+ * (349 → 349, 341 → 341, button 362 → 362), the clip line moves 3 px up.
+ * The 14 CSS layers are byte-frozen (`npm run audit:css`), so this stays inline, like
+ * the `+`/`−` centring of decision 14.
+ */
+const ringGap = '3px'
+const scrollBody = ref<HTMLElement | null>(null)
+
+watch(
+  // The element ref is part of the source: a sheet mounted already in calibration
+  // mode has no flag change to react to.
+  [fusionTestActive, scrollBody],
+  ([active]) => {
+    if (!scrollBody.value) return
+    scrollBody.value.style.marginTop = active ? `-${ringGap}` : ''
+    scrollBody.value.style.paddingTop = active ? ringGap : ''
+  },
+  { immediate: true, flush: 'post' }
+)
 
 /** `main:updateCalibrationLabels`: the anchors are relative to the 127 midpoint. */
 function signedCalibration(value: number): string {
@@ -423,7 +450,7 @@ onBeforeUnmount(() => {
                     </button>
                 </nav>
 
-                <div class="modal-scroll-body" tabindex="0">
+                <div class="modal-scroll-body" ref="scrollBody" tabindex="0">
 
                     <!-- Sub-section: Global Ergonomics (Language, Limit, Pomodoro) -->
                     <div class="settings-group">
