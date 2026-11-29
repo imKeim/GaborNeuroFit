@@ -1231,9 +1231,15 @@ function createFacade(): SessionFacade {
         moveTargetTo(synopTargetX.value + dx, synopTargetY.value + dy);
     }
 
+    /**
+     * `main:src/app.ts:477` reset both deviations of the synoptophore and played the
+     * descending error cue. The guards are spelled out here as well as in
+     * `moveTargetTo`, because a refused move must not sound like a reset.
+     */
     function resetTarget(): void {
-        if (mode.value !== 'synoptophore' || synopPhase.value !== 'aligning') return;
+        if (mode.value !== 'synoptophore' || synopPhase.value !== 'aligning' || paused.value) return;
         moveTargetTo(0, 0);
+        audio.play('error');
         showHint('hintBtnReset');
     }
 
