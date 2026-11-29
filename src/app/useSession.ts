@@ -1,8 +1,8 @@
 /**
  * @file useSession.ts
- * @description Composition root of the reactive shell. Owns the settings tree, one
- * machine runtime per modality, the session counters and the adaptation of machine
- * effects to the audio / render / repository ports.
+ * @description Composition root of the reactive shell. Owns the settings tree, the
+ * session counters and the public facade; the runtimes own their machines in
+ * `session/drivers.ts` and every other collaborator is a module under `session/`.
  *
  * The interface never mutates clinical state directly: it calls `primary`, `answer`,
  * `moveTarget` and the system actions below, exactly like a controller would.
@@ -16,11 +16,6 @@ import { useShellUi } from '../ui/stores/ui.store';
 import { SettingsRepository, resolveLanguage } from '../core/settings/settings-repository';
 import { createLocalStorageAdapter } from '../adapters/storage.local.adapter';
 import type { SettingsV2 } from '../core/settings/schema';
-import { gaborMachine, type GaborContext, type GaborEvent } from '../core/fsm/gabor.machine';
-import { rdsMachine, type RdsContext, type RdsEvent } from '../core/fsm/rds.machine';
-import { synopMachine, type SynopContext, type SynopEvent } from '../core/fsm/synop.machine';
-import { SessionRuntime } from '../core/session/session-runtime';
-import type { Effect } from '../core/fsm/effects';
 import { browserClock } from '../adapters/clock.browser.adapter';
 import { flashDurationMs } from '../core/psychometrics/gabor-staircase';
 import { levelFromDisparity } from '../core/psychometrics/rds-staircase';
@@ -34,23 +29,15 @@ import { createDialogService, type DialogModel } from './session/dialogs';
 import { createHintPresenter } from './session/hints';
 import { createSessionJournal } from './session/journal';
 import { createSessionMechanics } from './session/mechanics';
+import { createMachineDrivers, type MachineDrivers } from './session/drivers';
 import type { AppMode, EyeSide } from '../core/types/clinical';
 import type { GaborPhase, RdsPhase, SessionSnapshot, SynopPhase } from '../core/types/runtime';
-
-type AnyEvent = GaborEvent | RdsEvent | SynopEvent;
 
 export type { ArenaElements } from './session/arena';
 
 export type { DialogModel } from './session/dialogs';
 
-interface ModeDriver {
-    dispatch(event: AnyEvent): void;
-    /** Returns the machine to idle even while the runtime is paused (sheet open). */
-    abort(): void;
-    pause(): void;
-    resume(): void;
-    dispose(): void;
-}
+export type { ModeDriver } from './session/drivers';
 
 /** Options of the single settings write path (`SessionFacade.updateSettings`). */
 export interface SettingsWriteOptions {
@@ -157,7 +144,7 @@ function createFacade(): SessionFacade {
     const completed = ref(false);
     // --- Hint presentation ---
     const hintPresenter = createHintPresenter(browserClock);
-    const { hintKey, warning, feedback, showHint, hoverHint, showWarning } = hintPresenter;
+    const { hintKey, warning, feedback, showHint, hoverHint } = hintPresenter;
     const completionReason = ref<'limit' | 'mastered' | 'timer' | null>(null);
     const fusionTest = ref(false);
     let wasPausedBeforeFusion = false;
@@ -205,7 +192,7 @@ function createFacade(): SessionFacade {
     const synopPullStart = ref(0);
 
     // --- Live session journal ---
-    const { persistSession, rotateSessionId, setOutcome } = createSessionJournal({
+    const journal = createSessionJournal({
         repository,
         clock: browserClock,
         mode,
@@ -214,8 +201,10 @@ function createFacade(): SessionFacade {
         rds: { score: rdsScore, total: rdsTotal, disparity: rdsDisparity, level: rdsLevel },
         synop: { targetX: synopTargetX, targetY: synopTargetY, pullStart: synopPullStart },
     });
+    const { rotateSessionId, setOutcome } = journal;
 
-    let driver: ModeDriver | null = null;
+    /** Assigned below the mechanics, which reaches it through a call-time arrow. */
+    let drivers: MachineDrivers;
 
     const isStatic = computed(() => settings.value.gabor.static || settings.value.gabor.flicker);
     /** A RAF loop owns the Gabor frame: flicker, or the dynamic crowding flanks. */
@@ -396,145 +385,38 @@ function createFacade(): SessionFacade {
             targetY: synopTargetY,
             pullStart: synopPullStart,
         },
-        driver: () => driver,
+        driver: () => drivers.current(),
         synopDistance: () => synopDistance.value,
         isStatic: () => isStatic.value,
         pauseDisabled: () => hud.value.pause.disabled,
         resetSessionId: rotateSessionId,
     });
 
-    function gaborContext(): GaborContext {
-        return {
-            flashMs: flashMs.value,
-            static: isStatic.value,
-            autoAdvance: settings.value.gabor.autoAdvance,
-            milestone: milestone.value,
-        };
-    }
-
-    function rdsContext(): RdsContext {
-        return { autoAdvance: settings.value.rds.autoAdvance, milestone: milestone.value };
-    }
-
-    function synopContext(): SynopContext {
-        return { distance: synopDistance.value, pullSpeed: settings.value.synop.pullSpeed };
-    }
-
     /**
-     * `dispatch` is refused while the runtime is paused, and the dashboard resets the
-     * block with its sheet open (the sheet pauses the shell). Freeze the pause state,
-     * let the abort through, and put the runtime back exactly as it was.
+     * The drivers own the three runtimes. The mechanics edge is a getter because this
+     * module is created after them; the edges below are functions for the same reason,
+     * in the other direction.
      */
-    function abortRuntime<S extends string, E extends string, C>(runtime: SessionRuntime<S, E, C>, event: E): void {
-        const wasPaused = runtime.isPaused;
-        if (wasPaused) runtime.resume();
-        runtime.dispatch(event);
-        if (wasPaused) runtime.pause();
-    }
-
-    function createDriver(next: AppMode): ModeDriver {
-        if (next === 'rds') {
-            const runtime = new SessionRuntime<RdsPhase, RdsEvent, RdsContext>({
-                machine: rdsMachine,
-                context: rdsContext,
-                clock: browserClock,
-                onEffect: handleEffect,
-                onTransition: (state, event) => {
-                    rdsPhase.value = state;
-                    if (state === 'feedback') {
-                        arenaRenderer.drawRds(false, true);
-                        arenaRenderer.stopLoop();
-                    } else if (state === 'idle' || state === 'completed') {
-                        arenaRenderer.stopLoop();
-                    }
-                    if (state === 'completed' && event !== 'RESET') completed.value = true;
-                },
-            });
-            return {
-                dispatch: (event) => runtime.dispatch(event as RdsEvent),
-                abort: () => abortRuntime(runtime, 'ABORT'),
-                pause: () => runtime.pause(),
-                resume: () => runtime.resume(),
-                dispose: () => runtime.dispose(),
-            };
-        }
-
-        if (next === 'synoptophore') {
-            const runtime = new SessionRuntime<SynopPhase, SynopEvent, SynopContext>({
-                machine: synopMachine,
-                context: synopContext,
-                clock: browserClock,
-                onEffect: handleEffect,
-                onTransition: (state, event) => {
-                    synopPhase.value = state;
-
-                    if (event === 'SLIP') setOutcome('slip');
-                    if (event === 'TARGET_REACHED') setOutcome('success');
-
-                    if (state === 'pulling' && event === 'PULL_STEP') {
-                        mechanics.stepTarget();
-                    }
-                    if (state === 'completed' && event !== 'RESET') {
-                        completed.value = true;
-                        arenaRenderer.stopLoop();
-                    }                },
-            });
-            return {
-                dispatch: (event) => runtime.dispatch(event as SynopEvent),
-                abort: () => abortRuntime(runtime, 'ABORT'),
-                pause: () => runtime.pause(),
-                resume: () => runtime.resume(),
-                dispose: () => runtime.dispose(),
-            };
-        }
-
-        const runtime = new SessionRuntime<GaborPhase, GaborEvent, GaborContext>({
-            machine: gaborMachine,
-            context: gaborContext,
-            clock: browserClock,
-            onEffect: handleEffect,
-            onTransition: (state, event) => {
-                gaborPhase.value = state;
-                if (state === 'completed' && event !== 'RESET') completed.value = true;
-                if (state === 'idle' || state === 'completed') arenaRenderer.stopLoop();
-            },
-        });
-        return {
-            dispatch: (event) => runtime.dispatch(event as GaborEvent),
-            abort: () => abortRuntime(runtime, 'ABORT'),
-            pause: () => runtime.pause(),
-            resume: () => runtime.resume(),
-            dispose: () => runtime.dispose(),
-        };
-    }
-
-    function handleEffect(effect: Effect): void {
-        switch (effect.type) {
-            case 'play':
-                audio.play(effect.cue);
-                break;
-            case 'render':
-                if (effect.kind === 'stimulus') arenaRenderer.renderStimulus();
-                else arenaRenderer.renderIdle();
-                break;
-            case 'persistSession':
-                persistSession();
-                break;
-            case 'resetSession':
-                mechanics.resetSessionState();
-                break;
-            case 'completeSession':
-                completed.value = true;
-                completionReason.value = effect.reason;
-                milestone.value = 'none';
-                mechanics.stopTimer();
-                break;
-            case 'announce':
-                if (effect.key === 'synopWarnAlign') showWarning(effect.key);
-                else showHint(effect.key);
-                break;
-        }
-    }
+    drivers = createMachineDrivers({
+        settings,
+        milestone,
+        completionReason,
+        flashMs: () => flashMs.value,
+        isStatic: () => isStatic.value,
+        synopDistance: () => synopDistance.value,
+        gaborPhase,
+        rdsPhase,
+        synopPhase,
+        completed,
+        audio,
+        arena: arenaRenderer,
+        journal,
+        hints: hintPresenter,
+        resetSessionState: () => mechanics.resetSessionState(),
+        stopTimer: () => mechanics.stopTimer(),
+        stepTarget: () => mechanics.stepTarget(),
+        onOutcome: setOutcome,
+    });
 
     /**
      * Single write path for the settings tree: normalize, persist, apply, repaint.
@@ -568,7 +450,7 @@ function createFacade(): SessionFacade {
             fusionTest.value = false;
             if (!wasPausedBeforeFusion) {
                 paused.value = false;
-                driver?.resume();
+                drivers.resume();
             }
             arenaRenderer.renderIdle();
             return;
@@ -577,7 +459,7 @@ function createFacade(): SessionFacade {
         wasPausedBeforeFusion = paused.value;
         if (!paused.value) {
             paused.value = true;
-            driver?.pause();
+            drivers.pause();
         }
         arenaRenderer.stopLoop();
         fusionTest.value = true;
@@ -635,7 +517,7 @@ function createFacade(): SessionFacade {
         // below clears the flag, so remember it and restore it after the swap.
         const wasPaused = paused.value;
 
-        driver?.dispose();
+        drivers.dispose();
         arenaRenderer.stopLoop();
 
         // Mid-transition the selected frame still belongs to the outgoing mode, so the
@@ -657,10 +539,10 @@ function createFacade(): SessionFacade {
         if (next === 'gabor') reapplyActivePreset(false);
 
         mechanics.resetSessionState();
-        driver = createDriver(next);
+        drivers.create(next);
         if (wasPaused) {
             paused.value = true;
-            driver.pause();
+            drivers.pause();
         }
         arenaRenderer.renderIdle();
     }
@@ -670,7 +552,7 @@ function createFacade(): SessionFacade {
             wasPausedBeforeOverlay = paused.value;
             if (!paused.value) {
                 paused.value = true;
-                driver?.pause();
+                drivers.pause();
                 arenaRenderer.stopLoop();
             }
         }
@@ -682,12 +564,12 @@ function createFacade(): SessionFacade {
         ui.close();
         if (!wasPausedBeforeOverlay) {
             paused.value = false;
-            driver?.resume();
+            drivers.resume();
         }
         wasPausedBeforeOverlay = false;
     }
 
-    driver = createDriver(mode.value);
+    drivers.create(mode.value);
     arenaRenderer.renderIdle();
 
     /**
@@ -754,11 +636,3 @@ function createFacade(): SessionFacade {
         resize: arenaRenderer.resize,
     };
 }
-
-
-
-
-
-
-
-
