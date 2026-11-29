@@ -2,12 +2,13 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSession } from '../../../app/useSession'
-import { resolveConflicts, type SettingTrigger } from '../../../core/settings/conflicts'
-import { applyPreset, detectPreset } from '../../../core/settings/presets'
-import type { SettingsV2 } from '../../../core/settings/schema'
+import { applyPreset } from '../../../core/settings/presets'
 import type { GaborPreset } from '../../../core/types/clinical'
+import SettingsGlobalGroup from '../settings/SettingsGlobalGroup.vue'
 import { closeDialog, openDialog } from '../../portal'
 import { revealInView, type ScrollReveal } from '../../scroll-reveal'
+import { pillActive, presetActive, visibleInMode } from '../../settings/pills'
+import { useSettingsEditor } from '../../settings/useSettingsEditor'
 import { parseEmoji } from '../../theme/twemoji'
 
 const props = defineProps<{ open: boolean }>()
@@ -15,6 +16,8 @@ const props = defineProps<{ open: boolean }>()
 const session = useSession()
 const { settings, mode, fusionTestActive } = session
 const { t, locale } = useI18n()
+
+const { update, setGabor, setCrowding, setSynop, setRds, setHardware } = useSettingsEditor()
 
 /** The reference build writes the language of the settings object into the app. */
 watch(
@@ -67,7 +70,7 @@ const flickerRowEnabled = computed(() => gabor.value.static)
 
 /** Active pill of the reference build: `data-value === String(currentValue)`. */
 function isActive(current: string | number | boolean, value: string): boolean {
-  return hydrated.value && String(current) === value
+  return pillActive(hydrated.value, current, value)
 }
 
 /**
@@ -79,12 +82,12 @@ function isActive(current: string | number | boolean, value: string): boolean {
 const hydrated = ref(false)
 
 function isPresetActive(preset: GaborPreset): boolean {
-  return hydrated.value ? settings.value.gabor.preset === preset : preset === 'occlusion'
+  return presetActive(hydrated.value, settings.value.gabor.preset, preset)
 }
 
 /** `data-visible-in` filter of `main:src/controller/settings.ts`. */
 function visibleIn(modes: string): boolean {
-  return modes.split(',').includes(session.mode.value)
+  return visibleInMode(session.mode.value, modes)
 }
 
 /**
@@ -148,64 +151,6 @@ function onPresetKey(event: KeyboardEvent, preset: GaborPreset): void {
 function choosePreset(preset: GaborPreset): void {
   if (settings.value.gabor.preset === preset) return
   update(applyPreset(settings.value, preset))
-}
-
-function update(next: SettingsV2): void {
-  session.updateSettings(next)
-}
-
-function setSystem(patch: Partial<SettingsV2['system']>): void {
-  update({ ...settings.value, system: { ...settings.value.system, ...patch } })
-}
-
-/**
- * `main:src/controller/settings.ts → syncStateFromUI`: the touched control resolves
- * its conflicts first, then the preset is re-derived from the resolved flags. The
- * legacy guard is kept: a manual edit made inside `custom` never snaps back to a
- * template, because `main` only re-detects while `presetMode !== 'custom'`.
- */
-function withGaborChange(patch: Partial<SettingsV2['gabor']>, trigger: SettingTrigger): SettingsV2 {
-  const patched: SettingsV2 = { ...settings.value, gabor: { ...settings.value.gabor, ...patch } }
-  const resolved = resolveConflicts(patched, trigger)
-  if (mode.value !== 'gabor' || resolved.gabor.preset === 'custom') return resolved
-  return { ...resolved, gabor: { ...resolved.gabor, preset: detectPreset(resolved) } }
-}
-
-function setGabor(patch: Partial<SettingsV2['gabor']>, trigger: SettingTrigger = null): void {
-  update(withGaborChange(patch, trigger))
-}
-
-/** The crowding block is a nested object, so its pills patch one field at a time. */
-function setCrowding(patch: Partial<SettingsV2['gabor']['crowding']>, trigger: SettingTrigger = null): void {
-  setGabor({ crowding: { ...settings.value.gabor.crowding, ...patch } }, trigger)
-}
-
-/**
- * The synoptophore locks are the same class of exclusive pair, so they go through
- * the resolver too: the lock switched on last wins, everything else is copied.
- */
-function setSynop(patch: Partial<SettingsV2['synop']>, trigger: SettingTrigger = null): void {
-  update(resolveConflicts({ ...settings.value, synop: { ...settings.value.synop, ...patch } }, trigger))
-}
-
-function setRds(patch: Partial<SettingsV2['rds']>, trigger: SettingTrigger = null): void {
-  update(resolveConflicts({ ...settings.value, rds: { ...settings.value.rds, ...patch } }, trigger))
-}
-
-/**
- * The 3D group lives in `hardware`, but `main:src/controller/settings.ts` ran the
- * same conflict pass and preset re-detection for its pills as for the Gabor flags
- * (`syncStateFromUI`), so switching anaglyph off inside a 3D preset must move the
- * card.
- */
-function setHardware(patch: Partial<SettingsV2['hardware']>, trigger: SettingTrigger = null): void {
-  const patched: SettingsV2 = { ...settings.value, hardware: { ...settings.value.hardware, ...patch } }
-  const resolved = resolveConflicts(patched, trigger)
-  if (mode.value !== 'gabor' || resolved.gabor.preset === 'custom') {
-    update(resolved)
-    return
-  }
-  update({ ...resolved, gabor: { ...resolved.gabor, preset: detectPreset(resolved) } })
 }
 
 /**
@@ -453,64 +398,7 @@ onBeforeUnmount(() => {
                 <div class="modal-scroll-body" ref="scrollBody" tabindex="0">
 
                     <!-- Sub-section: Global Ergonomics (Language, Limit, Pomodoro) -->
-                    <div class="settings-group">
-                        <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.03); padding-bottom: 8px; margin-bottom: 8px;">
-                            <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
-                                <span class="settings-label" data-i18n="lblSettingLang" style="color: #cbd5e1;">{{ t('lblSettingLang') }}</span>
-                                <div id="select-lang" class="pill-group">
-                                    <button type="button" class="pill-btn" data-value="en" :class="{ active: isActive(settings.system.lang, 'en') }" @click="setSystem({ lang: 'en' })">🇬🇧 EN</button>
-                                    <button type="button" class="pill-btn" data-value="ru" :class="{ active: isActive(settings.system.lang, 'ru') }" @click="setSystem({ lang: 'ru' })">🇷🇺 RU</button>
-                                </div>
-                            </div>
-                            <span class="settings-help" data-i18n-html="helpLang" v-html="t('helpLang')"></span>
-                        </div>
-                        <div class="settings-row" data-visible-in="gabor" v-show="visibleIn('gabor')" style="flex-direction: column; align-items: flex-start; gap: 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.03); padding-bottom: 8px; margin-bottom: 8px;">
-                            <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
-                                <span class="settings-label" data-i18n="lblSettingLimit" style="color: #cbd5e1;">{{ t('lblSettingLimit') }}</span>
-                                <div id="select-session-limit" class="pill-group">
-                                    <button type="button" class="pill-btn" data-value="0" :class="{ active: isActive(gabor.sessionLimit, '0') }" @click="setGabor({ sessionLimit: 0 })" data-i18n="optLimitOff">{{ t('optLimitOff') }}</button>
-                                    <button type="button" class="pill-btn" data-value="40" :class="{ active: isActive(gabor.sessionLimit, '40') }" @click="setGabor({ sessionLimit: 40 })">40</button>
-                                    <button type="button" class="pill-btn" data-value="80" :class="{ active: isActive(gabor.sessionLimit, '80') }" @click="setGabor({ sessionLimit: 80 })">80</button>
-                                    <button type="button" class="pill-btn" data-value="120" :class="{ active: isActive(gabor.sessionLimit, '120') }" @click="setGabor({ sessionLimit: 120 })">120</button>
-                                </div>
-                            </div>
-                            <span class="settings-help" data-i18n-html="helpSessionLimit" v-html="t('helpSessionLimit')"></span>
-                        </div>
-                        <div class="settings-row" data-visible-in="rds" v-show="visibleIn('rds')" style="flex-direction: column; align-items: flex-start; gap: 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.03); padding-bottom: 8px; margin-bottom: 8px;">
-                            <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
-                                <span class="settings-label" data-i18n="lblSettingLimit" style="color: #cbd5e1;">{{ t('lblSettingLimit') }}</span>
-                                <div id="select-rds-session-limit" class="pill-group">
-                                    <button type="button" class="pill-btn" data-value="0" :class="{ active: isActive(rds.sessionLimit, '0') }" @click="setRds({ sessionLimit: 0 })" data-i18n="optLimitOff">{{ t('optLimitOff') }}</button>
-                                    <button type="button" class="pill-btn" data-value="15" :class="{ active: isActive(rds.sessionLimit, '15') }" @click="setRds({ sessionLimit: 15 })">15</button>
-                                    <button type="button" class="pill-btn" data-value="30" :class="{ active: isActive(rds.sessionLimit, '30') }" @click="setRds({ sessionLimit: 30 })">30</button>
-                                    <button type="button" class="pill-btn" data-value="45" :class="{ active: isActive(rds.sessionLimit, '45') }" @click="setRds({ sessionLimit: 45 })">45</button>
-                                </div>
-                            </div>
-                            <span class="settings-help" data-i18n-html="helpSessionLimit" v-html="t('helpSessionLimit')"></span>
-                        </div>
-                        <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); padding-bottom: 10px; margin-bottom: 14px;">
-                            <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
-                                <span class="settings-label" data-i18n="lblSettingTimerLimit" style="color: #cbd5e1;">{{ t('lblSettingTimerLimit') }}</span>
-                                <div id="select-timer-limit" class="pill-group">
-                                    <button type="button" class="pill-btn" data-value="0" :class="{ active: isActive(gabor.timerLimitMinutes, '0') }" @click="setGabor({ timerLimitMinutes: 0 })" data-i18n="optTimerOff">{{ t('optTimerOff') }}</button>
-                                    <button type="button" class="pill-btn" data-value="5" :class="{ active: isActive(gabor.timerLimitMinutes, '5') }" @click="setGabor({ timerLimitMinutes: 5 })" data-i18n="optTimer5">{{ t('optTimer5') }}</button>
-                                    <button type="button" class="pill-btn" data-value="10" :class="{ active: isActive(gabor.timerLimitMinutes, '10') }" @click="setGabor({ timerLimitMinutes: 10 })" data-i18n="optTimer10">{{ t('optTimer10') }}</button>
-                                    <button type="button" class="pill-btn" data-value="15" :class="{ active: isActive(gabor.timerLimitMinutes, '15') }" @click="setGabor({ timerLimitMinutes: 15 })" data-i18n="optTimer15">{{ t('optTimer15') }}</button>
-                                </div>
-                            </div>
-                            <span class="settings-help" data-i18n-html="helpTimerLimit" v-html="t('helpTimerLimit')"></span>
-                        </div>
-                        <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
-                            <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
-                                <span class="settings-label" data-i18n="lblSettingMonoAudio" style="color: #cbd5e1;">{{ t('lblSettingMonoAudio') }}</span>
-                                <div id="select-mono-audio" class="pill-group" style="max-width: 45%;">
-                                    <button type="button" class="pill-btn" data-value="true" :class="{ active: isActive(settings.system.monoAudio, 'true') }" @click="setSystem({ monoAudio: true })" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
-                                    <button type="button" class="pill-btn" data-value="false" :class="{ active: isActive(settings.system.monoAudio, 'false') }" @click="setSystem({ monoAudio: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
-                                </div>
-                            </div>
-                            <span class="settings-help" data-i18n-html="helpSettingMonoAudio" v-html="t('helpSettingMonoAudio')"></span>
-                        </div>
-                    </div>
+                    <SettingsGlobalGroup :hydrated="hydrated" />
 
                     <!-- Group: Gabor Therapeutic Area -->
 
