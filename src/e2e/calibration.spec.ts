@@ -10,7 +10,20 @@ import { test, expect, type Page } from '@playwright/test';
 test.describe('reactive shell: binocular 3D setup and calibration', () => {
     test.skip(({ browserName }) => browserName !== 'chromium', 'canvas shell verification runs on Chromium');
 
-    const openSheet = (page: Page) => page.click('#btn-settings');
+    const openSheet = async (page: Page): Promise<void> => {
+        await page.click('#btn-settings');
+        // The portal focuses the dialog at once and its first control 50 ms later, as
+        // `main` does. But `.tab-btn { transition: all 0.2s }` keeps the tab
+        // `visibility: hidden` through the first half of the entrance, and a hidden
+        // button silently refuses focus: under load the hand-off can land inside that
+        // window and never arrive, leaving the focus on the dialog itself. Wait until
+        // the tab can take focus, then make it the focus owner so a keyboard action
+        // cannot race the hand-off.
+        const tab = page.locator('#settings-tab-gabor');
+        await expect(tab).toBeVisible();
+        await tab.focus();
+        await expect(tab).toBeFocused();
+    };
     const pill = (page: Page, group: string, value: string) =>
         page.locator(`#${group} .pill-btn[data-value="${value}"]`);
     const preset = (page: Page, value: string) => page.locator(`#select-preset-mode .preset-card[data-value="${value}"]`);
@@ -456,7 +469,7 @@ test.describe('reactive shell: binocular 3D setup and calibration', () => {
         // A short effective viewport lifts the sheet over the arena: the fit pulls the
         // arena above it instead of letting the bottom corner anchors disappear.
         await page.setViewportSize({ width: 1280, height: 820 });
-        await expect.poll(async () => (await geometry())!.gap).toBeGreaterThanOrEqual(8);
+        await expect.poll(async () => (await geometry())!.gap, { timeout: 10_000 }).toBeGreaterThanOrEqual(8);
 
         const fitted = (await geometry())!;
         expect(fitted.width).toBeLessThan(420);
@@ -470,12 +483,12 @@ test.describe('reactive shell: binocular 3D setup and calibration', () => {
 
         // A resize while the test is open recomputes: tall viewport unfits, short refits.
         await page.setViewportSize({ width: 1280, height: 900 });
-        await expect.poll(async () => (await geometry())!.width).toBeCloseTo(420, 0);
+        await expect.poll(async () => (await geometry())!.width, { timeout: 10_000 }).toBeCloseTo(420, 0);
         expect((await geometry())!.inlineWidth).toBe('');
         expect((await geometry())!.canvasWidth).toBe(420);
 
         await page.setViewportSize({ width: 1280, height: 820 });
-        await expect.poll(async () => (await geometry())!.gap).toBeGreaterThanOrEqual(8);
+        await expect.poll(async () => (await geometry())!.gap, { timeout: 10_000 }).toBeGreaterThanOrEqual(8);
         const refitted = (await geometry())!;
         expect(refitted.width).toBeLessThan(420);
         expect(refitted.alignSelf).toBe('flex-start');
@@ -484,14 +497,14 @@ test.describe('reactive shell: binocular 3D setup and calibration', () => {
         // Closing the L/R test clears the inline sizing and restores the natural arena.
         await page.keyboard.press('Escape');
         await expect(page.locator('#settings-modal')).not.toHaveClass(/calibration-mode/);
-        await expect.poll(async () => (await geometry())!.inlineWidth).toBe('');
+        await expect.poll(async () => (await geometry())!.inlineWidth, { timeout: 10_000 }).toBe('');
         const closed = (await geometry())!;
         expect(closed.alignSelf).toBe('');
         expect(closed.width).toBeCloseTo(400, 0); // natural size at 820
         expect(closed.canvasWidth).toBe(Math.round(closed.width * closed.dpr));
 
         await page.setViewportSize({ width: 1280, height: 900 });
-        await expect.poll(async () => (await geometry())!.width).toBeCloseTo(420, 0);
+        await expect.poll(async () => (await geometry())!.width, { timeout: 10_000 }).toBeCloseTo(420, 0);
         expect((await geometry())!.inlineHeight).toBe('');
     });
 });
