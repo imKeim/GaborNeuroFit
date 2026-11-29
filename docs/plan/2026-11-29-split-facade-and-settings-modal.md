@@ -507,6 +507,45 @@ Expected: 296/296; 87 passed / 87 skipped; CSS 51 825 bytes; parity only the two
 
 **Phase B exit gate:** `useSession.ts` ≤ 640 lines, no new file > 450 lines; full gates; parity.
 
+### Task 11b: Retry the settings focus hand-off (test-only)
+
+**Files:**
+- Create: `src/e2e/support/settings-sheet.ts`
+- Modify: `src/e2e/settings-mobile.spec.ts`, `src/e2e/settings-structure.spec.ts`, `src/e2e/calibration.spec.ts`
+
+The portal focuses the active tab with one `setTimeout(50)`. During the sheet's 0.2 s entrance
+`.tab-btn` is still `visibility: hidden`; a hidden button silently refuses focus and the hand-off is
+never retried. On a cold Vite server this reproduced as `settings-structure.spec.ts:37`
+`expect(locator).toBeFocused()` timing out (run 1 failed, runs 2–3 green once Vite was warm). The
+current helpers either only wait for focus (`settings-mobile`, `settings-structure`) or focus once
+(`calibration`), so they cannot recover.
+
+- [ ] **Step 1: Add the shared helper**
+
+`openSettingsSheet(page)`: click `#btn-settings`, await the tab visible, then
+`expect.poll(async () => { await tab.focus(); return tab.evaluate(el => document.activeElement === el) }, { timeout: 5_000 }).toBe(true)`.
+The poll retries the focus itself, so the hidden window cannot swallow the only attempt.
+
+- [ ] **Step 2: Use it in the three specs**
+
+Replace the local `openSheet` helpers. Do not weaken any assertion: the structure test still reads the
+live tree after the sheet opens, and the keyboard checks still act on the focused tab.
+
+- [ ] **Step 3: Cold and warm gates**
+
+```powershell
+# stop any dev server on 5173 first, so Playwright starts a cold one
+npx playwright test src/e2e/settings-mobile.spec.ts src/e2e/settings-structure.spec.ts   # 3 cold runs
+npx playwright test                                                                      # 2 cold full runs, 87/87
+npm run type-check
+npm run audit:css                                                                        # 51 825 bytes
+```
+Then start `npm run dev` on 5173 and run the full suite once warm. Expected: every run green; no
+threshold or assertion change.
+
+- [ ] **Step 4: Commit** `test(e2e): retry the settings focus hand-off`
+
+---
 ### Task 12: Record the result
 
 **Files:** modify `docs/changelog.md`, `docs/research/2026-11-29-rubric-main-vs-dev.md`,
