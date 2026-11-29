@@ -97,7 +97,10 @@ export interface SettingsEditorApi {
 export function useSettingsEditor(): SettingsEditorApi
 ```
 - `pillActive` returns `hydrated && String(current) === value`; `presetActive` returns
-  `hydrated && stored === preset`; `visibleInMode` returns `modes.split(' ').includes(mode)`.
+  `hydrated ? stored === preset : preset === 'occlusion'` (the closed sheet ships the Patching card
+  active, exactly like `main`); `visibleInMode` returns `modes.split(',').includes(mode)`.
+  These are the current bodies of `isActive` / `isPresetActive` / `visibleIn` (original lines 69–71,
+  81–88) moved verbatim — do not "simplify" the un-hydrated preset branch.
 - `SettingsGlobalGroup.vue`: props `{ hydrated: boolean }`, no emits, one root `div.settings-group`,
   template moved verbatim from the original lines 456–513 (General group: language, mute, mono audio,
   anaglyph). Script: `useI18n`, `useSession` (`settings`), `useSettingsEditor`, `pillActive`,
@@ -107,8 +110,10 @@ export function useSettingsEditor(): SettingsEditorApi
 
 `src/__tests__/settings-pills.test.ts`: assert `pillActive(false, 1, '1') === false`,
 `pillActive(true, 1, '1') === true`, `pillActive(true, true, 'true') === true`,
-`pillActive(true, 2, '1') === false`; `presetActive` same two cases; `visibleInMode('gabor', 'gabor synoptophore') === true`
-and `visibleInMode('rds', 'gabor synoptophore') === false`.
+`pillActive(true, 2, '1') === false`; `presetActive(false, 'custom', 'occlusion') === true` and
+`presetActive(false, 'custom', 'binocular') === false`, `presetActive(true, 'custom', 'custom') === true`;
+`visibleInMode('gabor', 'gabor,synoptophore') === true` and
+`visibleInMode('rds', 'gabor,synoptophore') === false`.
 
 - [ ] **Step 2: Run it and confirm it fails**
 
