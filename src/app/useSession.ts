@@ -24,6 +24,7 @@ import { createAudioAdapter } from '../adapters/audio.adapter';
 import { createRepositoryAdapter } from '../adapters/repository.adapter';
 import { normalizeSettings } from '../core/settings/normalize';
 import { restorePreset, restorePresetForMode } from '../core/settings/presets';
+import { sessionGate } from '../core/session/session-gate';
 import { createArenaRenderer, type ArenaElements } from './session/arena';
 import { createDialogService, type DialogModel } from './session/dialogs';
 import { createHintPresenter } from './session/hints';
@@ -142,6 +143,8 @@ function createFacade(): SessionFacade {
 
     const paused = ref(false);
     const completed = ref(false);
+    /** One derived lifecycle gate: every consumer decides from this, not the pair. */
+    const gate = computed(() => sessionGate({ completed: completed.value, paused: paused.value }));
     // --- Hint presentation ---
     const hintPresenter = createHintPresenter(browserClock);
     const { hintKey, warning, feedback, showHint, hoverHint } = hintPresenter;
@@ -262,8 +265,9 @@ function createFacade(): SessionFacade {
 
     const snapshot = computed<SessionSnapshot>(() => {
         const base = {
+            gate: gate.value,
             paused: paused.value,
-            curtainActive: !fusionTest.value && (completed.value || activePhase.value === 'idle' || activePhase.value === 'completed'),
+            curtainActive: !fusionTest.value && (gate.value === 'completed' || activePhase.value === 'idle' || activePhase.value === 'completed'),
             sessionCompleted: completed.value,
             fusionTestActive: fusionTest.value,
         };
@@ -336,8 +340,7 @@ function createFacade(): SessionFacade {
             session: {
                 score: sessionScore,
                 total: sessionTotal,
-                sessionCompleted: completed.value,
-                paused: paused.value,
+                gate: gate.value,
             },
             staticStimulus: mode.value === 'gabor' ? isStatic.value : false,
             overlayOpen: ui.overlay !== null,

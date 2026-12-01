@@ -22,6 +22,7 @@
  */
 
 import type { AppMode } from '../core/types/clinical';
+import type { SessionGate } from '../core/session/session-gate';
 import type { GaborPhase, RdsPhase, SynopPhase } from '../core/types/runtime';
 
 /** What has to be repainted after the canvas bitmaps were rebuilt. */
@@ -31,9 +32,8 @@ export interface ArenaFrameInput {
     readonly mode: AppMode;
     /** Phase of the machine of `mode` (`useSession.activePhase`). */
     readonly phase: GaborPhase | RdsPhase | SynopPhase;
-    readonly paused: boolean;
-    /** `useSession.completed`: the block is closed, whatever phase the machine froze in. */
-    readonly sessionCompleted: boolean;
+    /** Derived lifecycle gate: pause and completion both keep the resting frame. */
+    readonly gate: SessionGate;
     /** The L/R calibration card owns the arena. */
     readonly fusionTest: boolean;
     /** `gabor.flicker || (gabor.crowding.enabled && gabor.crowding.dynamic)`. */
@@ -74,10 +74,9 @@ export function selectArenaFrame(input: ArenaFrameInput): ArenaFrame {
     // The L/R card is painted over a paused shell; it wins over the pause.
     if (input.fusionTest) return 'fusion-test';
     // A finished block keeps the resting frame: the fatigue timer closes it mid-phase,
-    // and a repaint must not revive that phase behind the completed curtain.
-    if (input.sessionCompleted) return 'idle';
-    // A paused trial owns no frame of its own (decision R43).
-    if (input.paused) return 'idle';
+    // and a repaint must not revive that phase behind the completed curtain. A paused
+    // trial owns no frame of its own (decision R43).
+    if (input.gate !== 'running') return 'idle';
     // The rest curtain covers these two, the arena shows its resting state.
     if (input.phase === 'idle' || input.phase === 'completed') return 'idle';
 

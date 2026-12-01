@@ -10,8 +10,7 @@ import { selectArenaFrame, type ArenaFrameInput } from '../app/arena-frame';
 const base: ArenaFrameInput = {
     mode: 'gabor',
     phase: 'idle',
-    paused: false,
-    sessionCompleted: false,
+    gate: 'running',
     fusionTest: false,
     gaborAnimated: false,
     gaborStatic: false,
@@ -24,15 +23,15 @@ describe('arena frame after a resize', () => {
     it('lets the L/R calibration card win over every phase and the pause', () => {
         for (const mode of ['gabor', 'rds', 'synoptophore'] as const) {
             for (const phase of ['idle', 'cueing', 'exposing', 'awaiting', 'aligning', 'pulling', 'completed'] as const) {
-                expect(selectArenaFrame(input({ mode, phase, fusionTest: true, paused: true }))).toBe('fusion-test');
+                expect(selectArenaFrame(input({ mode, phase, fusionTest: true, gate: 'paused' }))).toBe('fusion-test');
             }
         }
     });
 
     it('repaints the resting frame while paused, whatever the mode', () => {
-        expect(selectArenaFrame(input({ phase: 'awaiting', paused: true, gaborStatic: true }))).toBe('idle');
-        expect(selectArenaFrame(input({ mode: 'rds', phase: 'awaiting', paused: true }))).toBe('idle');
-        expect(selectArenaFrame(input({ mode: 'synoptophore', phase: 'aligning', paused: true }))).toBe('idle');
+        expect(selectArenaFrame(input({ phase: 'awaiting', gate: 'paused', gaborStatic: true }))).toBe('idle');
+        expect(selectArenaFrame(input({ mode: 'rds', phase: 'awaiting', gate: 'paused' }))).toBe('idle');
+        expect(selectArenaFrame(input({ mode: 'synoptophore', phase: 'aligning', gate: 'paused' }))).toBe('idle');
     });
 
     it('repaints the resting frame in idle and completed', () => {
@@ -44,11 +43,11 @@ describe('arena frame after a resize', () => {
 
     it('keeps the resting frame on a block the timer closed mid-phase', () => {
         // The fatigue timer leaves the machine in its live phase; the curtain owns it.
-        expect(selectArenaFrame(input({ mode: 'synoptophore', phase: 'aligning', sessionCompleted: true }))).toBe('idle');
-        expect(selectArenaFrame(input({ phase: 'awaiting', gaborStatic: true, sessionCompleted: true }))).toBe('idle');
+        expect(selectArenaFrame(input({ mode: 'synoptophore', phase: 'aligning', gate: 'completed' }))).toBe('idle');
+        expect(selectArenaFrame(input({ phase: 'awaiting', gaborStatic: true, gate: 'completed' }))).toBe('idle');
         // Even a running loop must not repaint the dead phase.
         expect(
-            selectArenaFrame(input({ mode: 'synoptophore', phase: 'aligning', synopFlicker: true, sessionCompleted: true })),
+            selectArenaFrame(input({ mode: 'synoptophore', phase: 'aligning', synopFlicker: true, gate: 'completed' })),
         ).toBe('idle');
     });
 

@@ -6,7 +6,7 @@ const session = useSession()
 const { snapshot, hud, settings } = session
 
 const muted = computed(() => settings.value.system.muted)
-const pauseGlyph = computed(() => (snapshot.value.paused ? '▶️' : '⏸️'))
+const pauseGlyph = computed(() => (snapshot.value.gate === 'paused' ? '▶️' : '⏸️'))
 
 /**
  * The reference derives the HUD lock from the session, never from an open dialog:
@@ -29,7 +29,7 @@ const hoverHints = {
   settings: 'hintBtnSettings',
 } as const
 
-const pauseHintKey = computed(() => (snapshot.value.paused ? 'hintBtnResume' : 'hintBtnPause'))
+const pauseHintKey = computed(() => (snapshot.value.gate === 'paused' ? 'hintBtnResume' : 'hintBtnPause'))
 
 function enterMouse(key: string): void {
   session.hoverHint(key)
@@ -46,7 +46,7 @@ function leave(): void {
 
 <template>
   <!-- Section: Top HUD Navigation & Trigger Panel -->
-  <header id="top-bar" role="banner" :class="{ 'locked-state': snapshot.sessionCompleted }">
+  <header id="top-bar" role="banner" :class="{ 'locked-state': snapshot.gate === 'completed' }">
     <h1 id="app-title" aria-label="Gabor Neuro Fit">🧿 GaborNeuroFit</h1>
 
     <nav id="top-controls" aria-label="Application Tools">

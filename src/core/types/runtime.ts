@@ -11,6 +11,7 @@
  * @license GNU GPL v3
  */
 
+import type { SessionGate } from '../session/session-gate';
 import type { AppMode, EyeSide } from './clinical';
 
 /** Gabor trial phases. */
@@ -27,6 +28,11 @@ export type TrialPhase = GaborPhase | RdsPhase | SynopPhase;
 
 /** Fields shared by every mode. */
 export interface SessionBase {
+    /**
+     * The derived lifecycle gate every consumer decides from. It is a pure function
+     * of the two raw flags below; `completed` dominates `paused`.
+     */
+    readonly gate: SessionGate;
     /** Global rest lock: clocks and render loops are frozen. */
     readonly paused: boolean;
     /** Protective shutter covers the arena. */

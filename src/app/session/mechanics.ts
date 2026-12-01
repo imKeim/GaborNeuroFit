@@ -29,6 +29,7 @@ import type { RdsEvent } from '../../core/fsm/rds.machine';
 import type { SynopEvent } from '../../core/fsm/synop.machine';
 import { applyGaborTrial, minContrastFor } from '../../core/psychometrics/gabor-staircase';
 import { applyRdsTrial, levelFromDisparity } from '../../core/psychometrics/rds-staircase';
+import { sessionGate, SESSION_CAPABILITIES } from '../../core/session/session-gate';
 import type { ArenaRenderer } from './arena';
 import type { HintPresenter } from './hints';
 
@@ -144,6 +145,10 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
     let dragStartX = 0;
     let dragStartY = 0;
 
+    /** The one lifecycle gate: every guard below asks this, never the raw pair. */
+    const gate = () => sessionGate({ completed: completed.value, paused: paused.value });
+    const capabilities = () => SESSION_CAPABILITIES[gate()];
+
     // ================= Target =================
     function stepTarget(): void {
         const nextX = synop.targetX.value > 0 ? synop.targetX.value - 1 : synop.targetX.value < 0 ? synop.targetX.value + 1 : 0;
@@ -159,7 +164,7 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
     }
 
     function moveTargetTo(nextX: number, nextY: number): void {
-        if (mode.value !== 'synoptophore' || synop.phase.value !== 'aligning' || paused.value || completed.value) return;
+        if (mode.value !== 'synoptophore' || synop.phase.value !== 'aligning' || !capabilities().target) return;
         const lockedX = settings.value.synop.lockHorizontal;
         const lockedY = settings.value.synop.lockVertical;
         synop.targetX.value = lockedX ? 0 : Math.max(-TARGET_LIMIT, Math.min(TARGET_LIMIT, Math.round(nextX)));
@@ -172,7 +177,7 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
     /** Clinical fatigue protocol: counts active foveation time, freezes while paused. */
     function startTimerIfNeeded(): void {
         const limit = settings.value.gabor.timerLimitMinutes;
-        if (limit <= 0 || timerRunning || completed.value) return;
+        if (limit <= 0 || timerRunning || gate() === 'completed') return;
         if (timerRemaining.value <= 0) timerRemaining.value = limit * 60;
         timerRunning = true;
         timerEndAt = clock.now() + timerRemaining.value * 1000;
@@ -188,7 +193,7 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
         timerHandle = 0;
         if (!timerRunning) return;
 
-        if (paused.value) {
+        if (gate() === 'paused') {
             timerEndAt += 1000;
             scheduleTimerTick();
             return;
@@ -391,7 +396,7 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
     }
 
     function answer(direction: 'left' | 'right'): void {
-        if (paused.value || completed.value) return;
+        if (capabilities().answer === false) return;
 
         if (mode.value === 'synoptophore') {
             if (synop.phase.value === 'aligning') moveTargetTo(synop.targetX.value + (direction === 'left' ? -1 : 1), synop.targetY.value);
@@ -403,25 +408,25 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
     }
 
     function primary(): void {
-        if (completed.value) {
-            // The fatigue timer closes the session without a `completed` machine state (it pauses
-            // mid-phase), so RESET would be ignored there. ABORT exists in every state; the block is
-            // cleared by hand and the runtime resumed, or the next START would be swallowed too.
-            deps.driver()?.abort();
-            resetSessionState();
-            deps.driver()?.resume();
-            arena.renderIdle();
-            return;
-        }
-
-        if (paused.value) {
-            togglePause();
-            return;
+        switch (capabilities().primary) {
+            case 'reset':
+                // The fatigue timer closes the session without a `completed` machine state (it pauses
+                // mid-phase), so RESET would be ignored there. ABORT exists in every state; the block is
+                // cleared by hand and the runtime resumed, or the next START would be swallowed too.
+                deps.driver()?.abort();
+                resetSessionState();
+                deps.driver()?.resume();
+                arena.renderIdle();
+                return;
+            case 'resume':
+                togglePause();
+                return;
+            case 'proceed':
+                break;
         }
 
         if (mode.value === 'synoptophore') {
             if (synop.phase.value === 'idle') {
-                completed.value = false;
                 startTimerIfNeeded();
                 hints.showHint('hintBtnStart');
                 deps.driver()?.dispatch('START');
@@ -470,7 +475,7 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
      * `moveTargetTo`, because a refused move must not sound like a reset.
      */
     function resetTarget(): void {
-        if (mode.value !== 'synoptophore' || synop.phase.value !== 'aligning' || paused.value || completed.value) return;
+        if (mode.value !== 'synoptophore' || synop.phase.value !== 'aligning' || !capabilities().target) return;
         moveTargetTo(0, 0);
         audio.play('error');
         hints.showHint('hintBtnReset');
@@ -493,7 +498,7 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
     // ================= Pause / mute =================
 
     function togglePause(): void {
-        if (completed.value) return;
+        if (gate() === 'completed') return;
 
         if (paused.value) {
             paused.value = false;

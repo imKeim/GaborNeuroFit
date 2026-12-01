@@ -26,6 +26,7 @@ import type { AppMode, EyeSide } from '../../core/types/clinical';
 import type { GaborPhase, RdsPhase, SynopPhase } from '../../core/types/runtime';
 import { createRenderAdapter } from '../../adapters/canvas/render.adapter';
 import { createGaborStimulus } from '../../core/psychometrics/gabor-stimulus';
+import { sessionGate } from '../../core/session/session-gate';
 import { selectArenaFrame } from '../arena-frame';
 
 const FLICKER_FREQUENCY = 0.062831853;
@@ -185,8 +186,7 @@ export function createArenaRenderer(deps: ArenaDeps): ArenaRenderer {
             selectArenaFrame({
                 mode: mode.value,
                 phase: phase(),
-                paused: paused.value,
-                sessionCompleted: completed.value,
+                gate: sessionGate({ completed: completed.value, paused: paused.value }),
                 fusionTest: fusionTest.value,
                 gaborAnimated: gaborAnimated(),
                 gaborStatic: isStatic(),

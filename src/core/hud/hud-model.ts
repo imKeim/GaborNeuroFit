@@ -12,13 +12,14 @@
 
 import type { AppMode } from '../types/clinical';
 import type { TrialPhase } from '../types/runtime';
+import type { SessionGate } from '../session/session-gate';
 import { HUD_LABELS } from './labels';
 
 export interface HudSessionFlags {
     readonly score: number;
     readonly total: number;
-    readonly sessionCompleted: boolean;
-    readonly paused: boolean;
+    /** Derived lifecycle gate; never recombine the raw flags here. */
+    readonly gate: SessionGate;
 }
 
 export interface HudInput {
@@ -66,7 +67,7 @@ function pauseBlockedByPhase(input: HudInput): boolean {
 function primaryLabel(input: HudInput): string {
     const { mode, phase, session } = input;
 
-    if (session.sessionCompleted) return HUD_LABELS.resetSession;
+    if (session.gate === 'completed') return HUD_LABELS.resetSession;
 
     if (mode === 'synoptophore') {
         if (phase === 'aligning') return HUD_LABELS.lockFusion;
@@ -85,8 +86,8 @@ function primaryLabel(input: HudInput): string {
 function primaryDisabled(input: HudInput): boolean {
     const { mode, phase, session, overlayOpen, staticStimulus } = input;
 
-    if (session.sessionCompleted) return overlayOpen;
-    if (session.paused || overlayOpen) return true;
+    if (session.gate === 'completed') return overlayOpen;
+    if (session.gate === 'paused' || overlayOpen) return true;
 
     if (mode === 'synoptophore') return false;
 
@@ -102,13 +103,13 @@ function primaryDisabled(input: HudInput): boolean {
 
 function directionDisabled(input: HudInput): boolean {
     const { session, overlayOpen, phase } = input;
-    if (session.sessionCompleted || session.paused || overlayOpen) return true;
+    if (session.gate !== 'running' || overlayOpen) return true;
     return phase !== 'awaiting';
 }
 
 export function buildHudModel(input: HudInput): HudModel {
     const { mode, phase, session, overlayOpen } = input;
-    const locked = session.sessionCompleted || overlayOpen;
+    const locked = session.gate === 'completed' || overlayOpen;
     const directionVisible = mode !== 'synoptophore';
 
     const directionState = directionDisabled(input);
@@ -117,12 +118,12 @@ export function buildHudModel(input: HudInput): HudModel {
         primary: button(primaryLabel(input), primaryDisabled(input)),
         left: button(HUD_LABELS.left, directionState || !directionVisible, directionVisible),
         right: button(HUD_LABELS.right, directionState || !directionVisible, directionVisible),
-        reset: button(HUD_LABELS.reset, locked || session.paused || phase !== 'aligning', mode === 'synoptophore'),
+        reset: button(HUD_LABELS.reset, locked || session.gate !== 'running' || phase !== 'aligning', mode === 'synoptophore'),
         pause: button(
-            session.paused ? HUD_LABELS.resume : HUD_LABELS.pause,
+            session.gate === 'paused' ? HUD_LABELS.resume : HUD_LABELS.pause,
             locked || pauseBlockedByPhase(input)
         ),
-        mute: button(HUD_LABELS.mute, session.sessionCompleted),
+        mute: button(HUD_LABELS.mute, session.gate === 'completed'),
         settings: button(HUD_LABELS.settings, locked || pauseBlockedByPhase(input)),
         stats: button(HUD_LABELS.stats, locked || pauseBlockedByPhase(input)),
         info: button(HUD_LABELS.info, locked || pauseBlockedByPhase(input)),

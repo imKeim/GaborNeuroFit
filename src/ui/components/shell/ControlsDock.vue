@@ -15,7 +15,7 @@ const isSynop = computed(() => snapshot.value.mode === 'synoptophore')
  * buttons are only dimmed by the pause lock, and every illegal answer is refused by
  * the machine instead. The reset arrow is dimmed until the alignment starts.
  */
-const sideDisabled = computed(() => snapshot.value.paused)
+const sideDisabled = computed(() => snapshot.value.gate === 'paused')
 const resetDisabled = computed(() => {
   const current = snapshot.value
   return current.mode === 'synoptophore' ? current.phase !== 'aligning' : false
@@ -29,14 +29,14 @@ const isInitial = computed(() => {
 })
 
 const startClasses = computed(() => ({
-  'victory-pulse': snapshot.value.sessionCompleted,
-  'start-pulse': isInitial.value && !snapshot.value.sessionCompleted && !snapshot.value.paused,
+  'victory-pulse': snapshot.value.gate === 'completed',
+  'start-pulse': isInitial.value && snapshot.value.gate === 'running',
 }))
 </script>
 
 <template>
   <!-- Section: Tactile Input Deck -->
-  <section id="controls-layout" aria-label="Therapy Controls" :class="{ 'paused-state': snapshot.paused }">
+  <section id="controls-layout" aria-label="Therapy Controls" :class="{ 'paused-state': snapshot.gate === 'paused' }">
     <ModeStatusBar />
 
     <!-- Logic: Primary Trigger (Operated strictly by State Machines) -->

@@ -58,7 +58,7 @@ useHotkeys({
   // gate just keeps the other modes' letters on their old meaning.
   canMoveTarget: () => {
     const s = session.snapshot.value
-    return s.mode === 'synoptophore' && s.phase === 'aligning' && !s.paused && !s.sessionCompleted
+    return s.mode === 'synoptophore' && s.phase === 'aligning' && s.gate === 'running'
   },
   moveTarget: (dx, dy) => session.moveTarget(dx, dy),
 })

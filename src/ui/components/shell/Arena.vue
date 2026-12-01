@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSession } from '../../../app/useSession'
+import { SESSION_CAPABILITIES } from '../../../core/session/session-gate'
 
 const session = useSession()
 const { snapshot, hud, settings, fusionTestActive, feedback, containerLevel } = session
@@ -29,7 +30,7 @@ watch(
   () => {
     // The legacy controller runs one extra synchronisation when a session completes,
     // so the victory frame carries the live value instead of the lagging one.
-    startDisabledMirror.value = snapshot.value.sessionCompleted
+    startDisabledMirror.value = snapshot.value.gate === 'completed'
       ? hud.value.primary.disabled
       : lastWrittenStartDisabled
     lastWrittenStartDisabled = hud.value.primary.disabled
@@ -53,11 +54,11 @@ const crossState = computed(() => {
 
   if (current.mode === 'rds') {
     if (!settings.value.rds.permanentCross) return 'hidden'
-    const stimulusActive = current.phase === 'awaiting' && !current.paused
+    const stimulusActive = current.phase === 'awaiting' && current.gate === 'running'
     return stimulusActive ? 'white-halo' : 'hidden'
   }
 
-  if (current.paused) return 'dimmed'
+  if (current.gate === 'paused') return 'dimmed'
   const stimulusVisible =
     current.phase === 'exposing' ||
     (current.phase === 'awaiting' && (settings.value.gabor.static || settings.value.gabor.flicker))
@@ -72,7 +73,10 @@ const synopState = computed(() => {
   return current.phase === 'aligning' ? 'align' : current.phase
 })
 
-const canDrag = computed(() => snapshot.value.mode === 'synoptophore' && snapshot.value.phase === 'aligning' && !snapshot.value.sessionCompleted)
+const canDrag = computed(() => {
+  const caps = SESSION_CAPABILITIES[snapshot.value.gate]
+  return snapshot.value.mode === 'synoptophore' && snapshot.value.phase === 'aligning' && caps.drag
+})
 
 /**
  * The click gate of the synoptophore surface: a tap on the alignment arena is a no-op
@@ -164,16 +168,16 @@ onBeforeUnmount(() => {
     <div
       id="container"
       :data-app-mode="snapshot.mode"
-      :data-paused="String(snapshot.paused)"
+      :data-paused="String(snapshot.gate === 'paused')"
       :data-curtain-active="String(snapshot.curtainActive)"
       :data-level="String(containerLevel)"
       :data-synop-state="synopState"
-      :data-session-completed="String(snapshot.sessionCompleted)"
+      :data-session-completed="String(snapshot.gate === 'completed')"
       :data-start-disabled="String(startDisabledMirror)"
       :data-cross-state="crossState"
       :class="{
-        disabled: !snapshot.paused && containerDisabled,
-        'paused-state': snapshot.paused,
+        disabled: snapshot.gate !== 'paused' && containerDisabled,
+        'paused-state': snapshot.gate === 'paused',
         dragging,
         'success-pulse': feedback === 'success',
         'error-shake': feedback === 'error',
@@ -193,7 +197,7 @@ onBeforeUnmount(() => {
       <!-- Logic: Protective Rest Shutter (Melts dynamically to avoid visual shock) -->
       <div id="calibration-curtain" :class="{ active: snapshot.curtainActive }" aria-hidden="true"></div>
 
-      <div id="pause-watermark" :class="{ active: snapshot.paused && !fusionTestActive }" data-i18n="pauseWatermark" aria-hidden="true">{{ t('pauseWatermark') }}</div>
+      <div id="pause-watermark" :class="{ active: snapshot.gate === 'paused' && !fusionTestActive }" data-i18n="pauseWatermark" aria-hidden="true">{{ t('pauseWatermark') }}</div>
 
       <div id="cross" class="cross-dimmed" aria-hidden="true">
         <div class="cross-line-h"></div>

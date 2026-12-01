@@ -7,11 +7,12 @@
 import { describe, it, expect } from 'vitest';
 import { buildHudModel, type HudInput } from '../core/hud/hud-model';
 import { HUD_LABELS } from '../core/hud/labels';
+import { sessionGate } from '../core/session/session-gate';
 
 const base: HudInput = {
     mode: 'gabor',
     phase: 'idle',
-    session: { score: 0, total: 0, sessionCompleted: false, paused: false },
+    session: { score: 0, total: 0, gate: 'running' },
     staticStimulus: false,
     overlayOpen: false,
 };
@@ -48,9 +49,17 @@ describe('HUD primary button', () => {
     it('shows Reset Session and enables it when the session is completed', () => {
         const model = buildHudModel({
             ...base,
-            session: { ...base.session, sessionCompleted: true },
+            session: { ...base.session, gate: 'completed' },
         });
         expect(model.primary).toMatchObject({ labelKey: HUD_LABELS.resetSession, disabled: false });
+    });
+
+    it('treats a block that is both completed and paused as completed', () => {
+        const gate = sessionGate({ completed: true, paused: true });
+        expect(gate).toBe('completed');
+        const model = buildHudModel({ ...base, session: { ...base.session, gate } });
+        expect(model.primary).toMatchObject({ labelKey: HUD_LABELS.resetSession, disabled: false });
+        expect([model.left.disabled, model.mute.disabled, model.pause.disabled]).toEqual([true, true, true]);
     });
 
     it('blocks every arena control while an overlay is open', () => {
@@ -113,7 +122,7 @@ describe('HUD system buttons', () => {
     });
 
     it('offers Resume while paused', () => {
-        const model = buildHudModel({ ...base, session: { ...base.session, paused: true } });
+        const model = buildHudModel({ ...base, session: { ...base.session, gate: 'paused' } });
         expect(model.pause).toMatchObject({ labelKey: HUD_LABELS.resume, disabled: false });
         expect(model.primary.disabled).toBe(true);
     });
@@ -124,7 +133,7 @@ describe('HUD system buttons', () => {
     });
 
     it('disables mute once the session is completed', () => {
-        const model = buildHudModel({ ...base, session: { ...base.session, sessionCompleted: true } });
+        const model = buildHudModel({ ...base, session: { ...base.session, gate: 'completed' } });
         expect(model.mute.disabled).toBe(true);
     });
 });

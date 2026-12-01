@@ -81,6 +81,7 @@ describe('session facade: the fatigue timer does not softlock the reset', () => 
 
         vi.advanceTimersByTime(60_000);
         expect(session.snapshot.value.sessionCompleted).toBe(true);
+        expect(session.snapshot.value.gate).toBe('completed');
         // `main` never paused the shell on the Pomodoro close: the dock must stay clickable.
         expect(session.snapshot.value.paused).toBe(false);
         // The timer closes mid-phase: the machine never reached `completed`.
@@ -94,6 +95,7 @@ describe('session facade: the fatigue timer does not softlock the reset', () => 
         session.primary();
         expect(session.snapshot.value.sessionCompleted).toBe(false);
         expect(session.snapshot.value.paused).toBe(false);
+        expect(session.snapshot.value.gate).toBe('running');
         expect(session.snapshot.value.phase).toBe('idle');
 
         // A reset that aborts left the runtime paused would swallow this START.
