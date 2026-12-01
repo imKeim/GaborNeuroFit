@@ -32,6 +32,8 @@ export interface ArenaFrameInput {
     /** Phase of the machine of `mode` (`useSession.activePhase`). */
     readonly phase: GaborPhase | RdsPhase | SynopPhase;
     readonly paused: boolean;
+    /** `useSession.completed`: the block is closed, whatever phase the machine froze in. */
+    readonly sessionCompleted: boolean;
     /** The L/R calibration card owns the arena. */
     readonly fusionTest: boolean;
     /** `gabor.flicker || (gabor.crowding.enabled && gabor.crowding.dynamic)`. */
@@ -71,6 +73,9 @@ function loopOwnsFrame(input: ArenaFrameInput): boolean {
 export function selectArenaFrame(input: ArenaFrameInput): ArenaFrame {
     // The L/R card is painted over a paused shell; it wins over the pause.
     if (input.fusionTest) return 'fusion-test';
+    // A finished block keeps the resting frame: the fatigue timer closes it mid-phase,
+    // and a repaint must not revive that phase behind the completed curtain.
+    if (input.sessionCompleted) return 'idle';
     // A paused trial owns no frame of its own (decision R43).
     if (input.paused) return 'idle';
     // The rest curtain covers these two, the arena shows its resting state.

@@ -44,6 +44,7 @@ export interface ArenaDeps {
     readonly settings: Ref<SettingsV2>;
     readonly mode: Ref<AppMode>;
     readonly paused: Ref<boolean>;
+    readonly completed: Ref<boolean>;
     readonly fusionTest: Ref<boolean>;
     readonly phase: () => GaborPhase | RdsPhase | SynopPhase;
     readonly isStatic: () => boolean;
@@ -98,6 +99,7 @@ export function createArenaRenderer(deps: ArenaDeps): ArenaRenderer {
         settings,
         mode,
         paused,
+        completed,
         fusionTest,
         phase,
         isStatic,
@@ -184,6 +186,7 @@ export function createArenaRenderer(deps: ArenaDeps): ArenaRenderer {
                 mode: mode.value,
                 phase: phase(),
                 paused: paused.value,
+                sessionCompleted: completed.value,
                 fusionTest: fusionTest.value,
                 gaborAnimated: gaborAnimated(),
                 gaborStatic: isStatic(),

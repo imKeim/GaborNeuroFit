@@ -72,7 +72,15 @@ const synopState = computed(() => {
   return current.phase === 'aligning' ? 'align' : current.phase
 })
 
-const canDrag = computed(() => snapshot.value.mode === 'synoptophore' && snapshot.value.phase === 'aligning')
+const canDrag = computed(() => snapshot.value.mode === 'synoptophore' && snapshot.value.phase === 'aligning' && !snapshot.value.sessionCompleted)
+
+/**
+ * The click gate of the synoptophore surface: a tap on the alignment arena is a no-op
+ * in every session state (`main:onCanvasClick` returns for `synoptophore` + `align`
+ * before it looks at the completion). It is wider than `canDrag`, which loses the
+ * drag/glow on a finished block; a tap there must not fall through to `primary()`.
+ */
+const arenaGesture = computed(() => snapshot.value.mode === 'synoptophore' && snapshot.value.phase === 'aligning')
 
 function attach(): void {
   const gabor = gaborCanvas.value
@@ -135,7 +143,7 @@ function onArenaClick(): void {
     didDrag.value = false
     return
   }
-  if (canDrag.value) return
+  if (arenaGesture.value) return
   session.primary()
 }
 

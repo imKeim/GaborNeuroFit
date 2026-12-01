@@ -159,7 +159,7 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
     }
 
     function moveTargetTo(nextX: number, nextY: number): void {
-        if (mode.value !== 'synoptophore' || synop.phase.value !== 'aligning' || paused.value) return;
+        if (mode.value !== 'synoptophore' || synop.phase.value !== 'aligning' || paused.value || completed.value) return;
         const lockedX = settings.value.synop.lockHorizontal;
         const lockedY = settings.value.synop.lockVertical;
         synop.targetX.value = lockedX ? 0 : Math.max(-TARGET_LIMIT, Math.min(TARGET_LIMIT, Math.round(nextX)));
@@ -201,7 +201,6 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
             stopTimer();
             completed.value = true;
             completionReason.value = 'timer';
-            paused.value = true;
             arena.stopLoop();
             deps.driver()?.pause();
             arena.renderIdle();
@@ -404,13 +403,19 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
     }
 
     function primary(): void {
-        if (paused.value) {
-            togglePause();
+        if (completed.value) {
+            // The fatigue timer closes the session without a `completed` machine state (it pauses
+            // mid-phase), so RESET would be ignored there. ABORT exists in every state; the block is
+            // cleared by hand and the runtime resumed, or the next START would be swallowed too.
+            deps.driver()?.abort();
+            resetSessionState();
+            deps.driver()?.resume();
+            arena.renderIdle();
             return;
         }
 
-        if (completed.value) {
-            deps.driver()?.dispatch('RESET');
+        if (paused.value) {
+            togglePause();
             return;
         }
 
@@ -465,7 +470,7 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
      * `moveTargetTo`, because a refused move must not sound like a reset.
      */
     function resetTarget(): void {
-        if (mode.value !== 'synoptophore' || synop.phase.value !== 'aligning' || paused.value) return;
+        if (mode.value !== 'synoptophore' || synop.phase.value !== 'aligning' || paused.value || completed.value) return;
         moveTargetTo(0, 0);
         audio.play('error');
         hints.showHint('hintBtnReset');

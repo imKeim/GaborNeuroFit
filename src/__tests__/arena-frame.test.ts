@@ -11,6 +11,7 @@ const base: ArenaFrameInput = {
     mode: 'gabor',
     phase: 'idle',
     paused: false,
+    sessionCompleted: false,
     fusionTest: false,
     gaborAnimated: false,
     gaborStatic: false,
@@ -39,6 +40,16 @@ describe('arena frame after a resize', () => {
             expect(selectArenaFrame(input({ mode, phase: 'idle' }))).toBe('idle');
             expect(selectArenaFrame(input({ mode, phase: 'completed' }))).toBe('idle');
         }
+    });
+
+    it('keeps the resting frame on a block the timer closed mid-phase', () => {
+        // The fatigue timer leaves the machine in its live phase; the curtain owns it.
+        expect(selectArenaFrame(input({ mode: 'synoptophore', phase: 'aligning', sessionCompleted: true }))).toBe('idle');
+        expect(selectArenaFrame(input({ phase: 'awaiting', gaborStatic: true, sessionCompleted: true }))).toBe('idle');
+        // Even a running loop must not repaint the dead phase.
+        expect(
+            selectArenaFrame(input({ mode: 'synoptophore', phase: 'aligning', synopFlicker: true, sessionCompleted: true })),
+        ).toBe('idle');
     });
 
     it('repaints the synoptophore targets when the flicker loop is off', () => {

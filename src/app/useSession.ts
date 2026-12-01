@@ -233,6 +233,7 @@ function createFacade(): SessionFacade {
         settings,
         mode,
         paused,
+        completed,
         fusionTest,
         phase: () => activePhase.value,
         isStatic: () => isStatic.value,
@@ -262,7 +263,7 @@ function createFacade(): SessionFacade {
     const snapshot = computed<SessionSnapshot>(() => {
         const base = {
             paused: paused.value,
-            curtainActive: !fusionTest.value && (activePhase.value === 'idle' || activePhase.value === 'completed'),
+            curtainActive: !fusionTest.value && (completed.value || activePhase.value === 'idle' || activePhase.value === 'completed'),
             sessionCompleted: completed.value,
             fusionTestActive: fusionTest.value,
         };
