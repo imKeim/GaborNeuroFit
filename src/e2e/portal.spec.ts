@@ -59,6 +59,34 @@ test.describe('dialog portal: mask, trap and focus return', () => {
         await expect(page.locator('#btn-settings')).toBeFocused();
     });
 
+    test('retries the hand-off while the first control is still hidden', async ({ page }) => {
+        await page.goto('/');
+        // The dialog becomes visible at once, but its first control refuses focus for
+        // 250 ms — longer than the single 50 ms hand-off tick. `step-end` makes the
+        // window deterministic instead of depending on a slow cold load.
+        await page.addStyleTag({
+            content: '#settings-modal .tab-btn { transition: visibility 0.25s step-end; }',
+        });
+
+        await page.click('#btn-settings');
+        await expect(page.locator('#settings-modal .tab-btn.active')).toBeFocused({ timeout: 1_000 });
+    });
+
+    test('a control focused by the user keeps the focus from the retry chain', async ({ page }) => {
+        await page.goto('/');
+        // The tab becomes reachable in the middle of the retry window (~200 ms), so an
+        // unguarded late attempt would steal the focus back from the user.
+        await page.addStyleTag({
+            content: '#settings-modal .tab-btn { transition: visibility 0.15s step-end; }',
+        });
+
+        await page.click('#btn-settings');
+        await page.locator('#btn-close-settings').focus();
+        await page.waitForTimeout(400);
+
+        await expect(page.locator('#btn-close-settings')).toBeFocused();
+    });
+
     test('a confirmation over the dashboard keeps the mask and restores each layer', async ({ page }) => {
         await page.goto('/');
 

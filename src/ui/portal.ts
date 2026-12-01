@@ -18,6 +18,11 @@
 
 const FOCUSABLE_SELECTORS = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
+/** @description Reference tick of the hand-off: the dialog itself takes focus at once. */
+const FOCUS_HAND_OFF_DELAY_MS = 50;
+/** @description A cold load can keep the first control unreachable longer than one tick. */
+const FOCUS_HAND_OFF_TIMEOUT_MS = 500;
+
 interface PortalEntry {
     readonly root: HTMLElement;
     readonly previous: HTMLElement | null;
@@ -97,13 +102,36 @@ export function openDialog(root: HTMLElement | null): void {
     syncBackground();
 
     // The dialog gets the focus immediately (its 1 px focus ring is part of the
-    // reference frame), the first control 50 ms later, as `main` does.
+    // reference frame), the first control one tick later, as `main` does. A cold
+    // load can still keep that control `visibility: hidden` (the entrance
+    // transition), and a hidden button silently refuses focus — so keep offering
+    // the hand-off on the same 50 ms frame until it arrives, the user picks a
+    // control, the dialog closes or the budget is spent.
     root.addEventListener('keydown', entry.onKeyDown);
     document.addEventListener('focusin', entry.onFocusIn, true);
     root.focus();
-    entry.timer = window.setTimeout(() => {
-        visibleFocusables(root)[0]?.focus();
-    }, 50);
+
+    const deadline = performance.now() + FOCUS_HAND_OFF_TIMEOUT_MS;
+    const handOff = (): void => {
+        // The budget is spent: never touch the focus after the last allowed tick.
+        if (performance.now() >= deadline) return;
+
+        // Closed, or another dialog now traps above this one: its own hand-off wins.
+        if (stack[stack.length - 1] !== entry) return;
+
+        const active = document.activeElement;
+        // The user has already reached a control inside the dialog: never steal it.
+        if (active && active !== root && root.contains(active)) return;
+
+        const first = visibleFocusables(root)[0];
+        if (first) {
+            first.focus();
+            if (document.activeElement === first) return;
+        }
+
+        entry.timer = window.setTimeout(handOff, FOCUS_HAND_OFF_DELAY_MS);
+    };
+    entry.timer = window.setTimeout(handOff, FOCUS_HAND_OFF_DELAY_MS);
 }
 
 /**
