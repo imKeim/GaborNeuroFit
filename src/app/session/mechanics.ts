@@ -231,6 +231,14 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
 
     // ================= Reset =================
     function resetSessionState(): void {
+        // The phase refs are shared by all three drivers, and each machine starts at
+        // `idle`. Left alone, a swap to another modality and back let the snapshot
+        // report the old phase while the new machine was idle, so `primary()` found
+        // no branch and the Start button went dead until a manual reset.
+        gabor.phase.value = 'idle';
+        rds.phase.value = 'idle';
+        synop.phase.value = 'idle';
+
         gabor.score.value = 0;
         gabor.total.value = 0;
         gabor.streak.value = 0;
