@@ -52,6 +52,14 @@ useHotkeys({
   // hotkey pass already stops above, so the HUD flag alone decides the rest.
   openPanel: (panel) => session.openOverlay(panel),
   isPanelEnabled: (panel) => !hud.value[panel].disabled,
+  // `main:src/ui/controls.ts:323`: the held movement keys belong to the
+  // synoptophore alignment only; the facade refuses the same conditions, this
+  // gate just keeps the other modes' letters on their old meaning.
+  canMoveTarget: () => {
+    const s = session.snapshot.value
+    return s.mode === 'synoptophore' && s.phase === 'aligning' && !s.paused
+  },
+  moveTarget: (dx, dy) => session.moveTarget(dx, dy),
 })
 
 /** #app-wrapper is the Vue mount point declared in index.html. */

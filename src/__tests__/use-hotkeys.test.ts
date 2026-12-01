@@ -6,7 +6,7 @@
  * every panel key.
  */
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp, defineComponent, h, type App } from 'vue';
 import { useHotkeys, type HotkeyActions, type HotkeyPanel } from '../app/useHotkeys';
 
@@ -28,6 +28,8 @@ function createHarness(overrides: Partial<HotkeyActions> = {}): Harness {
         isOverlayOpen: () => false,
         openPanel: (panel) => calls.push(`panel:${panel}`),
         isPanelEnabled: () => true,
+        canMoveTarget: () => false,
+        moveTarget: (dx, dy) => calls.push(`move:${dx},${dy}`),
         ...overrides,
     };
     return { calls, actions };
@@ -53,6 +55,7 @@ afterEach(() => {
     app = null;
     host?.remove();
     host = null;
+    vi.useRealTimers();
 });
 
 /** Dispatch a keydown where the browser would: window, or the focused element. */
@@ -62,12 +65,17 @@ function press(key: string, target: EventTarget = window): KeyboardEvent {
     return event;
 }
 
+/** The matching `keyup`; the movement keys only stop on release. */
+function release(key: string): void {
+    window.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true, cancelable: true }));
+}
+
 type KeyCase = readonly [HotkeyPanel, readonly string[]];
 
 /** Approved map: the EN letter and the letter of the same physical key on RU. */
 const PANEL_KEYS: readonly KeyCase[] = [
     ['info', ['h', 'р']],
-    ['stats', ['s', 'ы']],
+    ['stats', ['c', 'с']],
     ['settings', [',', 'б']],
 ];
 
@@ -100,7 +108,7 @@ describe('useHotkeys: HUD panel keys', () => {
         const harness = createHarness({ isPanelEnabled: (panel) => panel !== 'stats' });
         mount(harness.actions);
 
-        const blocked = press('s');
+        const blocked = press('c');
         expect(harness.calls).toEqual([]);
         expect(blocked.defaultPrevented).toBe(false);
 
@@ -108,6 +116,18 @@ describe('useHotkeys: HUD panel keys', () => {
         press('h');
         press(',');
         expect(harness.calls).toEqual(['panel:info', 'panel:settings']);
+    });
+
+    it('leaves the released movement keys off the panel table', () => {
+        const harness = createHarness();
+        mount(harness.actions);
+
+        for (const key of ['s', 'ы']) {
+            const event = press(key);
+            expect(event.defaultPrevented).toBe(false);
+        }
+
+        expect(harness.calls).toEqual([]);
     });
 
     it('swallows all three while an overlay is open', () => {
@@ -211,5 +231,159 @@ describe('useHotkeys: synoptophore deviation reset', () => {
         press('r');
 
         expect(harness.calls).toEqual(['reset']);
+    });
+});
+
+/**
+ * `main:src/ui/controls.ts:75-120,323-340`: inside the synoptophore alignment the
+ * movement keys are held, not tapped. One step lands immediately, then the loop
+ * repeats at 20 Hz after a 250 ms delay, and opposite keys cancel on each axis.
+ * Everywhere else the same physical keys keep their old meaning.
+ */
+describe('useHotkeys: synoptophore target movement', () => {
+    const movable = { canMoveTarget: () => true };
+
+    it('moves with one immediate step, then after 250 ms repeats every 50 ms', () => {
+        vi.useFakeTimers();
+        const harness = createHarness(movable);
+        mount(harness.actions);
+
+        const event = press('w');
+
+        expect(event.defaultPrevented).toBe(true);
+        expect(harness.calls).toEqual(['move:0,-1']);
+
+        vi.advanceTimersByTime(249);
+        expect(harness.calls).toEqual(['move:0,-1']);
+
+        // The 250 ms timer only starts the interval; the first repeat is one
+        // 50 ms tick later.
+        vi.advanceTimersByTime(1);
+        expect(harness.calls).toEqual(['move:0,-1']);
+
+        vi.advanceTimersByTime(50);
+        expect(harness.calls).toEqual(['move:0,-1', 'move:0,-1']);
+
+        vi.advanceTimersByTime(50);
+        expect(harness.calls).toHaveLength(3);
+    });
+
+    it('stops on keyup and never resumes', () => {
+        vi.useFakeTimers();
+        const harness = createHarness(movable);
+        mount(harness.actions);
+
+        press('ArrowRight');
+        vi.advanceTimersByTime(300);
+        const held = harness.calls.length;
+        expect(held).toBeGreaterThan(1);
+
+        release('ArrowRight');
+        vi.advanceTimersByTime(500);
+
+        expect(harness.calls).toHaveLength(held);
+    });
+
+    it('clears the held set when the window loses focus', () => {
+        vi.useFakeTimers();
+        const harness = createHarness(movable);
+        mount(harness.actions);
+
+        press('ы');
+        vi.advanceTimersByTime(300);
+        const held = harness.calls.length;
+        expect(held).toBeGreaterThan(1);
+
+        window.dispatchEvent(new Event('blur'));
+        vi.advanceTimersByTime(500);
+
+        expect(harness.calls).toHaveLength(held);
+    });
+
+    it('combines a chord on both axes', () => {
+        vi.useFakeTimers();
+        const harness = createHarness(movable);
+        mount(harness.actions);
+
+        press('w');
+        press('d');
+
+        expect(harness.calls).toEqual(['move:0,-1', 'move:1,-1']);
+    });
+
+    it('cancels opposite keys instead of double-stepping', () => {
+        vi.useFakeTimers();
+        const harness = createHarness(movable);
+        mount(harness.actions);
+
+        press('w');
+        press('ArrowDown');
+
+        // Up and down are both held, so `dy` is 0 and nothing is dispatched; the
+        // ticks of the loop must not double-step either axis.
+        expect(harness.calls).toEqual(['move:0,-1']);
+
+        vi.advanceTimersByTime(300);
+        expect(harness.calls).toEqual(['move:0,-1']);
+    });
+
+    it('does not start a second loop on the key auto-repeat', () => {
+        vi.useFakeTimers();
+        const harness = createHarness(movable);
+        mount(harness.actions);
+
+        press('w');
+        const repeat = new KeyboardEvent('keydown', { key: 'w', repeat: true, bubbles: true, cancelable: true });
+        window.dispatchEvent(repeat);
+
+        expect(harness.calls).toEqual(['move:0,-1']);
+
+        // A single loop: the immediate step plus the one tick at 300 ms.
+        vi.advanceTimersByTime(300);
+        expect(harness.calls).toHaveLength(2);
+    });
+
+    it('wins over the answer branch while the target is movable', () => {
+        vi.useFakeTimers();
+        const harness = createHarness(movable);
+        mount(harness.actions);
+
+        press('a');
+        release('a');
+        press('ArrowLeft');
+        release('ArrowLeft');
+        press('s');
+        release('s');
+
+        expect(harness.calls).toEqual(['move:-1,0', 'move:-1,0', 'move:0,1']);
+    });
+
+    it('opens the dashboard while the target is movable', () => {
+        vi.useFakeTimers();
+        const harness = createHarness(movable);
+        mount(harness.actions);
+
+        // The panel table answers first and `c` is not a movement key, so the
+        // dashboard opens even while the target may be nudged.
+        press('c');
+
+        expect(harness.calls).toEqual(['panel:stats']);
+    });
+
+    it('keeps the movement keys inert and the answers live outside the alignment', () => {
+        const harness = createHarness();
+        mount(harness.actions);
+
+        for (const key of ['w', 's', 'ц', 'ы']) {
+            const event = press(key);
+            expect(event.defaultPrevented).toBe(false);
+        }
+
+        expect(harness.calls).toEqual([]);
+
+        press('a');
+        press('ArrowLeft');
+
+        expect(harness.calls).toEqual(['answer:left', 'answer:left']);
     });
 });

@@ -1,13 +1,13 @@
 import { test, expect, type Page } from '@playwright/test';
 
 /**
- * Panel hotkeys of the shell: `h`, `s` and `,` open the three top-bar sheets on
+ * Panel hotkeys of the shell: `h`, `c` and `,` open the three top-bar sheets on
  * both layouts, Escape closes the sheet they opened, and a panel whose HUD action
  * is disabled stays shut — the keyboard never reaches behind a greyed button.
  */
 const PANELS = [
     { panel: 'info', en: 'h', ru: 'р', code: 'KeyH', vkey: 72, modal: '#info-modal', button: '#btn-info' },
-    { panel: 'stats', en: 's', ru: 'ы', code: 'KeyS', vkey: 83, modal: '#stats-modal', button: '#btn-stats' },
+    { panel: 'stats', en: 'c', ru: 'с', code: 'KeyC', vkey: 67, modal: '#stats-modal', button: '#btn-stats' },
     { panel: 'settings', en: ',', ru: 'б', code: 'Comma', vkey: 188, modal: '#settings-modal', button: '#btn-settings' },
 ] as const;
 
@@ -38,7 +38,7 @@ const isClosed = (page: Page, modal: string) => expect(page.locator(modal)).not.
 test.describe('panel hotkeys', () => {
     test.skip(({ browserName }) => browserName !== 'chromium', 'keyboard layout checks run on Chromium');
 
-    test('h, s and , open the three sheets on both layouts and Escape closes them', async ({ page }) => {
+    test('h, c and , open the three sheets on both layouts and Escape closes them', async ({ page }) => {
         await page.goto('/');
 
         for (const item of PANELS) {
@@ -54,6 +54,10 @@ test.describe('panel hotkeys', () => {
             await page.keyboard.press('Escape');
             await isClosed(page, item.modal);
         }
+
+        // `s` belongs to the synoptophore movement; in the Gabor idle it is inert.
+        await page.keyboard.press('s');
+        await isClosed(page, '#stats-modal');
     });
 
     test('a hotkey does not open a second sheet over an open one', async ({ page }) => {
@@ -62,7 +66,7 @@ test.describe('panel hotkeys', () => {
         await page.keyboard.press('h');
         await isOpen(page, '#info-modal');
 
-        await page.keyboard.press('s');
+        await page.keyboard.press('c');
         await isClosed(page, '#stats-modal');
         await isOpen(page, '#info-modal');
     });
@@ -86,7 +90,7 @@ test.describe('panel hotkeys', () => {
         await expect(page.locator('#custom-alert-modal')).not.toHaveClass(/modal-open/);
         await expect(page.locator('#btn-stats')).toBeDisabled();
 
-        await page.keyboard.press('s');
+        await page.keyboard.press('c');
         await isClosed(page, '#stats-modal');
 
         await page.keyboard.press(',');
@@ -95,7 +99,7 @@ test.describe('panel hotkeys', () => {
         // Reset restores the run and the keys come back with the buttons.
         await page.locator('#btn-start').click({ force: true });
         await expect(page.locator('#container')).toHaveAttribute('data-session-completed', 'false');
-        await page.keyboard.press('s');
+        await page.keyboard.press('c');
         await isOpen(page, '#stats-modal');
     });
 });

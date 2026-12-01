@@ -97,6 +97,34 @@ test.describe('reactive shell: stereopsis and vergence', () => {
         await expect(page.locator('#score-text')).toHaveAttribute('data-warning-active', 'false', { timeout: 5000 });
         await expect(page.locator('#score-text')).toContainText(/Deviation Angle/i);
 
+        // The held movement keys own `s` inside the alignment: one tap nudges the
+        // target down instead of opening the dashboard.
+        await page.keyboard.press('s');
+        await expect(page.locator('#badge-prism-y')).toContainText('+1px');
+        await expect(page.locator('#stats-modal')).not.toHaveClass(/modal-open/);
+
+        // A held arrow keeps moving the target: the immediate step plus several
+        // 20 Hz ticks of a 550 ms hold. Parsing the number makes the check
+        // independent of the tap above.
+        const readPrismY = async (): Promise<number> => {
+            const text = (await page.locator('#badge-prism-y').textContent()) ?? '';
+            return Number(/Y: ([+-]?\d+)px/.exec(text)?.[1]);
+        };
+
+        const yBefore = await readPrismY();
+        await page.keyboard.down('ArrowUp');
+        await page.waitForTimeout(550);
+        await page.keyboard.up('ArrowUp');
+        const yHeld = await readPrismY();
+        expect(yHeld).toBeLessThanOrEqual(-3);
+        expect(yHeld).toBeLessThanOrEqual(yBefore - 3);
+
+        // A key that never reports keyup must not walk the target forever.
+        await page.waitForTimeout(300);
+        const stopped = await page.locator('#badge-prism-y').textContent();
+        await page.waitForTimeout(300);
+        expect(await page.locator('#badge-prism-y').textContent()).toBe(stopped);
+
         for (let press = 0; press < 8; press += 1) await page.keyboard.press('ArrowRight');
         await expect(page.locator('#badge-prism-x')).toContainText('8');
 
