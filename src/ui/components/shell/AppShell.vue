@@ -11,6 +11,7 @@ import InfoModal from './InfoModal.vue'
 import DialogHost from './DialogHost.vue'
 import { useSession } from '../../../app/useSession'
 import { useHotkeys } from '../../../app/useHotkeys'
+import { awardFor } from '../../award'
 import { createCalibrationFit } from '../../calibration-fit'
 import { mountTwemoji } from '../../theme/twemoji'
 
@@ -95,29 +96,28 @@ watch(feedback, (kind) => {
 })
 
 /**
- * Award dialog of `main:src/controller/gabor.ts` and `rds.ts`: the daily limit ends
- * with the silver alert, stage 5 mastery with the gold one, and the text names the
- * limit of the module that just closed. The synoptophore has no award; the Pomodoro
- * timer keeps its own completion path.
+ * End-of-session dialogs. The rules live in `src/ui/award.ts`: the daily limit ends
+ * with the silver alert, stage 5 mastery with the gold one, the text names the limit
+ * of the module that just closed, and the Pomodoro timer ends with the 🍅 alert.
+ * The synoptophore has no module award.
  *
- * `main` shows the dialog after its 400 ms acknowledgement and the 6×120 ms
- * celebration flash, so the overlay never covers the reward itself.
+ * `main` shows the module dialog after its 400 ms acknowledgement and the 6×120 ms
+ * celebration flash, so the overlay never covers the reward itself. The timer alert
+ * of `main:src/app.ts` appears at once, in every mode.
  */
-const AWARD_DELAY_MS = 400 + 6 * 120
 let awardTimer = 0
 
 watch(completionReason, (reason) => {
   window.clearTimeout(awardTimer)
-  if (reason !== 'limit' && reason !== 'mastered') return
-  if (mode.value === 'synoptophore') return
-  const suffix = mode.value === 'rds' ? 'RDS' : ''
-  const title = t(reason === 'mastered' ? `titleGold${suffix}` : `titleSilver${suffix}`)
-  const text = t(reason === 'mastered' ? `sessionMastered${suffix}` : `sessionCompleted${suffix}`, {
-    limit: mode.value === 'rds' ? settings.value.rds.sessionLimit : settings.value.gabor.sessionLimit,
-  })
-  awardTimer = window.setTimeout(() => {
+  const award = awardFor(reason, mode.value, settings.value)
+  if (!award) return
+  const title = t(award.titleKey)
+  const text = t(award.textKey, { ...award.params })
+  const show = (): void => {
     session.showAlert(title, text)
-  }, AWARD_DELAY_MS)
+  }
+  if (award.delayMs === 0) show()
+  else awardTimer = window.setTimeout(show, award.delayMs)
 })
 
 onBeforeUnmount(() => {
