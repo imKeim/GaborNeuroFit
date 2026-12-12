@@ -357,6 +357,9 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
         else audio.play('error');
 
         evaluateGaborMilestone();
+        // The re-flash keeps the patch only for the trial it re-shows; once answered
+        // the next trial must re-roll, or every auto-advanced trial reuses one orientation.
+        arena.setReuseStimulus(false);
         deps.driver()?.dispatch('ANSWER');
         hints.showHint(direction === 'left' ? 'hintBtnLeft' : 'hintBtnRight');
         hints.pulseFeedback(isCorrect ? 'success' : 'error');
