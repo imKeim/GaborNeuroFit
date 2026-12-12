@@ -171,6 +171,41 @@ describe('clinical session CSV', () => {
 });
 
 /**
+ * The export writes `toISOString` — UTC without a zone. A zone-less date-time is
+ * parsed as local by `Date.parse`, so a naive round trip shifted every session by
+ * the machine's UTC offset. The app's canonical form is now read as UTC; any value
+ * that already carries a zone is left to the platform.
+ */
+describe('clinical session CSV: date interpretation', () => {
+    it('round-trips the exported UTC timestamp unchanged', () => {
+        const timestamp = Date.UTC(2026, 11, 12, 10, 30, 0);
+        const result = parseSessionsCsv(sessionsToCsv([{ ...gabor, timestamp }], vocabulary));
+
+        expect(result.error).toBeNull();
+        expect(result.sessions[0].timestamp).toBe(timestamp);
+    });
+
+    it('reads a legacy app row without a zone as that UTC instant', () => {
+        const row = rowWith({ 0: '2026-12-12 10:30:00', 1: 'OCCLUDER', 2: 'LEFT', 3: '5/10', 5: '2', 6: '40%' });
+        const result = parseSessionsCsv(`${SESSION_CSV_HEADERS.join(',')}\n${row}`);
+
+        expect(result.error).toBeNull();
+        expect(result.sessions[0].timestamp).toBe(Date.UTC(2026, 11, 12, 10, 30, 0));
+    });
+
+    it.each(['2026-12-12T10:30:00Z', '2026-12-12T10:30:00+03:00'])(
+        'leaves an explicit zone (%s) alone instead of double-shifting it',
+        (value) => {
+            const row = rowWith({ 0: value, 1: 'OCCLUDER', 2: 'LEFT', 3: '5/10', 5: '2', 6: '40%' });
+            const result = parseSessionsCsv(`${SESSION_CSV_HEADERS.join(',')}\n${row}`);
+
+            expect(result.error).toBeNull();
+            expect(result.sessions[0].timestamp).toBe(Date.parse(value));
+        }
+    );
+});
+
+/**
  * `main:src/controller/dashboard.ts → parseAndImportCSV` read the compact preset
  * label of the Mode column, so a report exported by the app kept its therapy after
  * a round trip. The vocabulary is the same one export uses, passed by the app layer:

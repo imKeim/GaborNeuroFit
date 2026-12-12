@@ -237,7 +237,15 @@ export function parseSessionsCsv(text: string, vocabulary?: CsvVocabulary): CsvI
         const row = rows[line];
         if (row.length < 3) continue;
 
-        const timestamp = Date.parse(cell(row, 'Date').replace(' ', 'T'));
+        // The export writes `toISOString` — UTC without a zone — and a zone-less
+        // date-time is parsed as local, so a round trip used to shift by the UTC
+        // offset. The app's canonical form is read as UTC; a value that already
+        // carries `Z` or `±hh:mm` is left to the platform.
+        const rawDate = cell(row, 'Date');
+        const normalizedDate = rawDate.replace(' ', 'T');
+        const timestamp = Date.parse(
+            /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(normalizedDate) ? `${normalizedDate}Z` : normalizedDate
+        );
         if (!Number.isFinite(timestamp)) continue;
 
         const cellScore = cell(row, 'Score/Total');
