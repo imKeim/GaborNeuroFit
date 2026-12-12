@@ -23,7 +23,7 @@
 }
 
 #settings-modal.calibration-mode .modal-scroll-body {
-    /* Keep: decision 17 — the 3 px focus-ring clip depends on this body clip. */
+    /* Kept by decision 17: the explicit clip is part of the focus-ring fix; not a cascade necessity. */
     overflow: hidden !important;
     margin-bottom: 0;
     padding-right: 0;
