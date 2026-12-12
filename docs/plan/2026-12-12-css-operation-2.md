@@ -4,10 +4,11 @@
 > separate review per task. Steps use `- [ ]`. One task = one local commit (docs may add a
 > commit of their own); the controller pushes and runs the Windows demos.
 >
-> **Status (13.12.2026):** PR 1 (semantic gate → dead rules → tokens) is code-complete on
-> `refactor/css-gate` at `d4af495`, target `dev`; this commit is its docs close-out. PR 2
-> (`!important` → `z-index`) starts from the updated `dev` after PR 1 merges. PR #7
-> (`dev → main`) stays open and separate; merge only on command.
+> **Status (13.12.2026):** operation 2 is closed in code. PR 1 (semantic gate → dead rules →
+> tokens) merged into `dev` as `ba5299c`. PR 2 (`!important` → `z-index`) is code-complete on
+> `refactor/css-debt` at `d83be4d` plus this docs commit, target `dev` (base `ba5299c`); the
+> controller pushes and opens PR 2. PR #7 (`dev → main`) stays open and separate; merge only on
+> command.
 
 **Goal:** pay down the CSS debt left by the mechanical slice of `main@a77e82e:styles.css`
 without moving a pixel, and replace the byte-exact `audit:css` gate with a semantic one that
@@ -151,29 +152,56 @@ all 16 states. Nothing visibly changed.
 
 ## PR 2 — `!important` and `z-index`
 
+**Done (13.12.2026).** Branch `refactor/css-debt` off `ba5299c`, head `d83be4d`.
+
+| Task | Commit(s) |
+|---|---|
+| 5 — `!important` (five batches) | `7a4d325`, `c8d6c53`, `d3c99de`, `6ab7f4a`, `abe4427` |
+| 5 — audit doc | `84b8a31` |
+| 5 — review fix (hover/pressed regression) | `8188ce6` |
+| 6 — `z-index` scale | `d83be4d` |
+| 7 — close-out (docs) | this commit |
+
 ### Task 5 — `!important`
 
-- [ ] Classify all 68 (was 72; four went with the dead rules): inline JS styles (calibration pair —
+- [x] Classify all 68 (was 72; four went with the dead rules): inline JS styles (calibration pair —
   stays, decision 17), specificity / source order, portal/teleport overlays, `@media`. Write the
   classification table into the ledger before editing.
-- [ ] Remove in batches of 10–15, semantic gate after each; replace with specificity or order
+- [x] Remove in batches of 10–15, semantic gate after each; replace with specificity or order
   where possible, not with more selectors.
-- [ ] Every surviving `!important` gets a one-line reason comment.
-- [ ] Commit: `refactor(css): drop the !important overrides`.
+- [x] Every surviving `!important` gets a one-line reason comment.
+- [x] Commit: `refactor(css): drop the !important overrides` — five batches `7a4d325`, `c8d6c53`,
+  `d3c99de`, `6ab7f4a`, `abe4427`; the review caught two hover backgrounds losing priority over later
+  `:active` rules and restored them in `8188ce6`, pressed values equal `ba5299c`. Ledger —
+  `docs/research/2026-12-13-important-audit.md`.
 
 ### Task 6 — `z-index`
 
-- [ ] Introduce a `--z-*` scale in `01-tokens.css` (base/content/overlay/sheet/dialog/curtain),
+- [x] Introduce a `--z-*` scale in `01-tokens.css` (base/content/overlay/sheet/dialog/curtain),
   map the 13 current values (10 already use `--z-*`; 3 are raw integers: `10`, `3000`, `3010`),
   keep the stacking order identical.
-- [ ] Verify stacking with computed `z-index` plus captures of every overlay state (settings,
+- [x] Verify stacking with computed `z-index` plus captures of every overlay state (settings,
   info, stats, alert, confirm, curtain); hover/focus screenshots for the touched components.
-- [ ] Commit: `refactor(css): put the stacking order on a scale`.
+- [x] Commit: `refactor(css): put the remaining z-index values on the scale` — `d83be4d`
+  (`--z-focus-ring`, `--z-modal-alert`, `--z-modal-confirm`). Audit —
+  `docs/research/2026-12-13-z-index-audit.md`.
 
 ### Task 7 — close PR 2
 
-- [ ] Docs + PR body with before/after counts (68 → N `!important`, 13 → N raw `z-index`).
-- [ ] Full gates; controller pushes and opens the PR into `dev`.
+- [x] Docs + PR body with before/after counts (68 → 13 `!important`, 13 → 13 `z-index`, 3 raw → 0).
+- [x] Full gates; controller pushes and opens the PR into `dev`. On the final tree: type-check clean,
+  348 unit (36 files), `audit:styles` 16/16. Full e2e 90/90 and pixel parity 16/16 last ran before the
+  final `z-index` amend, which changed only comments and the token declaration order — no CSS value
+  changed.
+
+**PR 2 result (final tree).** 68 → 13 `!important` (55 removed; 13 keeps with a reason),
+13 `z-index` declarations all on the `--z-*` scale, 0 raw integers outside `01-tokens.css`, 245 rule
+blocks unchanged, 93 colour tokens unchanged. Semantic gate 16/16 on the final tree; pixel parity
+16/16 (the two explained `completed` rows of decision 9) and 90/90 e2e on the pre-amend tree (comment
+and token-order only). Type-check clean, 348 unit (36 files). One real
+interactive regression was found by review — two hover backgrounds lost to later normal `:active`
+rules and the pressed colour changed — and fixed by restoring both flags; pressed values are back to
+`ba5299c`. Nothing visibly changed.
 
 ## Definition of done (both PRs)
 
