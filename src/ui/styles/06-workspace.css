@@ -25,7 +25,7 @@
     justify-content: center;
     border-radius: var(--radius-premium);
     overflow: hidden;
-    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
+    box-shadow: 0 8px 16px var(--color-black-a30);
     cursor: default; 
     touch-action: none; /* Prevents absolutely all browser scrolling/zooming over the canvas */
 
@@ -45,9 +45,9 @@
  */
 #container:not(.disabled):active,
 #container.dragging {
-    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3),
-                0 0 0 2px rgba(255, 255, 255, 0.25),
-                0 0 24px rgba(59, 144, 255, 0.25);
+    box-shadow: 0 8px 16px var(--color-black-a30),
+                0 0 0 2px var(--color-white-a25),
+                0 0 24px var(--color-accent-a25);
     transition: box-shadow 0.1s cubic-bezier(0.25, 1, 0.5, 1);
 }
 
@@ -65,7 +65,7 @@ canvas {
 
 #gaborCanvas {
     z-index: var(--z-canvas-gpu);
-    background-color: #7f7f7f;
+    background-color: var(--color-neutral);
 }
 
 #overlayCanvas {
