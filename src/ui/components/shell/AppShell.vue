@@ -32,6 +32,16 @@ function onViewportResize(): void {
   calibrationFit.sync()
 }
 
+/**
+ * `#app-wrapper` eases its `max-height` for ~350 ms after a viewport change, so the
+ * resize above measures a layout that is still moving (84.484 → 92.688 px at
+ * 1280×820) and lands 9 px short of the designed gap. The settled event is the
+ * only reliable moment for the second measurement; a timer would race the easing.
+ */
+function onWrapperSettled(event: TransitionEvent): void {
+  if (event.propertyName === 'max-height' && fusionTestActive.value) calibrationFit.sync()
+}
+
 useHotkeys({
   primary: () => session.primary(),
   answer: (direction) => session.answer(direction),
@@ -65,12 +75,15 @@ useHotkeys({
 
 /** #app-wrapper is the Vue mount point declared in index.html. */
 onMounted(() => {
-  document.getElementById('app-wrapper')?.classList.add('loaded')
+  const wrapper = document.getElementById('app-wrapper')
+  wrapper?.classList.add('loaded')
+  wrapper?.addEventListener('transitionend', onWrapperSettled)
   mountTwemoji()
   window.addEventListener('resize', onViewportResize)
 })
 
 onBeforeUnmount(() => {
+  document.getElementById('app-wrapper')?.removeEventListener('transitionend', onWrapperSettled)
   window.removeEventListener('resize', onViewportResize)
   calibrationFit.clear()
   session.detachArena()

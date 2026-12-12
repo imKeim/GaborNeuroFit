@@ -456,12 +456,20 @@ test.describe('reactive shell: binocular 3D setup and calibration', () => {
         expect(reference.gap).toBeLessThan(0);
 
         // A short effective viewport lifts the sheet over the arena: the fit pulls the
-        // arena above it instead of letting the bottom corner anchors disappear.
+        // arena above it instead of letting the bottom corner anchors disappear. The
+        // wrapper eases its `max-height` for ~350 ms, so the first fit measures a moving
+        // layout (369 px / ~7 px gap) and the settled refit must replace it with the
+        // designed gap (~16 px). The width is the honest signal: 369 → 360.
         await page.setViewportSize({ width: 1280, height: 820 });
-        await expect.poll(async () => (await geometry())!.gap, { timeout: 10_000 }).toBeGreaterThanOrEqual(8);
+        await expect.poll(async () => (await geometry())!.width, { timeout: 10_000 }).toBeLessThanOrEqual(365);
 
+        await page.waitForTimeout(400);
         const fitted = (await geometry())!;
+        expect(fitted.gap).toBeGreaterThanOrEqual(15);
+        expect(fitted.gap).toBeLessThanOrEqual(17);
         expect(fitted.width).toBeLessThan(420);
+        expect(fitted.width).toBeGreaterThanOrEqual(355);
+        expect(fitted.width).toBeLessThanOrEqual(365);
         expect(fitted.inlineWidth).toBe(`${Math.round(fitted.width)}px`);
         expect(fitted.inlineHeight).toBe(`${Math.round(fitted.width)}px`);
         expect(fitted.alignSelf).toBe('flex-start');
@@ -470,6 +478,12 @@ test.describe('reactive shell: binocular 3D setup and calibration', () => {
         expect(fitted.canvasHeight).toBe(Math.round(fitted.height * fitted.dpr));
         for (const painted of await paintedCorners()) expect(painted).toBeGreaterThan(0);
 
+        // The refit is idempotent: nothing moves once the wrapper has settled.
+        await page.waitForTimeout(400);
+        const settled = (await geometry())!;
+        expect(settled.width).toBeCloseTo(fitted.width, 0);
+        expect(settled.gap).toBeCloseTo(fitted.gap, 0);
+
         // A resize while the test is open recomputes: tall viewport unfits, short refits.
         await page.setViewportSize({ width: 1280, height: 900 });
         await expect.poll(async () => (await geometry())!.width, { timeout: 10_000 }).toBeCloseTo(420, 0);
@@ -477,11 +491,20 @@ test.describe('reactive shell: binocular 3D setup and calibration', () => {
         expect((await geometry())!.canvasWidth).toBe(420);
 
         await page.setViewportSize({ width: 1280, height: 820 });
-        await expect.poll(async () => (await geometry())!.gap, { timeout: 10_000 }).toBeGreaterThanOrEqual(8);
+        await expect.poll(async () => (await geometry())!.width, { timeout: 10_000 }).toBeLessThanOrEqual(365);
+        await page.waitForTimeout(400);
         const refitted = (await geometry())!;
+        expect(refitted.gap).toBeGreaterThanOrEqual(15);
         expect(refitted.width).toBeLessThan(420);
+        expect(refitted.width).toBeGreaterThanOrEqual(355);
+        expect(refitted.width).toBeLessThanOrEqual(365);
         expect(refitted.alignSelf).toBe('flex-start');
         expect(refitted.canvasWidth).toBe(Math.round(refitted.width * refitted.dpr));
+
+        await page.waitForTimeout(400);
+        const refitStable = (await geometry())!;
+        expect(refitStable.width).toBeCloseTo(refitted.width, 0);
+        expect(refitStable.gap).toBeCloseTo(refitted.gap, 0);
 
         // Closing the L/R test clears the inline sizing and restores the natural arena.
         await page.keyboard.press('Escape');
