@@ -1,9 +1,10 @@
 # Паритет вида: снимки и сравнение
 
 Инструмент доказывает, что восстановленный интерфейс совпадает со старым (`main@a77e82e`),
-а не «выглядит похоже». Состоит из трёх скриптов в `scripts/audit/skin/` и двух каталогов здесь:
-`ref/` — закоммиченные эталоны старой сборки, `cur/` — снимки текущей сборки (не коммитятся,
-создаются по требованию).
+а не «выглядит похоже». Состоит из четырёх скриптов в `scripts/audit/skin/` и трёх каталогов
+здесь: `ref/` — закоммиченные пиксельные и DOM-эталоны старой сборки, `cur/` — снимки
+текущей сборки (не коммитятся, создаются по требованию), `css-ref/` — закоммиченный
+эталон вычисленных стилей для семантических ворот операции 2.
 
 ## Команды
 
@@ -18,7 +19,14 @@ node scripts/audit/skin/capture.mjs --url http://localhost:5199/ --out docs/rese
 node scripts/audit/skin/diff.mjs --ref docs/research/skin/ref --cur docs/research/skin/cur
 node scripts/audit/skin/diff.mjs --ref ... --cur ... --only-dom
 node scripts/audit/skin/diff.mjs --ref ... --cur ... --only-pixels --threshold 0.1
+
+# семантические ворота: вычисленные стили 16 состояний
+npm run audit:styles:capture
+npm run audit:styles:diff
 ```
+
+Подробности стилевого слоя — в `css-ref/README.md` и
+`docs/research/2026-12-12-semantic-css-gate.md`.
 
 ## Что снимается
 
@@ -26,8 +34,9 @@ node scripts/audit/skin/diff.mjs --ref ... --cur ... --only-pixels --threshold 0
 `settings-gabor`, `settings-synop`, `settings-rds`, `settings-bottom`, `calibration`, `stats`,
 `info`, `alert`, `confirm`, `mobile-portrait`, `mobile-landscape`.
 
-На каждое состояние: `<state>.png` (скриншот) и `<state>.json` со слепком
-`{ state, viewport, masks, tree }`, где `tree` — `{ tag, id, class, data, children }` для `body`.
+На каждое состояние: `<state>.png` (скриншот), `<state>.json` со слепком
+`{ state, viewport, masks, tree }` и `<state>.styles.json` с вычисленными стилями
+(формат — в `css-ref/README.md`), где `tree` — `{ tag, id, class, data, children }` для `body`.
 Текст и `style` в слепок не входят; `data` — это атрибуты `data-*` без префикса.
 `masks` — прямоугольники `<canvas>`: их пиксели случайны по построению и в пиксельном
 сравнении игнорируются.

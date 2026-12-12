@@ -11,6 +11,8 @@
     "build-assets": "npx tsx scripts/generate-assets.ts",
     "type-check": "tsc --noEmit",
     "audit:css": "node scripts/audit/skin/css-parity.mjs",
+    "audit:styles:capture": "node scripts/audit/skin/capture.mjs --url http://127.0.0.1:5199/ --out docs/research/skin/cur --states all",
+    "audit:styles:diff": "node scripts/audit/skin/styles-diff.mjs --ref docs/research/skin/css-ref --cur docs/research/skin/cur",
     "test": "vitest run --reporter=verbose",
     "test:watch": "vitest --reporter=verbose",
     "test:e2e": "playwright test",

@@ -1,12 +1,22 @@
 /**
  * @file capture.mjs
- * @description Captures one screenshot plus one DOM snapshot per application
- * state into a directory. Used to freeze the legacy look of `main@a77e82e` and,
- * later, to shoot the restored build for the pixel/DOM diff.
+ * @description Captures one screenshot, one DOM snapshot and one computed-style
+ * snapshot per application state into a directory. Used to freeze the legacy look
+ * of `main@a77e82e` and, later, to shoot the restored build for the pixel/DOM diff
+ * and for the semantic CSS gate.
  *
  * Run:
  *   node scripts/audit/skin/capture.mjs --url http://localhost:5300/ --out docs/research/skin/ref --states all
  *   node scripts/audit/skin/capture.mjs --url http://localhost:5199/ --out docs/research/skin/cur --states idle,stats
+ *
+ * The computed-style artifact (`<state>.styles.json`) is the semantic side of the
+ * gate: operation 2 may rewrite the CSS source, but the resolved values of every
+ * node must stay identical. The screenshot/DOM artifacts are unchanged by this
+ * layer, so the 16-state pixel parity keeps working against the same reference.
+ *
+ * `--mutate` is the sensitivity self-test only: it injects one runtime override
+ * *after* the screenshot and the DOM snapshot, so the pixel artifacts stay clean
+ * and only the style diff fails. It is refused for the committed reference tree.
  *
  * Determinism:
  * - Chromium, viewport 1280x900 (mobile states override it), DPR 1.
@@ -23,11 +33,129 @@
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { DEFAULT_VIEWPORT, FIXTURE_STORAGE, STATES, findState } from './states.mjs';
 
 const SELECTOR_ERROR = 'selector not found';
 const RANDOM_SEED = 0x6e2f1a3;
 const READINESS_TIMEOUT_MS = 10000;
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const COMMITTED_SKIN_DIR = path.join(REPO_ROOT, 'docs', 'research', 'skin');
+
+/**
+ * @description One runtime override for the sensitivity self-test. `opacity` is
+ * not inherited, so exactly one node (`body`) changes: the diff must print one
+ * specific line and nothing else. Never applied unless `--mutate` is passed.
+ */
+const MUTATION_CSS = 'body { opacity: 0.97 !important; }';
+
+/**
+ * @description Fixed, documented property list of the semantic gate. The order is
+ * the property index stored in every `<state>.styles.json` row. Colours are
+ * resolved values, never custom-property names (decision D4): a token rename that
+ * keeps the resolved value invisible is exactly what the gate must allow.
+ */
+const STYLE_PROPERTIES = [
+    // Colour
+    'color',
+    'background-color',
+    'background-image',
+    'border-top-color',
+    'border-right-color',
+    'border-bottom-color',
+    'border-left-color',
+    // Borders
+    'border-top-width',
+    'border-right-width',
+    'border-bottom-width',
+    'border-left-width',
+    'border-top-style',
+    'border-right-style',
+    'border-bottom-style',
+    'border-left-style',
+    'border-radius',
+    // Type
+    'font-family',
+    'font-size',
+    'font-weight',
+    'font-style',
+    'line-height',
+    'letter-spacing',
+    'text-align',
+    'text-transform',
+    'text-decoration-color',
+    // Box
+    'width',
+    'height',
+    'min-width',
+    'min-height',
+    'max-width',
+    'max-height',
+    'margin-top',
+    'margin-right',
+    'margin-bottom',
+    'margin-left',
+    'padding-top',
+    'padding-right',
+    'padding-bottom',
+    'padding-left',
+    'gap',
+    'row-gap',
+    'column-gap',
+    // Layout
+    'display',
+    'position',
+    'top',
+    'right',
+    'bottom',
+    'left',
+    'flex-direction',
+    'flex-wrap',
+    'flex-grow',
+    'flex-shrink',
+    'flex-basis',
+    'grid-template-columns',
+    'grid-template-rows',
+    'grid-auto-columns',
+    'grid-auto-rows',
+    'grid-auto-flow',
+    'grid-column-start',
+    'grid-column-end',
+    'grid-row-start',
+    'grid-row-end',
+    'overflow-x',
+    'overflow-y',
+    'visibility',
+    'opacity',
+    'z-index',
+    // Effects
+    'box-shadow',
+    'text-shadow',
+    'filter',
+    'transform',
+];
+
+/**
+ * @description Pseudo-element subset. Identity is the node path plus `::before`
+ * or `::after`; only generated boxes (`content !== 'none'`) are recorded.
+ */
+const PSEUDO_PROPERTIES = [
+    'content',
+    'color',
+    'background-color',
+    'font-size',
+    'font-weight',
+    'width',
+    'height',
+];
+
+/**
+ * @description Elements that are not interface. Kept out of the style snapshot so
+ * a `<style>` injected by the harness (or an extension) cannot fake a diff; their
+ * siblings are re-indexed exactly like `diff.mjs` re-indexes around `<script>`.
+ */
+const SKIPPED_TAGS = ['script', 'style', 'link', 'meta'];
 
 class StateCaptureError extends Error {
     constructor(message) {
@@ -47,6 +175,8 @@ function parseArgs(argv) {
             index++;
         } else if (flag === '--help' || flag === '-h') {
             parsed.help = true;
+        } else if (flag === '--mutate') {
+            parsed.mutate = true;
         } else {
             throw new Error(`unknown argument: ${flag}`);
         }
@@ -135,6 +265,89 @@ function readCanvasMasks() {
 }
 
 /**
+ * @description Computed-style snapshot of the whole `<body>`.
+ *
+ * Layout of one state file:
+ *   { state, properties, pseudoProperties, values, nodes: [[path, [valueIndex...]]] }
+ * `values` is a per-state string dictionary, so repeated colours/metrics are
+ * stored once and the rows stay integers; `styles-diff.mjs` decodes the same way.
+ *
+ * Determinism: the screenshots are taken with `animations: 'disabled'`, which
+ * fast-forwards finite animations and cancels infinite ones to their base state.
+ * The style read repeats that treatment (`finish()` finite, `cancel()` infinite)
+ * so a pulsing button reports the same `transform`/`box-shadow` as its screenshot
+ * instead of whatever phase of the pulse the reader happened to hit.
+ */
+function readStyles({ properties, pseudoProperties, skippedTags }) {
+    for (const animation of document.getAnimations()) {
+        try {
+            const endTime = animation.effect?.getComputedTiming().endTime;
+            if (Number.isFinite(endTime)) animation.finish();
+            else animation.cancel();
+        } catch {
+            // Detached or non-seekable animation: leave it, it cannot be a layer.
+        }
+    }
+
+    const isSkipped = (element) => skippedTags.includes(element.tagName.toLowerCase());
+
+    /** Same positional segment language as `diff.mjs`: `tag#id[n]`. */
+    const childSegments = (children) => {
+        const tagCounts = new Map();
+        for (const child of children) {
+            const tag = child.tagName.toLowerCase();
+            tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
+        }
+        const seen = new Map();
+        return children.map((child) => {
+            const tag = child.tagName.toLowerCase();
+            const index = (seen.get(tag) ?? 0) + 1;
+            seen.set(tag, index);
+            let segment = tag;
+            if (child.id) segment += `#${child.id}`;
+            else if ((tagCounts.get(tag) ?? 0) > 1) segment += `[${index}]`;
+            return segment;
+        });
+    };
+
+    const readValues = (computed, names) => names.map((name) => computed.getPropertyValue(name));
+
+    const rows = [];
+    const visit = (element, pathSegments) => {
+        const computed = window.getComputedStyle(element);
+        rows.push([pathSegments.join(' > '), readValues(computed, properties)]);
+        for (const pseudo of ['::before', '::after']) {
+            const pseudoStyle = window.getComputedStyle(element, pseudo);
+            if (pseudoStyle.getPropertyValue('content') === 'none') continue;
+            rows.push([`${pathSegments.join(' > ')}${pseudo}`, readValues(pseudoStyle, pseudoProperties)]);
+        }
+        const children = Array.from(element.children).filter((child) => !isSkipped(child));
+        const segments = childSegments(children);
+        children.forEach((child, index) => visit(child, [...pathSegments, segments[index]]));
+    };
+    visit(document.body, ['body']);
+
+    const values = [];
+    const valueIndex = new Map();
+    const intern = (value) => {
+        let index = valueIndex.get(value);
+        if (index === undefined) {
+            index = values.length;
+            values.push(value);
+            valueIndex.set(value, index);
+        }
+        return index;
+    };
+
+    return {
+        properties,
+        pseudoProperties,
+        values,
+        nodes: rows.map(([nodePath, rowValues]) => [nodePath, rowValues.map(intern)]),
+    };
+}
+
+/**
  * @description Blocks until the page is safe to photograph: web fonts are settled,
  * every image has finished decoding and one frame has been produced. An unfinished
  * webfont or twemoji asset is rendered as a fallback glyph and reported later as a
@@ -189,7 +402,7 @@ async function waitForRenderReady(page) {
     if (!painted) throw new StateCaptureError('render frame did not run');
 }
 
-async function captureState(browser, url, outDir, state) {
+async function captureState(browser, url, outDir, state, options) {
     const viewport = state.viewport ?? DEFAULT_VIEWPORT;
     const storage = { ...FIXTURE_STORAGE, ...(state.storage ?? {}) };
     const context = await browser.newContext({
@@ -202,6 +415,7 @@ async function captureState(browser, url, outDir, state) {
     });
     const pngPath = path.join(outDir, `${state.name}.png`);
     const jsonPath = path.join(outDir, `${state.name}.json`);
+    const stylesPath = path.join(outDir, `${state.name}.styles.json`);
     let page;
 
     try {
@@ -252,11 +466,27 @@ async function captureState(browser, url, outDir, state) {
             tree: await page.evaluate(readTree),
         };
         fs.writeFileSync(jsonPath, JSON.stringify(result, null, 2));
+
+        // The mutation is injected only after the screenshot and the DOM snapshot,
+        // so a sensitivity run keeps byte-identical pixel artifacts and only the
+        // style diff turns red. The flag is refused for the committed tree in main().
+        if (options.mutate) await page.addStyleTag({ content: MUTATION_CSS });
+
+        const styles = {
+            state: state.name,
+            ...await page.evaluate(readStyles, {
+                properties: STYLE_PROPERTIES,
+                pseudoProperties: PSEUDO_PROPERTIES,
+                skippedTags: SKIPPED_TAGS,
+            }),
+        };
+        fs.writeFileSync(stylesPath, JSON.stringify(styles));
         return { state: state.name, ok: true };
     } catch (error) {
         if (fs.existsSync(pngPath)) fs.rmSync(pngPath);
         if (!(error instanceof StateCaptureError)) throw error;
         fs.writeFileSync(jsonPath, JSON.stringify({ state: state.name, error: error.message }, null, 2));
+        fs.writeFileSync(stylesPath, JSON.stringify({ state: state.name, error: error.message }, null, 2));
         return { state: state.name, ok: false, error: error.message };
     } finally {
         await context.close();
@@ -266,13 +496,24 @@ async function captureState(browser, url, outDir, state) {
 async function main() {
     const args = parseArgs(process.argv.slice(2));
     if (args.help || !args.url || !args.out) {
-        console.log('usage: node scripts/audit/skin/capture.mjs --url <base-url> --out <dir> [--states all|idle,stats]');
+        console.log('usage: node scripts/audit/skin/capture.mjs --url <base-url> --out <dir> [--states all|idle,stats] [--mutate]');
         process.exitCode = args.help ? 0 : 1;
         return;
     }
 
     const states = resolveStates(args.states);
     const outDir = path.resolve(args.out);
+
+    // The sensitivity flag must never rewrite the committed baseline: refuse every
+    // destination inside `docs/research/skin` (including the git-ignored `cur`)
+    // and point the caller at a scratch directory instead.
+    if (args.mutate) {
+        const relative = path.relative(COMMITTED_SKIN_DIR, outDir);
+        if (!relative.startsWith('..') && !path.isAbsolute(relative)) {
+            throw new Error(`--mutate must not write under ${COMMITTED_SKIN_DIR}; use a scratch --out directory`);
+        }
+    }
+
     fs.mkdirSync(outDir, { recursive: true });
 
     const browser = await chromium.launch({
@@ -300,7 +541,7 @@ async function main() {
     const results = [];
     try {
         for (const state of states) {
-            const result = await captureState(browser, args.url, outDir, state);
+            const result = await captureState(browser, args.url, outDir, state, { mutate: Boolean(args.mutate) });
             results.push(result);
             console.log(`${result.state}: ${result.ok ? 'captured' : result.error}`);
         }
@@ -310,6 +551,7 @@ async function main() {
 
     const missing = results.filter((result) => !result.ok);
     console.log(`captured ${results.length - missing.length}/${results.length} states into ${outDir}`);
+    if (args.mutate) console.log(`mutation on: ${MUTATION_CSS}`);
     if (missing.length > 0) {
         console.log(`missing selectors in: ${missing.map((result) => result.state).join(', ')}`);
     }
