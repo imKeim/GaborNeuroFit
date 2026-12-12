@@ -139,12 +139,6 @@
     opacity: 1;
 }
 
-.modal-content.modal-transitioning {
-    opacity: 0 !important;
-    transform: scale(0.95) !important;
-    transition: transform 0.2s ease, opacity 0.2s ease !important;
-}
-
 /*
  * @clinical Spatial Memory Anchors
  * Locks operational databoards to a strictly projected height.

@@ -181,19 +181,6 @@
     border: 1px dashed rgba(255, 255, 255, 0.04);
 }
 
-/* Input Controls Layout */
-#controls-layout {
-    display: flex;
-    flex-direction: column;
-    background: #1a222f;
-    padding: clamp(6px, 1.2dvh, 14px) clamp(10px, 2vw, 14px);
-    gap: clamp(4px, 1dvh, 12px);
-    border: 1px solid rgba(255, 255, 255, 0.05);
-    border-radius: var(--radius-elements);
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.26);
-    transition: opacity 0.3s ease, filter 0.3s ease;
-}
-
 .chart-legend-wrapper {
     margin-top: 0;
     margin-bottom: 14px;
@@ -314,13 +301,6 @@
     opacity: 0;
     transform: translateY(100%);
     transition: none !important; /* Instant invisible teleport to bottom */
-}
-
-#mode-status-bar > span:first-child {
-    display: flex;
-    min-width: 0;
-    flex: 1;
-    gap: 4px;
 }
 
 #val-active-mode {
