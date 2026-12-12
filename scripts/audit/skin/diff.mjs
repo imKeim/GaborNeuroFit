@@ -88,7 +88,9 @@ function parseArgs(argv) {
 function listStates(dir) {
     if (!fs.existsSync(dir)) return [];
     return fs.readdirSync(dir)
-        .filter((file) => file.endsWith('.json'))
+        // `<state>.styles.json` is the computed-style artifact of the semantic gate;
+        // its stem contains a dot and it is not a screenshot/DOM capture.
+        .filter((file) => file.endsWith('.json') && !file.endsWith('.styles.json'))
         .map((file) => file.slice(0, -'.json'.length));
 }
 

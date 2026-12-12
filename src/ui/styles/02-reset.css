@@ -13,8 +13,8 @@ body {
      * @clinical Neutral sRGB gray radial gradient background prevents retinal 
      * light adaptation and maintains pupil diameter stability between flashes.
      */
-    background: radial-gradient(circle at center, #7f7f7f 0%, #585858 100%);
-    color: #f1f3f9;
+    background: radial-gradient(circle at center, var(--color-neutral) 0%, var(--color-neutral-deep) 100%);
+    color: var(--color-ink);
     font-family: 'Overpass', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     /* 
      * @architecture Tabular nums ensure scoring digits don't shift layout 

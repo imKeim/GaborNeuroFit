@@ -13,16 +13,16 @@
 /* Scoreboard */
 #score-board {
     width: 100%;
-    background: rgba(44, 52, 64, 0.85);
+    background: var(--color-surface-glass);
     padding: clamp(4px, 0.8dvh, 10px) clamp(10px, 2vw, 14px);
     border-radius: var(--radius-elements);
-    border: 1px solid rgba(255, 255, 255, 0.06);
-    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+    border: 1px solid var(--color-white-a06);
+    box-shadow: 0 8px 20px var(--color-black-a20);
 }
 
 #score-text {
     font-size: clamp(11px, 3.2vw, 14px);
-    color: #f1f3f9;
+    color: var(--color-ink);
     font-weight: 700;
     text-align: center;
     margin-bottom: clamp(2px, 0.5dvh, 6px);
@@ -45,7 +45,7 @@
     line-height: 1;
     border-radius: var(--radius-pill);
     font-weight: 700;
-    border: 1px solid rgba(0, 122, 255, 0.15);
+    border: 1px solid var(--color-accent-strong-a15);
     white-space: nowrap;
 }
 
@@ -67,27 +67,27 @@
 
 /* Badge Color Modifiers */
 .badge--success {
-    color: #22c55e;
-    border-color: rgba(34, 197, 94, 0.3);
-    background: rgba(34, 197, 94, 0.12);
+    color: var(--color-success);
+    border-color: var(--color-success-a30);
+    background: var(--color-success-a12);
 }
 
 .badge--info {
-    color: #3b90ff;
-    border-color: rgba(59, 144, 255, 0.3);
-    background: rgba(59, 144, 255, 0.12);
+    color: var(--color-accent);
+    border-color: var(--color-accent-a30);
+    background: var(--color-accent-a12);
 }
 
 .badge--warning {
-    color: #eab308;
-    border-color: rgba(234, 179, 8, 0.3);
-    background: rgba(234, 179, 8, 0.12);
+    color: var(--color-warning);
+    border-color: var(--color-warning-a30);
+    background: var(--color-warning-a12);
 }
 
 .badge--danger {
-    color: #ef4444;
-    border-color: rgba(239, 68, 68, 0.3);
-    background: rgba(239, 68, 68, 0.12);
+    color: var(--color-danger);
+    border-color: var(--color-danger-a30);
+    background: var(--color-danger-a12);
 }
 
 .indicators-panel {
@@ -100,17 +100,17 @@
     display: none;
     width: 100%;
     height: 6px;
-    background: rgba(255, 255, 255, 0.05);
+    background: var(--color-white-a05);
     border-radius: 4px;
     margin-top: 10px;
     overflow: hidden;
-    border: 1px solid rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--color-white-a02);
 }
 
 .progress-bar {
     width: 0%;
     height: 100%;
-    background: linear-gradient(90deg, #007aff, #22c55e);
+    background: linear-gradient(90deg, var(--color-accent-strong), var(--color-success));
     transition: width 0.25s cubic-bezier(0.25, 1, 0.5, 1);
 }
 
@@ -150,48 +150,35 @@
 /* Segmented Tab Bars & Dividers */
 .modal-tab-bar {
     display: flex;
-    background: #131a26;
+    background: var(--color-surface);
     padding: 4px;
     border-radius: 10px;
-    border: 1px solid #2b354a;
+    border: 1px solid var(--color-border);
     margin-bottom: 14px;
     width: 100%;
 }
 
 .dashed-divider {
     border: none;
-    border-top: 1px dashed rgba(255, 255, 255, 0.08);
+    border-top: 1px dashed var(--color-white-a08);
     margin: 18px 0;
 }
 
 /* Settings Modal Layout Components */
 .settings-group {
-    background: rgba(11, 15, 24, 0.3);
+    background: var(--color-surface-inset);
     padding: 12px;
     border-radius: var(--radius-elements);
-    border: 1px solid rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--color-white-a03);
     display: flex;
     flex-direction: column;
     margin-bottom: 14px;
 }
 
 .settings-group--dashed {
-    background: rgba(13, 26, 38, 0.2);
+    background: var(--color-surface-inset-deep);
     padding: 10px;
-    border: 1px dashed rgba(255, 255, 255, 0.04);
-}
-
-/* Input Controls Layout */
-#controls-layout {
-    display: flex;
-    flex-direction: column;
-    background: #1a222f;
-    padding: clamp(6px, 1.2dvh, 14px) clamp(10px, 2vw, 14px);
-    gap: clamp(4px, 1dvh, 12px);
-    border: 1px solid rgba(255, 255, 255, 0.05);
-    border-radius: var(--radius-elements);
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.26);
-    transition: opacity 0.3s ease, filter 0.3s ease;
+    border: 1px dashed var(--color-white-a04);
 }
 
 .chart-legend-wrapper {
@@ -206,12 +193,12 @@
 #controls-layout {
     display: flex;
     flex-direction: column;
-    background: #1a222f;
+    background: var(--color-surface-raised);
     padding: clamp(8px, 1.5vh, 14px) clamp(10px, 2vw, 14px);
     gap: clamp(6px, 1.2vh, 12px);
-    border: 1px solid rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--color-white-a05);
     border-radius: var(--radius-elements);
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.26);
+    box-shadow: 0 12px 32px var(--color-black-a26);
     transition: opacity 0.3s ease, filter 0.3s ease;
 }
 
@@ -256,7 +243,7 @@
     height: 1.6em;
     overflow: hidden;
     font-size: clamp(10px, 2.5vw, 12px);
-    color: #cbd5e1;
+    color: var(--color-ink-secondary);
     font-weight: 700;
 }
 
@@ -280,7 +267,7 @@
     height: 100%;
     display: flex;
     align-items: center;
-    color: #3b90ff;
+    color: var(--color-accent);
     font-weight: 800;
     letter-spacing: 0.5px;
     pointer-events: none;
@@ -316,13 +303,6 @@
     transition: none !important; /* Instant invisible teleport to bottom */
 }
 
-#mode-status-bar > span:first-child {
-    display: flex;
-    min-width: 0;
-    flex: 1;
-    gap: 4px;
-}
-
 #val-active-mode {
     display: inline-block;
     flex: 1;
@@ -346,20 +326,20 @@
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 1px;
-    background: linear-gradient(135deg, #007aff, #0056b3);
-    color: white;
+    background: linear-gradient(135deg, var(--color-accent-strong), var(--color-accent-deep));
+    color: var(--color-ink-inverse);
     border: none;
     border-radius: var(--radius-elements);
     cursor: pointer;
-    box-shadow: 0 4px 16px rgba(0, 122, 255, 0.3),
-                0 2px 6px rgba(0, 122, 255, 0.2) inset;
+    box-shadow: 0 4px 16px var(--color-accent-strong-a30),
+                0 2px 6px var(--color-accent-strong-a20) inset;
     transition: transform 0.1s ease, box-shadow 0.15s ease;
     touch-action: manipulation;
 }
 
 #btn-start:not(:disabled):active {
     transform: scale(0.97);
-    box-shadow: 0 2px 8px rgba(0, 122, 255, 0.4);
+    box-shadow: 0 2px 8px var(--color-accent-strong-a40);
 }
 
 #btn-start:disabled {
@@ -381,16 +361,16 @@
     height: auto;
     font-size: clamp(10px, 2.2vw, 14px);
     font-weight: 700;
-    color: #fff;
-    background: linear-gradient(135deg, #242b35, #1a1f26);
-    border: 1px solid #2b354a;
+    color: var(--color-ink-inverse);
+    background: linear-gradient(135deg, var(--color-surface-control), var(--color-surface-control-deep));
+    border: 1px solid var(--color-border);
     border-radius: var(--radius-elements);
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 2px;
-    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+    box-shadow: 0 4px 10px var(--color-black-a15);
     cursor: pointer;
     transition: transform 0.08s ease, background 0.15s ease;
     touch-action: manipulation;
@@ -408,9 +388,9 @@
 }
 
 .action-btn:active {
-    background: linear-gradient(135deg, #2e3745, #242b35);
+    background: linear-gradient(135deg, var(--color-surface-control-hover), var(--color-surface-control));
     transform: scale(0.95) translateY(2px);
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+    box-shadow: 0 1px 4px var(--color-black-a20);
 }
 
 .action-btn:disabled {

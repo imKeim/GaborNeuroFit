@@ -14,8 +14,8 @@
     transition: opacity 0.5s cubic-bezier(0.25, 1, 0.5, 1);
 }
 
-#flash-overlay.flash-success { background-color: #0a4b5c; opacity: 0.22; }
-#flash-overlay.flash-error { background-color: #5c161b; opacity: 0.22; }
+#flash-overlay.flash-success { background-color: var(--color-success-flash); opacity: 0.22; }
+#flash-overlay.flash-error { background-color: var(--color-danger-flash); opacity: 0.22; }
 #flash-overlay.fade-out { opacity: 0 !important; }
 
 @keyframes successPulse {
@@ -66,7 +66,7 @@ button:focus, input:focus, select:focus, [tabindex="0"]:focus {
  * @a11y Safe, rounded neon halos strictly for keyboard navigation 
  */
 .control-btn:focus-visible, .tab-btn:focus-visible, .dash-btn:focus-visible, .dash-input:focus-visible, .pill-btn:focus-visible, .preset-card:focus-visible, .close-btn:focus-visible, .accordion-header:focus-visible, .nudge-btn:focus-visible, input[type="range"]:focus-visible, input[type="checkbox"]:focus-visible {
-    box-shadow: 0 0 0 3px rgba(59, 144, 255, 0.45) !important;
+    box-shadow: 0 0 0 3px var(--color-accent-a45) !important;
     outline: none !important;
     position: relative;
     z-index: 10;
@@ -74,7 +74,7 @@ button:focus, input:focus, select:focus, [tabindex="0"]:focus {
 
 .action-btn:focus-visible, #btn-start:focus-visible {
     /* Merge existing drop shadows with neon rings for primary elevated buttons */
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2), 0 0 0 3px rgba(59, 144, 255, 0.45) !important;
+    box-shadow: 0 4px 12px var(--color-black-a20), 0 0 0 3px var(--color-accent-a45) !important;
 }
 
 /* Portrait Force Constraint */
@@ -90,8 +90,8 @@ button:focus, input:focus, select:focus, [tabindex="0"]:focus {
         left: 0;
         width: 100vw;
         height: 100dvh;
-        background-color: #1a222f;
-        color: #f1f3f9;
+        background-color: var(--color-surface-raised);
+        color: var(--color-ink);
         display: flex;
         align-items: center;
         justify-content: center;

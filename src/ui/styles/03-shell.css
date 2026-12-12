@@ -13,12 +13,12 @@
     max-height: 100dvh;
 
     /* Universal Glassmorphism Baseline */
-    background: rgba(120, 120, 120, 0.35);
+    background: var(--color-shell);
     -webkit-backdrop-filter: blur(16px) saturate(120%);
     backdrop-filter: blur(16px) saturate(120%);
 
-    box-shadow: 0 30px 100px rgba(0, 0, 0, 0.12),
-                0 10px 25px rgba(0, 0, 0, 0.08);
+    box-shadow: 0 30px 100px var(--color-black-a12),
+                0 10px 25px var(--color-black-a08);
 
     border: 1px solid transparent;
     border-radius: 0;
@@ -62,7 +62,7 @@ body.modal-is-open #app-wrapper {
         height: 100%;
         max-height: clamp(600px, 98dvh, 1080px);
 
-        border-color: rgba(127, 127, 127, 0.2);
+        border-color: var(--color-neutral-a20);
         border-radius: var(--radius-premium);
 
         padding: 16px clamp(20px, 3vw, 32px);

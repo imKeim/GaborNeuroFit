@@ -14,7 +14,7 @@
     height: auto;
     max-height: none !important;
     padding: 12px 14px;
-    box-shadow: 0 -4px 24px rgba(0,0,0,0.6);
+    box-shadow: 0 -4px 24px var(--color-black-a60);
     margin-top: auto;
     margin-bottom: 0;
     margin-left: auto;
@@ -26,10 +26,6 @@
     overflow: hidden !important;
     margin-bottom: 0;
     padding-right: 0;
-}
-
-@media (max-width: 529px) {
-    #desc-mode-explanation { display: none !important; }
 }
 
 /* Strict DOM stripping specifically during calibration focus mode */
@@ -57,7 +53,6 @@
 #settings-modal.calibration-mode #anaglyph-settings-panel > .settings-row:nth-child(1),
 #settings-modal.calibration-mode #anaglyph-settings-panel > .settings-row:nth-child(2),
 #settings-modal.calibration-mode #anaglyph-settings-panel > .settings-row:nth-child(4),
-#settings-modal.calibration-mode #accordion-content-4 > p,
 #settings-modal.calibration-mode h2,
 #settings-modal.calibration-mode #btn-close-settings {
     display: none !important;
