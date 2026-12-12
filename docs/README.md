@@ -11,10 +11,14 @@
 | [02-state-machines.md](02-state-machines.md) | Таблицы переходов трёх режимов, инварианты, тайминги, психометрия |
 | [03-settings-schema.md](03-settings-schema.md) | Полный инвентарь `SettingsV2`, границы, миграция legacy-ключей |
 | [04-ui-map.md](04-ui-map.md) | Экран → компонент → состояние → действие, правила кнопок и ввода |
-| [design/2026-11-28-legacy-skin.md](design/2026-11-28-legacy-skin.md) | Возврат вида `main@a77e82e`: решения 1–17 и их обоснование |
+| [design/2026-11-28-legacy-skin.md](design/2026-11-28-legacy-skin.md) | Возврат вида `main@a77e82e`: решения 1–18 и их обоснование |
 | [plan/2026-11-28-legacy-skin-plan.md](plan/2026-11-28-legacy-skin-plan.md) | План фазы 2 по задачам; ворота DOM и скриншотов |
+| [plan/2026-12-12-css-operation-2.md](plan/2026-12-12-css-operation-2.md) | Операция 2: семантические ворота, мёртвые правила, токены (PR 1); `!important` и `z-index` (PR 2) |
 | [research/2026-11-28-skin-parity.md](research/2026-11-28-skin-parity.md) | Приёмка паритета: 16 состояний, DOM и пиксели, остаток расхождений |
-| [research/2026-11-29-rubric-main-vs-dev.md](research/2026-11-29-rubric-main-vs-dev.md) | Рубрика `main` против `dev`, таблицы замеров, доказательство отсутствия новых багов |
+| [research/2026-11-29-rubric-main-vs-dev.md](research/2026-11-29-rubric-main-vs-dev.md) | Рубрика `main` против `dev`, таблицы замеров, доказательство отсутствия новых багов; состояние после PR 1 |
+| [research/2026-12-12-semantic-css-gate.md](research/2026-12-12-semantic-css-gate.md) | Ворота CSS по 16 состояниям: свойства, запуск, ретраи, слепые зоны |
+| [research/2026-12-12-dead-rules.md](research/2026-12-12-dead-rules.md) | Скан мёртвых правил: вердикты, удалённые 6, остаток manual/conditional |
+| [research/2026-12-12-colour-tokens.md](research/2026-12-12-colour-tokens.md) | Инвентарь цвета 94/196 → 93 токена и соответствие литерал → токен |
 | [research/skin/README.md](research/skin/README.md) | Как пользоваться харнессом паритета: снимки и сравнение |
 | [decisions/](decisions/) | ADR: почему принято именно такое решение |
 | [changelog.md](changelog.md) | Что и когда менялось, а также следующие шаги и отложенные решения |
@@ -34,6 +38,13 @@
 
 ## Статус
 
+- 2026-12-13: операция 2, PR 1 на ветке `refactor/css-gate` (от `6d893d7`): семантические ворота
+  (computed styles 16 состояний + пиксельный паритет) заменили байтовый `audit:css` как гейт слияния,
+  удалены 6 мёртвых правил (251 → 245), цвет сведён в 93 токена (94 литерала / 196 вхождений) —
+  вид не менялся, кроме двух объяснённых строк `completed` (RNG ядра, решение 9). Гейты на `d4af495`: type-check чист, 348 unit (36 файлов), 90/90 e2e (18 спек,
+  WebKit skip), `audit:styles` 16/16, паритет 16/16 (две объяснённые строки `completed`, решение 9).
+  Дальше — PR 2: 68 `!important` и 3 сырых `z-index`. PR #7 (`dev → main`) остаётся отдельным.
+  Решение 18 — в `design/2026-11-28-legacy-skin.md`. Следующие шаги — в `changelog.md`.
 - 2026-11-30: старый вид `main@a77e82e` восстановлен на новом ядре; фасад сессии и модалка настроек
   разнесены без изменения поведения: `useSession.ts` 1 532 → 638, `SettingsModal.vue` 1 119 → 250.
   Паритет: 16 состояний, DOM и пиксели — 0 необъяснённых расхождений, кроме данных сессии в `completed`

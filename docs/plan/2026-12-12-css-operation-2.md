@@ -4,9 +4,10 @@
 > separate review per task. Steps use `- [ ]`. One task = one local commit (docs may add a
 > commit of their own); the controller pushes and runs the Windows demos.
 >
-> **Status (12.12.2026):** PR 1 (semantic gate → dead rules → tokens) is being built on
-> `refactor/css-gate` off `6d893d7`, target `dev`. PR 2 (`!important` → `z-index`) follows
-> after PR 1 merges. PR #7 (`dev → main`) stays open; merge only on command.
+> **Status (13.12.2026):** PR 1 (semantic gate → dead rules → tokens) is code-complete on
+> `refactor/css-gate` at `d4af495`, target `dev`; this commit is its docs close-out. PR 2
+> (`!important` → `z-index`) starts from the updated `dev` after PR 1 merges. PR #7
+> (`dev → main`) stays open and separate; merge only on command.
 
 **Goal:** pay down the CSS debt left by the mechanical slice of `main@a77e82e:styles.css`
 without moving a pixel, and replace the byte-exact `audit:css` gate with a semantic one that
@@ -63,74 +64,98 @@ same harness.
 
 ## PR 1 — semantic gate, dead rules, tokens
 
+**Done (13.12.2026).** Branch `refactor/css-gate` off `6d893d7`, head `d4af495`.
+
+| Task | Commit(s) |
+|---|---|
+| 1 — computed-style gate | `fdb89ab` |
+| 2 — dead rules | `980cff1` |
+| 2b — retry on a flaky capture | `b233436` |
+| 3 — colour tokens (six batches) | `8d433e0`, `1279711`, `fabbc44`, `0bf09e5`, `3ae759d`, `bb939a5` |
+| 3b — state-scoped retry, inventory, token names | `df2ac7f`, `a969260`, `d4af495` |
+| 4 — close-out (docs) | this commit |
+
 ### Task 1 — computed-style gate
 
-- [ ] Extend the parity harness so one capture pass emits a compact `styles.json` per state in
+- [x] Extend the parity harness so one capture pass emits a compact `styles.json` per state in
   addition to the screenshot and DOM snapshot. Reuse the existing state recipes and
   determinism (fake clock, seeded storage, reduced motion, DPR 1); do not duplicate the state
   driver. Compare resolved computed values for a fixed property list (colors, backgrounds,
   borders, typography, box metrics, display/position, opacity, shadows, filters, transforms,
   `z-index`, `overflow`, `visibility`) plus `::before`/`::after` for content/colors/typography.
-- [ ] Add `scripts/audit/skin/styles-diff.mjs`: exact comparison, one line per difference as
+- [x] Add `scripts/audit/skin/styles-diff.mjs`: exact comparison, one line per difference as
   `state / path / property / expected / actual`, exit 1 on any difference, `--only` to scope a
   state.
-- [ ] Capture the baseline on the untouched branch point and commit it under
+- [x] Capture the baseline on the untouched branch point and commit it under
   `docs/research/skin/css-ref/` with a short README (how to run, what is compared, why custom
   properties are excluded).
-- [ ] Prove sensitivity without editing the repo: inject one runtime style change in the
+- [x] Prove sensitivity without editing the repo: inject one runtime style change in the
   capture (or a throwaway override file) so the diff fails, then remove it and show the diff
   green. Record both runs in the report.
-- [ ] npm scripts `audit:styles:capture` / `audit:styles:diff`; document that a warm
+- [x] npm scripts `audit:styles:capture` / `audit:styles:diff`; document that a warm
   `127.0.0.1:5199` server is required, like the existing captures.
-- [ ] Gates: styles diff green on the untouched tree, pixel parity 16/16, type-check, unit,
+- [x] Gates: styles diff green on the untouched tree, pixel parity 16/16, type-check, unit,
   full e2e. Byte `audit:css` still passes (no CSS edits yet).
-- [ ] Doc: `docs/research/2026-12-12-semantic-css-gate.md` — scope, property list, runbook,
+- [x] Doc: `docs/research/2026-12-12-semantic-css-gate.md` — scope, property list, runbook,
   why the byte gate is demoted, known blind spots (hover/focus/DPR).
-- [ ] Commit: `feat(audit): gate the CSS with computed-style snapshots`.
+- [x] Commit: `feat(audit): gate the CSS with computed-style snapshots`.
 
 ### Task 2 — dead rules
 
-- [ ] `scripts/audit/skin/dead-rules.mjs`: parse the 14 modules, test every selector against
+- [x] `scripts/audit/skin/dead-rules.mjs`: parse the 14 modules, test every selector against
   the committed DOM snapshots of all 16 states; strip pseudo-classes for matching and mark
   those rules `manual`; `@media`/`@supports` rules are `conditional`. Output
   `docs/research/2026-12-12-dead-rules.md` with `file:line`, selector, verdict, reason.
-- [ ] Review the candidate list before deleting anything; a selector is dead only when it
+- [x] Review the candidate list before deleting anything; a selector is dead only when it
   matches no element in any state and no dynamic class/binding in `src/` produces it.
-- [ ] Delete in batches (by module or theme), running the semantic gate + parity + full e2e
+- [x] Delete in batches (by module or theme), running the semantic gate + parity + full e2e
   after each; keep a short ledger line per batch (rules removed, gates).
-- [ ] Leave the documented exceptions alone (calibration `overflow: hidden !important`,
+- [x] Leave the documented exceptions alone (calibration `overflow: hidden !important`,
   decision 17; anything required by inline JS styles).
-- [ ] Rerun `dead-rules.mjs` at the end: the remaining list is only manual/conditional rules
+- [x] Rerun `dead-rules.mjs` at the end: the remaining list is only manual/conditional rules
   with a stated reason.
-- [ ] Commit: `refactor(css): drop the dead rules` (one or a few commits, each green).
+- [x] Commit: `refactor(css): drop the dead rules` (one or a few commits, each green).
 
 ### Task 3 — tokens
 
-- [ ] Inventory the 19 unique hex values and 68 unique `rgba()` values; give each a semantic
+- [x] Inventory the 19 unique hex values and 68 unique `rgba()` values; give each a semantic
   token in `01-tokens.css` (surface/text/border/accent/shadow/overlay groups), derived from
   the current value, not invented.
-- [ ] Replace declarations module by module; resolved computed values must stay identical
+- [x] Replace declarations module by module; resolved computed values must stay identical
   (D4). No `color-mix()` or new syntax — plain custom properties.
-- [ ] Gates after each module batch: styles diff green, parity 16/16, e2e. Any visual delta
+- [x] Gates after each module batch: styles diff green, parity 16/16, e2e. Any visual delta
   means a wrong mapping — fix the token, never the baseline.
-- [ ] Commit: `refactor(css): route the colours through tokens`.
+- [x] Commit: `refactor(css): route the colours through tokens`.
+
+**Inventory note (13.12.2026).** The 19/62 + 68/106 figures above were counted as declarations,
+before the dead-rule pass. The fresh inventory after Task 2 is 94 unique literals in 196
+occurrences (26 hex / 92, 68 `rgba()` / 104) → 93 tokens; the mapping is in
+`docs/research/2026-12-12-colour-tokens.md`.
 
 ### Task 4 — close PR 1
 
-- [ ] Docs: `docs/changelog.md` (what the gate is, what was removed), rubric §5, CSS contract
-  in `docs/01-architecture.md` (byte equality is replaced by the semantic gate; modules stay
-  01–14), and a design decision entry for the gate.
-- [ ] PR body for PR 1: debt before/after (rules, hex, `rgba`), gate description, evidence
-  (styles diff green, parity 16/16, unit/e2e counts, sensitivity run).
-- [ ] Full gates on the final tree; controller pushes and opens the PR into `dev`.
+- [x] Docs: `docs/changelog.md` («Сделано — операция 2, PR 1»), rubric §2 («После PR 1 операции 2»),
+  design decision 18, `docs/README.md` index and status, this plan. The CSS contract lives in the
+  design doc; `docs/01-architecture.md` has no CSS section, so there was nothing to update there.
+- [x] PR body for PR 1 (`.superpowers/sdd/2026-12-12-css-operation-2/pr-body.md`, git-ignored):
+  goal, commit list, debt before/after, gate evidence, demo note, blind spots, PR 2 scope.
+- [x] Full gates on the final tree: type-check clean, 348 unit (36 files), `audit:styles` 16/16,
+  pixel parity 16/16 (the two explained `completed` rows of decision 9). Full e2e last ran 90/90 on
+  `d4af495` and was not re-run for this docs-only commit. The controller pushes and opens the PR
+  into `dev`.
+
+**PR 1 result (measured on `d4af495`).** 251 → 245 rules (6 dead), 94 unique colour literals in 196
+occurrences → 93 tokens in `01-tokens.css` (0 raw colour declarations outside it; data-URI
+exception), 72 → 68 `!important`, 13 `z-index` untouched (3 raw integers), semantic gate clean in
+all 16 states. Nothing visibly changed.
 
 ## PR 2 — `!important` and `z-index`
 
 ### Task 5 — `!important`
 
-- [ ] Classify all 72: inline JS styles (calibration pair — stays, decision 17), specificity /
-  source order, portal/teleport overlays, `@media`. Write the classification table into the
-  ledger before editing.
+- [ ] Classify all 68 (was 72; four went with the dead rules): inline JS styles (calibration pair —
+  stays, decision 17), specificity / source order, portal/teleport overlays, `@media`. Write the
+  classification table into the ledger before editing.
 - [ ] Remove in batches of 10–15, semantic gate after each; replace with specificity or order
   where possible, not with more selectors.
 - [ ] Every surviving `!important` gets a one-line reason comment.
@@ -139,14 +164,15 @@ same harness.
 ### Task 6 — `z-index`
 
 - [ ] Introduce a `--z-*` scale in `01-tokens.css` (base/content/overlay/sheet/dialog/curtain),
-  map the 13 current values, keep the stacking order identical.
+  map the 13 current values (10 already use `--z-*`; 3 are raw integers: `10`, `3000`, `3010`),
+  keep the stacking order identical.
 - [ ] Verify stacking with computed `z-index` plus captures of every overlay state (settings,
   info, stats, alert, confirm, curtain); hover/focus screenshots for the touched components.
 - [ ] Commit: `refactor(css): put the stacking order on a scale`.
 
 ### Task 7 — close PR 2
 
-- [ ] Docs + PR body with before/after counts (72 → N `!important`, 13 → N raw `z-index`).
+- [ ] Docs + PR body with before/after counts (68 → N `!important`, 13 → N raw `z-index`).
 - [ ] Full gates; controller pushes and opens the PR into `dev`.
 
 ## Definition of done (both PRs)
