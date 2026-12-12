@@ -21,12 +21,19 @@
     --z-canvas-gpu: 10;
     --z-canvas-hud: 20;
     --z-foveal-cross: 30;
+
+    /* Local ring, not a layer: same value as the canvas token, separate role;
+       it only orders the ring against its siblings */
+    --z-focus-ring: 10;
+
     --z-curtain: 40; /* Sits directly over canvases to hide renderers during transition phases */
     --z-watermark: 50; /* Sits on top of canvases and curtain so "PAUSED" remains visible */
     --z-topbar: 100;
     --z-dock: 100;
     --z-modal-backdrop: 2000;
     --z-modal-content: 2010;
+    --z-modal-alert: 3000; /* System alert above regular modal content, below the confirm */
+    --z-modal-confirm: 3010; /* System confirm above the alert, below flash and rotation blocker */
     --z-flash-overlay: 9000;
     --z-rotation-blocker: 9999;
 

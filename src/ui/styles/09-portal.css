@@ -27,11 +27,11 @@
 
 /* Specificity overrides for high-level systemic dialogs */
 .modal.modal--alert {
-    z-index: 3000;
+    z-index: var(--z-modal-alert);
 }
 
 .modal.modal--confirm {
-    z-index: 3010;
+    z-index: var(--z-modal-confirm);
 }
 
 .modal.modal-open {
