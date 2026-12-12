@@ -85,14 +85,14 @@
     }
 
     .preset-card:not(.active):hover {
-        border-color: var(--color-accent-a40) !important;
-        background: var(--color-border-a15) !important;
+        border-color: var(--color-accent-a40);
+        background: var(--color-border-a15);
         box-shadow: 0 0 12px var(--color-accent-a15);
     }
 
     .accordion-header:hover {
-        border-color: var(--color-accent-a40) !important;
-        background: var(--color-surface-pressed-a30) !important;
+        border-color: var(--color-accent-a40);
+        background: var(--color-surface-pressed-a30);
         box-shadow: 0 0 10px var(--color-accent-a12);
     }
 }
