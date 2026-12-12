@@ -38,8 +38,8 @@
     opacity: 1;
     visibility: visible;
     pointer-events: auto;
-    -webkit-backdrop-filter: blur(12px) !important;
-    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
     transition: opacity 0.3s ease, background-color 0.2s ease, visibility 0s linear 0s;
 }
 
@@ -101,9 +101,9 @@
 }
 
 .modal.modal-clear-backdrop {
-    background-color: transparent !important;
-    -webkit-backdrop-filter: blur(0px) !important;
-    backdrop-filter: blur(0px) !important;
+    background-color: transparent;
+    -webkit-backdrop-filter: blur(0px);
+    backdrop-filter: blur(0px);
 }
 
 .modal-content {

@@ -32,6 +32,7 @@
 
 .leaderboard-list {
     list-style: none;
+    /* Beats `.modal-content ul { padding-left: 20px }`; the list is edge-to-edge. */
     padding: 0 !important;
     margin: 0;
     display: flex;
