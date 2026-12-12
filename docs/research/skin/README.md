@@ -21,8 +21,9 @@ node scripts/audit/skin/diff.mjs --ref ... --cur ... --only-dom
 node scripts/audit/skin/diff.mjs --ref ... --cur ... --only-pixels --threshold 0.1
 
 # семантические ворота: вычисленные стили 16 состояний
-npm run audit:styles:capture
-npm run audit:styles:diff
+npm run audit:styles            # снимок во временный каталог + сверка, один ретрай
+npm run audit:styles:capture    # ручной снимок в cur/
+npm run audit:styles:diff       # ручная сверка cur/ против css-ref/
 ```
 
 Подробности стилевого слоя — в `css-ref/README.md` и
