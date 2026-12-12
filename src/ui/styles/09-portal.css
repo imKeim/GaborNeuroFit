@@ -190,7 +190,7 @@
 }
 
 .close-btn:active {
-    background: var(--color-surface-tab-pressed);
+    background: var(--color-surface-button-pressed);
     transform: scale(0.98);
 }
 

@@ -31,7 +31,7 @@
     --z-rotation-blocker: 9999;
 
     /* ------------------------------------------------------------------
-       Colour — the only raw colour values allowed outside this block.
+       Colour — the only block where raw colour values are allowed.
        Values are lifted from the pre-tokenisation CSS; the resolved
        computed strings (D4) stay identical. Alpha families are named
        `<family>-a<alpha × 100>`, e.g. `--color-white-a05` is 5 % white.
@@ -45,7 +45,7 @@
     --color-surface-dialog: #1c2331;
     --color-surface-pressed: #1a233a;
     --color-surface-pressed-a30: rgba(26, 35, 58, 0.3);
-    --color-surface-tab-pressed: #384560;
+    --color-surface-button-pressed: #384560;
     --color-surface-control: #242b35;
     --color-surface-control-deep: #1a1f26;
     --color-surface-control-hover: #2e3745;
@@ -142,8 +142,8 @@
     --color-black-a30: rgba(0, 0, 0, 0.3);
     --color-black-a40: rgba(0, 0, 0, 0.4);
     --color-black-a45: rgba(0, 0, 0, 0.45);
-    --overlay-scrim: var(--color-black-a50);
     --color-black-a50: rgba(0,0,0,0.5); /* thumb shadow, same value */
+    --overlay-scrim: var(--color-black-a50);
     --color-black-a60: rgba(0,0,0,0.6);
 }
 
