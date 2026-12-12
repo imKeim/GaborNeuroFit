@@ -33,11 +33,19 @@ export interface SessionBase {
      * of the two raw flags below; `completed` dominates `paused`.
      */
     readonly gate: SessionGate;
-    /** Global rest lock: clocks and render loops are frozen. */
+    /**
+     * Raw rest flag written by the runtime: clocks and render loops are frozen.
+     * Kept public for diagnostics and tests; decisions read `gate`.
+     * @internal
+     */
     readonly paused: boolean;
     /** Protective shutter covers the arena. */
     readonly curtainActive: boolean;
-    /** Session reached its milestone or trial limit and waits for a manual reset. */
+    /**
+     * Raw completion flag written by the runtime and the fatigue timer. Kept public for
+     * diagnostics and tests; decisions read `gate`.
+     * @internal
+     */
     readonly sessionCompleted: boolean;
     /** L/R alignment calibration pattern is blocking the arena. */
     readonly fusionTestActive: boolean;

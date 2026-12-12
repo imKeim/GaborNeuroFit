@@ -3,6 +3,10 @@
 > **For agentic workers:** execute task by task with a fresh implementer subagent and a
 > separate review per task. Steps use `- [ ]`. One task = one local commit; the controller
 > pushes and runs the Windows demos.
+>
+> **Status (12.12.2026):** tasks 1–5, 3b, 3c, 6a and 6b are shipped on `dev`; the functional
+> debt wave is closed. The CSS cleanup (operation 2) is deferred to a separate branch behind a
+> semantic gate (computed styles on the 16 states + pixel parity).
 
 **Goal:** close the functional debt left after the Code Clean refactor without moving a single
 pixel except where the user has explicitly approved a demo.
@@ -28,8 +32,13 @@ unless a task says so.
   shown live before the commit.
 - **D4 — the portal keeps its one-shot 50 ms frame** but retries until the target is really
   focusable (max ~500 ms). Final pixels unchanged.
-- **D5 — calibration fit:** measure first, propose the 3 px correction, demo before commit.
-- **D6 — CSV time zone stays as is;** the decision is recorded, the format is not broken.
+- **D5 — calibration fit:** measure the transition, not a container offset (the 3 px hypothesis
+  was disproved); demo before commit.
+- **D6 — the CSV format stays frozen, its time zone is interpreted correctly.** The export stays
+  zone-less UTC (`toISOString`) with the same 19 headers; the import reads the app's canonical
+  `YYYY-MM-DD HH:mm:ss` as UTC, and a value carrying `Z`/`±hh:mm` is parsed as-is. No time-zone
+  column is added. Re-importing a pre-fix export can duplicate rows (its `sessionId` embeds the
+  timestamp the old import shifted); new exports round-trip.
 
 ## Global constraints
 
@@ -164,6 +173,10 @@ trigger; the 50 ms reference frame is preserved.
 **Files:** `src/ui/calibration-fit.ts`, `src/__tests__/calibration-fit.test.ts`,
 possibly `src/e2e/calibration-fit` measurement helper. Investigation first.
 
+**Obsolete as written:** the 3 px container/topbar hypothesis did not survive measurement; the
+first `resize` fit lands mid-transition. Steps 2–5 below are kept for the record — the shipped
+fix waits for `transitionend` instead. See the shipped note and acceptance below.
+
 - [ ] **Step 1: Measure live** at 1280×820 with the L/R test open: arena box, workspace box,
   sheet content box, computed `available`, actual gap, DPR, borders/padding of `#container` and
   `#workspace`. Write the numbers to the report.
@@ -173,21 +186,28 @@ possibly `src/e2e/calibration-fit` measurement helper. Investigation first.
 - [ ] **Step 4: Demo** the 3 px shift; only after the verdict: implement, gates, parity.
 - [ ] **Step 5: Commit** `fix(calibration): subtract the container offset from the fit`.
 
-Acceptance: gap 8 px at 1280×820; the reference viewport (1280×900) is untouched; parity 16/16.
+**Shipped (`cdc0d15`) differently:** the fit re-runs on `transitionend` for `#app-wrapper`'s
+`max-height` instead of subtracting a measured offset. At 1280×820 the card is 360 px with a
+16.3125 px gap (the old 369 px / 7.3125 px sample was taken mid-transition, not a 3 px offset);
+1280×900 is unchanged.
+
+Acceptance: gap 16 px (16.3125 measured) at 1280×820; the reference viewport (1280×900) is
+untouched; parity 16/16.
 
 ---
 
-### Task 6: record the CSV decision and close the documentation
+### Task 6: close the CSV round-trip and the documentation
 
 **Files:** `docs/changelog.md`, `docs/research/2026-11-29-rubric-main-vs-dev.md` §5,
-`docs/04-ui-map.md`.
+`docs/04-ui-map.md`, `src/core/dashboard/session-csv.ts`, `src/__tests__/session-csv.test.ts`.
 
-- [ ] **Step 1:** Record D6: CSV keeps the frozen format; a time zone column would break the
-  import of the existing exports.
-- [ ] **Step 2:** Update §5: the synoptophore keyboard loss is gone (Task 2), Pomodoro is no
-  longer silent (Task 3); keep R40 only if Task 1 did not ship.
-- [ ] **Step 3:** Changelog «Исправлено»/«Следующие шаги» reflects the shipped tasks.
-- [ ] **Step 4: Commit** `docs: record the functional debt wave`.
+- [x] **Step 1: Fix the round-trip** (Task 6a, `526d284`): parse the app's zone-less export as
+  UTC; keep the format, the 19 headers and the RU/EN aliases; the red test covers the UTC
+  round-trip, a legacy row and explicit `Z`/`+03:00` values.
+- [x] **Step 2:** Changelog «Исправлено»/«Отложено» and §5 of the rubric reflect the shipped
+  wave (Task 6b).
+- [x] **Step 3:** D6 rewritten: the format stays frozen, the interpretation is corrected.
+- [x] **Step 4: Commit** `docs: record the functional debt wave` (Task 6b).
 
 ---
 
