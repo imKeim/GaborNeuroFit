@@ -2,8 +2,8 @@
  * @file styles-gate.mjs
  * @description Runs the computed-style gate as one command: capture the requested
  * states into a throwaway directory, diff them against the committed baseline with
- * `styles-diff.mjs`, and — only when that diff fails — capture once more and let
- * the second run decide.
+ * `styles-diff.mjs`, and — only when that diff fails — recapture *the failing states
+ * alone* and let the retry decide. Two retries by default.
  *
  * Why the retry exists: one independent capture of `awaiting` differed from the
  * baseline by 18 lines, every one of them exactly one LayoutUnit (1/64 px) on text
@@ -12,9 +12,15 @@
  * change, and a false red in a token batch would send the implementer chasing a
  * ghost. The retry absorbs exactly that case.
  *
+ * Why the retry is state-scoped: capturing all 16 states costs minutes, and the
+ * jitter hits one state per capture. The diff summary already names the states that
+ * differed (`<state>: <count>`), so the retry recaptures only those into a fresh
+ * scratch directory and diffs each with `--only`. A clean scoped retry keeps the
+ * first, flaky directory for forensics; a retry that still differs keeps both.
+ *
  * What the retry does **not** do: it does not loosen the comparison. The diff is
  * still `styles-diff.mjs`, exact, no tolerance and no property whitelist; a real
- * style change fails both captures and exits 1. A capture error (missing selector,
+ * style change fails every attempt and exits 1. A capture error (missing selector,
  * browser failure) exits 2 and is never retried into a pass.
  *
  * Run:
@@ -23,8 +29,8 @@
  *   node scripts/audit/skin/styles-gate.mjs --no-retry            # exact single pass
  *   node scripts/audit/skin/styles-gate.mjs --ref <dir> --states idle
  *
- * Exit codes: 0 clean (possibly after a clean retry), 1 the deciding diff failed,
- * 2 harness error. `capture.mjs` and `styles-diff.mjs` are spawned unchanged.
+ * Exit codes: 0 clean (possibly after a clean scoped retry), 1 the deciding diff
+ * failed, 2 harness error. `capture.mjs` and `styles-diff.mjs` are spawned unchanged.
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -42,6 +48,8 @@ export const EXIT = Object.freeze({ clean: 0, diff: 1, error: 2 });
 
 const DEFAULT_URL = 'http://127.0.0.1:5199/';
 const DEFAULT_REF = path.join('docs', 'research', 'skin', 'css-ref');
+/** Two retries: the observed jitter occasionally needs a second scoped recapture. */
+export const DEFAULT_RETRIES = 2;
 const SCRATCH_PREFIX = 'gnf-styles-gate-';
 /** Detail lines of the first, discarded capture repeated in the warning. */
 const WARNING_DETAILS = 3;
@@ -52,8 +60,13 @@ const USAGE = [
     '       [--states all|idle,stats] [--retries <n>] [--no-retry]',
 ].join('\n');
 
-function parseArgs(argv) {
-    const parsed = { url: DEFAULT_URL, ref: DEFAULT_REF, states: 'all', retries: 1 };
+/**
+ * @description Argument parser, exported so the tests can pin the defaults. A
+ * failed diff recaptures only the states that differed; `--retries` caps how many
+ * such scoped recaptures happen (0 with `--no-retry`).
+ */
+export function parseArgs(argv) {
+    const parsed = { url: DEFAULT_URL, ref: DEFAULT_REF, states: 'all', retries: DEFAULT_RETRIES };
     for (let index = 0; index < argv.length; index++) {
         const flag = argv[index];
         if (flag === '--url' || flag === '--ref' || flag === '--states' || flag === '--retries') {
@@ -95,8 +108,8 @@ export function resolveStateNames(requested) {
  *
  * - first attempt clean          → 0, no warning;
  * - a later attempt clean        → 0, with a warning (the retry decides);
- * - every attempt failing        → 1 (a real change fails both runs);
- * - any capture/harness error    → 2, even when a later run would have passed.
+ * - every attempt failing        → 1 (a real change fails every run);
+ * - any capture/harness error    → 2, wherever it appears in the list.
  *
  * An error is terminal: it is never retried into a pass, and the caller stops
  * attempting as soon as it sees one.
@@ -105,19 +118,20 @@ export function decideGate(outcomes) {
     if (!Array.isArray(outcomes) || outcomes.length === 0) {
         throw new TypeError('decideGate needs at least one outcome');
     }
-    for (const [index, outcome] of outcomes.entries()) {
-        if (outcome === 'error') {
-            return { code: EXIT.error, warning: false, deciding: index, reason: 'harness error' };
-        }
-        if (outcome === 'pass') {
-            return {
-                code: EXIT.clean,
-                warning: index > 0,
-                deciding: index,
-                reason: index > 0 ? 'retry clean' : 'clean',
-            };
-        }
-        if (outcome !== 'fail') throw new TypeError(`unknown outcome: ${outcome}`);
+    for (const outcome of outcomes) {
+        if (!['pass', 'fail', 'error'].includes(outcome)) throw new TypeError(`unknown outcome: ${outcome}`);
+    }
+    if (outcomes.includes('error')) {
+        return { code: EXIT.error, warning: false, deciding: outcomes.indexOf('error'), reason: 'harness error' };
+    }
+    const passIndex = outcomes.indexOf('pass');
+    if (passIndex >= 0) {
+        return {
+            code: EXIT.clean,
+            warning: passIndex > 0,
+            deciding: passIndex,
+            reason: passIndex > 0 ? 'retry clean' : 'clean',
+        };
     }
     return { code: EXIT.diff, warning: false, deciding: outcomes.length - 1, reason: 'every attempt differed' };
 }
@@ -145,6 +159,33 @@ export function summariseDiff(stdout) {
 }
 
 /**
+ * @description State names from a failed diff summary, in the order the summary
+ * printed them. `info: 18` and `confirm: 3` become `['info', 'confirm']`; a clean
+ * summary yields an empty list. These names scope the retry: nothing else is
+ * recaptured.
+ */
+export function failingStates(stdout) {
+    return summariseDiff(stdout).counts.map((line) => line.slice(0, line.indexOf(': ')));
+}
+
+/**
+ * @description Folds the per-state results of one capture into the attempt outcome
+ * the decision table consumes: an error anywhere wins over a difference, and a
+ * difference anywhere wins over a pass. A scoped retry is clean only when every
+ * state it recaptured matches.
+ */
+export function aggregateStateOutcomes(outcomes) {
+    if (!Array.isArray(outcomes) || outcomes.length === 0) {
+        throw new TypeError('aggregateStateOutcomes needs at least one outcome');
+    }
+    for (const outcome of outcomes) {
+        if (!['pass', 'fail', 'error'].includes(outcome)) throw new TypeError(`unknown outcome: ${outcome}`);
+    }
+    if (outcomes.includes('error')) return 'error';
+    return outcomes.includes('fail') ? 'fail' : 'pass';
+}
+
+/**
  * @description A state whose capture wrote `{ error }` is a harness error (a
  * missing selector, a font that never settled), not a style difference: it must
  * exit 2 and must not be papered over by a retry.
@@ -167,10 +208,10 @@ function findCaptureErrors(dir, stateNames) {
     return problems;
 }
 
-function runCapture(url, outDir, states) {
+function runCapture(url, outDir, stateNames) {
     const result = spawnSync(
         process.execPath,
-        [CAPTURE_SCRIPT, '--url', url, '--out', outDir, '--states', states],
+        [CAPTURE_SCRIPT, '--url', url, '--out', outDir, '--states', stateNames.join(',')],
         { stdio: 'inherit' },
     );
     if (result.error) return `capture could not start: ${result.error.message}`;
@@ -178,14 +219,22 @@ function runCapture(url, outDir, states) {
     return null;
 }
 
+/** @description `styles-diff.mjs` exit code → outcome word. */
+function diffOutcome(status) {
+    if (status === 0) return 'pass';
+    if (status === 2) return 'error';
+    return 'fail';
+}
+
 /**
  * @description Runs the unchanged `styles-diff.mjs` once per requested state with
  * `--only`, so `--states idle` really compares only `idle` instead of inheriting
- * "missing state" rows for the fourteen baselines it did not capture.
+ * "missing state" rows for the fourteen baselines it did not capture. Returns the
+ * per-state outcomes and their aggregate.
  */
 function runDiff(refDir, curDir, stateNames) {
     const blocks = [];
-    let status = 0;
+    const outcomes = [];
     for (const state of stateNames) {
         const result = spawnSync(
             process.execPath,
@@ -200,45 +249,51 @@ function runDiff(refDir, curDir, stateNames) {
             .join('\n')
             .trim();
         if (body) blocks.push(body);
-        if (result.status === 2) status = 2;
-        else if (result.status !== 0 && status === 0) status = 1;
+        outcomes.push(diffOutcome(result.status));
     }
-    return { status, output: blocks.join('\n') };
+    return { outcome: aggregateStateOutcomes(outcomes), output: blocks.join('\n') };
 }
 
-/** @description One capture + diff attempt in a fresh scratch directory. */
-function runAttempt({ url, refDir, states, stateNames }) {
+/**
+ * @description One capture + diff attempt in a fresh scratch directory, over
+ * `stateNames` only. The first attempt passes every requested state; a retry
+ * passes just the states the previous diff named.
+ */
+function runAttempt({ url, refDir, stateNames }) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), SCRATCH_PREFIX));
     console.log(`[styles-gate] capture ${stateNames.length} state(s) into ${dir}`);
-    const captureError = runCapture(url, dir, states);
-    if (captureError) return { dir, outcome: 'error', detail: captureError, output: '' };
+    const captureError = runCapture(url, dir, stateNames);
+    if (captureError) return { dir, states: stateNames, outcome: 'error', detail: captureError, output: '' };
 
     const captureProblems = findCaptureErrors(dir, stateNames);
     if (captureProblems.length > 0) {
-        return { dir, outcome: 'error', detail: captureProblems.join('; '), output: '' };
+        return { dir, states: stateNames, outcome: 'error', detail: captureProblems.join('; '), output: '' };
     }
 
     const diff = runDiff(refDir, dir, stateNames);
-    if (diff.status === 2) {
-        return { dir, outcome: 'error', detail: 'the computed-style diff itself failed', output: diff.output };
+    if (diff.outcome === 'error') {
+        return { dir, states: stateNames, outcome: 'error', detail: 'the computed-style diff itself failed', output: diff.output };
     }
-    return { dir, outcome: diff.status === 0 ? 'pass' : 'fail', detail: '', output: diff.output };
+    return { dir, states: stateNames, outcome: diff.outcome, detail: '', output: diff.output };
 }
 
 function printFlakeWarning(firstRun) {
     const { counts, details } = summariseDiff(firstRun.output);
-    console.log('[styles-gate] WARNING: the first capture differed from the reference; the retry was clean.');
+    const flaked = failingStates(firstRun.output);
+    const flakedLabel = flaked.length > 0 ? flaked.join(', ') : 'differing states';
+    console.log(`[styles-gate] WARNING: the first capture differed from the reference (${flakedLabel}); a state-scoped retry was clean.`);
     console.log(`[styles-gate] first capture: ${counts.length > 0 ? counts.join(', ') : 'differences reported'}`);
     for (const line of details.slice(0, WARNING_DETAILS)) console.log(`[styles-gate]   ${line}`);
     if (details.length > WARNING_DETAILS) {
         console.log(`[styles-gate]   … ${details.length - WARNING_DETAILS} more not shown`);
     }
     console.log('[styles-gate] this was harness noise, not a CSS change: the diff itself is exact. Exit 0.');
+    console.log(`[styles-gate] the flaky capture is kept for forensics: ${firstRun.dir}`);
 }
 
 function printKeptScratch(runs) {
     console.log('[styles-gate] scratch directories kept for inspection:');
-    for (const run of runs) console.log(`[styles-gate]   ${run.dir}`);
+    for (const run of runs) console.log(`[styles-gate]   ${run.dir} (${run.states.join(', ')})`);
 }
 
 function main() {
@@ -274,20 +329,30 @@ function main() {
 
     const attempts = 1 + args.retries;
     const runs = [];
+    let captureNames = stateNames;
     for (let index = 0; index < attempts; index++) {
-        if (index > 0) console.log(`[styles-gate] retry ${index}/${args.retries}: recapturing after a failed diff`);
-        const run = runAttempt({ url: args.url, refDir, states: args.states, stateNames });
+        if (index > 0) {
+            console.log(`[styles-gate] retry ${index}/${args.retries}: recapturing only ${captureNames.join(', ')}`);
+        }
+        const run = runAttempt({ url: args.url, refDir, stateNames: captureNames });
         runs.push(run);
         if (run.outcome !== 'fail') break;
-        if (index + 1 < attempts) console.log('[styles-gate] first capture differed; the retry decides.');
+        if (index + 1 >= attempts) break;
+        const flaked = failingStates(run.output);
+        if (flaked.length > 0) captureNames = flaked;
+        console.log(`[styles-gate] ${flaked.length > 0 ? flaked.join(', ') : 'the capture'} differed; the scoped retry decides.`);
     }
 
     const decision = decideGate(runs.map((run) => run.outcome));
 
     if (decision.code === EXIT.clean) {
-        if (decision.warning) printFlakeWarning(runs[0]);
-        else console.log(`[styles-gate] clean: ${stateNames.length} state(s) match ${refDir}`);
-        for (const run of runs) fs.rmSync(run.dir, { recursive: true, force: true });
+        if (decision.warning) {
+            printFlakeWarning(runs[0]);
+            for (const run of runs.slice(1)) fs.rmSync(run.dir, { recursive: true, force: true });
+        } else {
+            console.log(`[styles-gate] clean: ${stateNames.length} state(s) match ${refDir}`);
+            for (const run of runs) fs.rmSync(run.dir, { recursive: true, force: true });
+        }
         process.exitCode = EXIT.clean;
         return;
     }
