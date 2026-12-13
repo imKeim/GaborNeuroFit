@@ -66,8 +66,6 @@ export interface SessionFacade {
     /** Closes the open dialog and hands `value` to the pending confirmation. */
     resolveDialog(value: boolean): void;
     hintKey: Ref<string | null>;
-    /** Action hint (`main:src/ui/hint.ts → triggerTemporaryHint`). */
-    showHint(key: string): void;
     /** Pointer / keyboard hover hint; `null` starts the 100 ms retreat. */
     hoverHint(key: string | null, immediate?: boolean): void;
     /** Anti-cheat warning of the synoptophore (`#score-text`), null when idle. */
@@ -147,7 +145,7 @@ function createFacade(): SessionFacade {
     const gate = computed(() => sessionGate({ completed: completed.value, paused: paused.value }));
     // --- Hint presentation ---
     const hintPresenter = createHintPresenter(browserClock);
-    const { hintKey, warning, feedback, showHint, hoverHint } = hintPresenter;
+    const { hintKey, warning, feedback, hoverHint } = hintPresenter;
     const completionReason = ref<'limit' | 'mastered' | 'timer' | null>(null);
     const fusionTest = ref(false);
     let wasPausedBeforeFusion = false;
@@ -582,7 +580,7 @@ function createFacade(): SessionFacade {
 
     /**
      * The mechanics are forwarded member by member so the facade keeps its flat
-     * 37-key shape. `toggleMute` is the one action that takes the root's write path
+     * 36-key shape. `toggleMute` is the one action that takes the root's write path
      * as an argument; everything else is called as is.
      */
     const {
@@ -610,7 +608,6 @@ function createFacade(): SessionFacade {
         askConfirm,
         resolveDialog,
         hintKey,
-        showHint,
         hoverHint,
         warning,
         feedback,
