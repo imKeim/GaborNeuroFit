@@ -70,6 +70,64 @@ test.describe('reactive shell: stereopsis and vergence', () => {
         expect(errors).toEqual([]);
     });
 
+    test('keeps the resting stereogram visible between manual trials', async ({ page }) => {
+        const errors: string[] = [];
+        page.on('pageerror', (error) => errors.push(error.message));
+
+        // Auto-advance off is what leaves the block in `idle` between answers: the
+        // trial is over, the patient is asked to start the next one by hand.
+        await page.addInitScript(() => {
+            localStorage.setItem('gnf.settings.v2', JSON.stringify({ version: 2, rds: { autoAdvance: false } }));
+        });
+
+        await page.goto('/?mode=rds');
+
+        // Nothing has been answered yet, so the shutter is still up.
+        await expect(container(page)).toHaveAttribute('data-curtain-active', 'true');
+
+        await clickStart(page);
+        await expect(container(page)).toHaveAttribute('data-cross-state', 'white-halo', { timeout: 3000 });
+        expect(await paintedPixels(page)).toBeGreaterThan(10000);
+
+        await page.click('#btn-left');
+        // The button only offers the next stereogram once the 300 ms feedback has
+        // elapsed and the machine has returned to idle.
+        await expect(start(page)).toHaveText(/Next Stereogram/, { timeout: 6000 });
+
+        // The inter-trial resting frame is the static dot field, not the grey shutter.
+        await expect(container(page)).toHaveAttribute('data-curtain-active', 'false', { timeout: 2000 });
+        expect(await paintedPixels(page)).toBeGreaterThan(10000);
+
+        // One static frame, no hidden RAF loop behind the resting field.
+        const snapshot = (): Promise<string> =>
+            page.evaluate(() => (document.getElementById('overlayCanvas') as HTMLCanvasElement).toDataURL());
+        const first = await snapshot();
+        await page.waitForTimeout(300);
+        expect(await snapshot()).toBe(first);
+
+        expect(errors).toEqual([]);
+    });
+
+    test('still covers the arena when the block completes', async ({ page }) => {
+        // A one-trial block must end exactly as before: the dot field is replaced by
+        // the shutter because the session is over, not resting.
+        await page.addInitScript(() => {
+            localStorage.setItem(
+                'gnf.settings.v2',
+                JSON.stringify({ version: 2, rds: { autoAdvance: false, sessionLimit: 1 } })
+            );
+        });
+
+        await page.goto('/?mode=rds');
+
+        await clickStart(page);
+        await expect(container(page)).toHaveAttribute('data-cross-state', 'white-halo', { timeout: 3000 });
+        await page.click('#btn-left');
+
+        await expect(start(page)).toHaveText(/Reset Session/, { timeout: 6000 });
+        await expect(container(page)).toHaveAttribute('data-curtain-active', 'true');
+    });
+
     test('paints vergence targets, refuses a center lock and finishes with a slip', async ({ page }) => {
         const errors: string[] = [];
         page.on('pageerror', (error) => errors.push(error.message));

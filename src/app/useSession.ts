@@ -26,6 +26,7 @@ import { normalizeSettings } from '../core/settings/normalize';
 import { restorePreset, restorePresetForMode } from '../core/settings/presets';
 import { sessionGate } from '../core/session/session-gate';
 import { createArenaRenderer, type ArenaElements } from './session/arena';
+import { shouldShowCurtain } from './arena-curtain';
 import { createDialogService, type DialogModel } from './session/dialogs';
 import { createHintPresenter } from './session/hints';
 import { createSessionJournal } from './session/journal';
@@ -262,10 +263,19 @@ function createFacade(): SessionFacade {
     });
 
     const snapshot = computed<SessionSnapshot>(() => {
+        // Same per-mode total the HUD reads; the curtain policy only consults it in
+        // RDS, where it tells an untouched block from a resting one.
+        const sessionTotal = mode.value === 'rds' ? rdsTotal.value : mode.value === 'gabor' ? gaborTotal.value : 0;
         const base = {
             gate: gate.value,
             paused: paused.value,
-            curtainActive: !fusionTest.value && (gate.value === 'completed' || activePhase.value === 'idle' || activePhase.value === 'completed'),
+            curtainActive: shouldShowCurtain({
+                mode: mode.value,
+                phase: activePhase.value,
+                gate: gate.value,
+                fusionTest: fusionTest.value,
+                total: sessionTotal,
+            }),
             sessionCompleted: completed.value,
             fusionTestActive: fusionTest.value,
         };
