@@ -46,6 +46,25 @@ describe('HUD primary button', () => {
         expect(buildHudModel({ ...base, phase: 'awaiting', staticStimulus: true }).primary.disabled).toBe(true);
     });
 
+    it('names the running flash in every active flash phase', () => {
+        for (const phase of ['cueing', 'exposing', 'feedback', 'advancing'] as const) {
+            expect(buildHudModel({ ...base, phase }).primary).toMatchObject({
+                labelKey: HUD_LABELS.flashRunningBtn,
+                disabled: true,
+            });
+        }
+    });
+
+    it('does not claim progress for a paused flash', () => {
+        const paused = { ...base.session, gate: 'paused' as const, total: 2 };
+        expect(buildHudModel({ ...base, phase: 'advancing', session: paused }).primary.labelKey).toBe(
+            HUD_LABELS.nextFlash
+        );
+        expect(buildHudModel({ ...base, phase: 'awaiting', session: paused }).primary.labelKey).toBe(
+            HUD_LABELS.reflash
+        );
+    });
+
     it('shows Reset Session and enables it when the session is completed', () => {
         const model = buildHudModel({
             ...base,

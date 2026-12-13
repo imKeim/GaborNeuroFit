@@ -7,6 +7,7 @@
 export const HUD_LABELS = {
     startFlash: 'startBtn',
     nextFlash: 'nextBtn',
+    flashRunningBtn: 'flashRunningBtn',
     reflash: 'reflashBtn',
     resetSession: 'btnResetSession',
     startStereogram: 'rdsStartBtn',

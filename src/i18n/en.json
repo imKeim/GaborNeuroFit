@@ -21,6 +21,7 @@
   "csvHeaders": "Date,Mode,Lazy Eye Side,Score/Total,Accuracy %,Gabor Stage,Contrast Threshold %,Contrast Balancer %,10Hz Flicker,Visual Crowding,Peripheral Shift,Permanent Cross,Synop Deviation X (px),Synop Deviation Y (px),Synop Start Distance (px),Outcome,RDS Dot Size (px),RDS Dot Density %,RDS Disparity Threshold (px)",
   "defaultPatientName": "Default Patient",
   "descModeExplanation": "Preset guidelines: Select an active protocol as a starting template. Modify any checkbox below to seamlessly transition into 'Custom' configuration mode.",
+  "flashRunningBtn": "Flash in Progress",
   "gaborLeaderboardDetails": "Exposure: {speed} {'|'} Strong Eye Contrast: {balance}",
   "gaborLeaderboardStats": "Score: <strong>{score}/{total}</strong> {'|'} Stage: {level} {'|'} Contrast: {contrast}% {'|'} Eye: {eye}",
   "helpAnaglyph": "🏥 <strong>Purpose:</strong> Splits color channels for dichoptic training, routing separate imagery to each eye simultaneously.<br>🎮 <strong>Difficulty:</strong> Requires Red-Cyan 3D glasses and balanced calibration.<br>🧭 <strong>Recommendation:</strong> Core protocol for active binocular suppression training.",
