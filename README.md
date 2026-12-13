@@ -82,7 +82,7 @@ Flickering the stimulus at 10 Hz (Alpha frequency) forces your visual cortex int
 
 Amblyopia and Strabismus (misaligned eyes) are deeply connected. If your extraocular muscles cannot physically align your eyes, the brain will suppress the lazy eye to avoid double vision (diplopia). The digital Synoptophore bridges this gap by mimicking clinical orthoptic devices. You manually shift the targets to match your exact subjective squint angle (sensory fusion) to calm spasmed muscles. Once locked, the software slowly pulls the targets back to the geometric center (0,0), forcing the extraocular muscles to contract, expanding your vergence reserves and correcting the eye drift.
 
-### Why Random Dot Stereograms? (🧊)
+### Why Random Dot Stereograms? (🌫️)
 
 Without Red-Cyan 3D glasses, a stereogram is 100% flat monochrome noise. Dynamic Random Dot Stereograms (DRDS) shuffle this noise at 18Hz (boiling static), which physically blocks monocular "cheating" through blinking or tracking borders. This forces the binocular disparity neurons in the secondary visual cortex ($V2$) to compute depth. Pushing this disparity threshold down to the absolute 1-pixel limit (approx. 20 arcseconds of stereopsis) permanently secures stereoscopic depth perception and locks in binocularity.
 
@@ -97,7 +97,7 @@ GaborNeuroFit features 8 scientifically structured active protocols and training
 *   🎯 **Parafoveal Capture (3D)**: The target Gabor jumps to the periphery, forcing your lazy eye to coordinate spatial attention and fast localization.
 *   ⚙️ **Custom Configuration**: Unlocks all individual toggles for clinicians to design custom training routines.
 *   🧲 **Synoptophore (3D Vergence)**: A specialized orthoptic simulator targeting strabismus. You manually align targets, then the software slowly pulls them to center to train ocular muscles.
-*   🧊 **Stereogram (3D RDS)**: Both eyes open with Red-Cyan glasses. A hidden 3D relief emerges from boiling noise, training depth processing from 8px down to 1px with option for floating pursuit movement.
+*   🌫️ **Stereogram (3D RDS)**: Both eyes open with Red-Cyan glasses. A hidden 3D relief emerges from boiling noise, training depth processing from 8px down to 1px with option for floating pursuit movement.
 
 ## 🏃‍♂️ How to Train Correctly
 
@@ -127,7 +127,7 @@ Yes! Perceptual learning operates at the absolute threshold. Trust the adaptive 
 2. Click **"LOCK FUSION"**. The software will now slowly pull the ring back to the center (0,0).
 3. Do not let the dot slip out! If it does, press **"SLIPPED / RESET"** and try again.
 
-### 🧊 "How do I use the Stereogram (RDS) Mode?"
+### 🌫️ "How do I use the Stereogram (RDS) Mode?"
 
 1. **Prepare your hardware:** Wear calibrated Red-Cyan 3D glasses. Ensure the red lens matches the eye configured in your settings (Default: Red filter on the Left eye).
 2. **Bypass Suppression (Crucial):** Before starting, open Settings, click **"L/R Alignment Test"**, and look at the "L" and "R" letters. Use the **W/S keys** (or vertical swipes) to dim the strong eye's contrast until both letters are equally bright. This unblocks the amblyopic eye's pathway. Close the test.
