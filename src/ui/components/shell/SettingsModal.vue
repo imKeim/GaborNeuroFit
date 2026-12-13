@@ -218,7 +218,7 @@ onBeforeUnmount(() => {
                         <span class="tab-btn-text" data-i18n="tabSynop">{{ t('tabSynop') }}</span>
                     </button>
                     <button type="button" id="settings-tab-rds" class="tab-btn" :class="{ active: mode === 'rds' }" @click="session.setMode('rds')">
-                        <span class="tab-btn-icon">🧊</span>
+                        <span class="tab-btn-icon">🌫️</span>
                         <span class="tab-btn-text" data-i18n="tabRDS">{{ t('tabRDS') }}</span>
                     </button>
                 </nav>
