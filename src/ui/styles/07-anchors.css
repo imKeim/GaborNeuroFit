@@ -56,7 +56,9 @@
     height: 0.66em;
     display: block;
     pointer-events: none;
-    transition: font-size 0.2s ease, opacity 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+    /* Hidden states delay the visibility flip so the 150 ms opacity fade is seen. */
+    --cross-visibility-delay: 0s;
+    transition: font-size 0.2s ease, opacity 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease, visibility 0s linear var(--cross-visibility-delay);
     background-color: var(--color-neutral-a66);
     border-radius: 50%;
     box-shadow: 0 0 0.33em 0.2em var(--color-neutral-a65);
@@ -93,6 +95,7 @@
 }
 
 #container[data-cross-state="hidden"] #cross {
+    --cross-visibility-delay: 0.15s;
     opacity: 0;
     visibility: hidden;
 }
@@ -107,6 +110,7 @@
 }
 
 #container[data-cross-state="visible"] #cross {
+    --cross-visibility-delay: 0s;
     opacity: 1;
     visibility: visible;
 }

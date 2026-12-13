@@ -13,9 +13,14 @@
 #container {
     position: relative;
 
-    /* Dynamic auto-scaling square layout driven by fluid viewport height constraints */
+    /*
+     * Only `width` is definite: `height: auto` lets the aspect-ratio derive it.
+     * Both dimensions must never be definite at the same time — the aspect-ratio
+     * is ignored then and the field takes the aspect of the workspace, which
+     * stretches the square bitmaps into ellipses.
+     */
     width: 100%;
-    height: 100%;
+    height: auto;
     max-width: min(420px, 100% - 24px, 100dvh - 420px);
     max-height: min(420px, 100% - 24px, 100dvh - 420px);
     aspect-ratio: 1 / 1;

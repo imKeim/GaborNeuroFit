@@ -22,6 +22,7 @@ vi.mock('../engine/audio', () => ({
     playSilverAward: vi.fn(),
     playReset: vi.fn(),
     playUiClick: vi.fn(),
+    playSaved: vi.fn(),
 }));
 
 const settingsWith = (patch: (settings: SettingsV2) => SettingsV2): (() => SettingsV2) => {
@@ -39,16 +40,27 @@ describe('audio adapter', () => {
         expect(audioEngine.playCue).toHaveBeenCalledWith(true);
     });
 
-    it('routes success with pan and mono preference', () => {
+    it('routes success with pan, mono preference and the pan destination', () => {
         createAudioAdapter(settingsWith((s) => ({ ...s, system: { ...s.system, monoAudio: true } }))).play('success', {
             pan: -0.4,
+            panTo: 0,
         });
-        expect(audioEngine.playSuccess).toHaveBeenCalledWith(false, -0.4, true);
+        expect(audioEngine.playSuccess).toHaveBeenCalledWith(false, -0.4, true, 0);
+    });
+
+    it('sweeps the success chime to the centre when asked', () => {
+        createAudioAdapter(settingsWith((s) => s)).play('success', { pan: 0.4, panTo: 0 });
+        expect(audioEngine.playSuccess).toHaveBeenCalledWith(false, 0.4, false, 0);
     });
 
     it('keeps the UI click audible regardless of mute', () => {
         createAudioAdapter(settingsWith((s) => ({ ...s, system: { ...s.system, muted: true } }))).play('uiClick');
         expect(audioEngine.playUiClick).toHaveBeenCalled();
+    });
+
+    it('routes the saved confirmation', () => {
+        createAudioAdapter(settingsWith((s) => s)).play('saved');
+        expect(audioEngine.playSaved).toHaveBeenCalledTimes(1);
     });
 
     it('maps every award cue', () => {

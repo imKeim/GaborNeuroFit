@@ -18,6 +18,7 @@ import {
     playSilverAward,
     playReset,
     playUiClick,
+    playSaved,
 } from '../engine/audio';
 import type { AudioCueName, AudioOptions, AudioPort } from '../ports/audio.port';
 import type { SettingsV2 } from '../core/settings/schema';
@@ -31,7 +32,7 @@ export function createAudioAdapter(settings: () => SettingsV2): AudioPort {
                     playCue(muted);
                     break;
                 case 'success':
-                    playSuccess(muted, options.pan ?? 0, monoAudio);
+                    playSuccess(muted, options.pan ?? 0, monoAudio, options.panTo ?? options.pan ?? 0);
                     break;
                 case 'error':
                     playError(muted);
@@ -56,6 +57,9 @@ export function createAudioAdapter(settings: () => SettingsV2): AudioPort {
                     break;
                 case 'uiClick':
                     playUiClick();
+                    break;
+                case 'saved':
+                    playSaved();
                     break;
             }
         },

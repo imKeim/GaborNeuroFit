@@ -195,8 +195,16 @@ export function playSlip(isMuted: boolean): void {
  * 
  * @param {boolean} isMuted - Global sound suppression flag.
  * @param {number} panValue - Spatial audio pan setting [-1.0 to 1.0].
+ * @param {boolean} isMono - Ignores panning entirely.
+ * @param {number} endPanValue - Where the pan settles by the end of the chime; the
+ *   RDS answer uses it to sweep the reward from the cube's side into the centre.
  */
-export function playSuccess(isMuted: boolean, panValue: number = 0.0, isMono: boolean = false): void {
+export function playSuccess(
+    isMuted: boolean,
+    panValue: number = 0.0,
+    isMono: boolean = false,
+    endPanValue: number = panValue
+): void {
     if (isMuted) return;
     try {
         initAudio();
@@ -204,12 +212,18 @@ export function playSuccess(isMuted: boolean, panValue: number = 0.0, isMono: bo
         const now = audioCtx.currentTime + 0.015;
 
         const actualPan = isMono ? 0.0 : panValue;
+        const actualEnd = isMono ? 0.0 : endPanValue;
 
         // Create StereoPannerNode if supported by browser to enable spatial sound rewards
         let destination: AudioNode = audioCtx.destination;
-        if (audioCtx.createStereoPanner && actualPan !== 0.0) {
+        if (audioCtx.createStereoPanner && (actualPan !== 0.0 || actualEnd !== 0.0)) {
             const panner = audioCtx.createStereoPanner();
             panner.pan.setValueAtTime(actualPan, now);
+            if (actualEnd !== actualPan) {
+                // A smooth sweep reads as the reward converging on the centre, with no
+                // fixed direction left over from the stimulus side.
+                panner.pan.linearRampToValueAtTime(actualEnd, now + 0.4);
+            }
             panner.connect(audioCtx.destination);
             destination = panner;
         }
@@ -521,7 +535,9 @@ export function playGoldAward(isMuted: boolean): void {
 
 /**
  * @description Procedural synthesis of a crisp, short UI feedback "tick".
- * Used for systemic confirmations like Pause and Mute.
+ * Used for systemic confirmations like Pause and Mute. The top of the sweep stays
+ * below the old 1200 Hz so it reads clearly without a piercing edge when the same
+ * confirmation fires on many controls in a row.
  */
 export function playUiClick(): void {
     try {
@@ -536,8 +552,8 @@ export function playUiClick(): void {
 
         osc.type = 'sine';
         // Fast descending frequency for a "percussive" feel
-        osc.frequency.setValueAtTime(1200, now);
-        osc.frequency.exponentialRampToValueAtTime(400, now + 0.04);
+        osc.frequency.setValueAtTime(900, now);
+        osc.frequency.exponentialRampToValueAtTime(350, now + 0.04);
 
         gain.gain.setValueAtTime(0, now);
         gain.gain.linearRampToValueAtTime(0.1, now + 0.005);
@@ -550,5 +566,40 @@ export function playUiClick(): void {
         osc.stop(now + 0.04);
     } catch (e) {
         // Silent fallback
+    }
+}
+
+/**
+ * @description Two-note "saved" confirmation for the green export action.
+ * UI feedback follows the same rule as the tick: it stays audible regardless of the
+ * clinical mute flag, because it confirms the control, not the stimulus.
+ */
+export function playSaved(): void {
+    try {
+        initAudio();
+        const ctx = audioCtx;
+        if (!ctx) return;
+        const now = ctx.currentTime + 0.015;
+
+        [880, 1174.66].forEach((frequency, index) => {
+            const start = now + index * 0.07;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(frequency, start);
+
+            gain.gain.setValueAtTime(0, start);
+            gain.gain.linearRampToValueAtTime(0.07, start + 0.005);
+            gain.gain.exponentialRampToValueAtTime(0.001, start + 0.16);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+
+            osc.start(start);
+            osc.stop(start + 0.16);
+        });
+    } catch (e) {
+        console.warn("Saved confirmation synthesis bypassed:", e);
     }
 }

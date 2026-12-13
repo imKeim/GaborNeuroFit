@@ -24,6 +24,7 @@ vi.mock('../engine/audio', () => ({
     playSilverAward: vi.fn(),
     playReset: vi.fn(),
     playUiClick: vi.fn(),
+    playSaved: vi.fn(),
 }));
 
 const localStorageMock = (() => {

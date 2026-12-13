@@ -151,6 +151,13 @@ test.describe('reactive shell: the r key resets the deviation', () => {
         await page.locator('#btn-start').click({ force: true });
         await expect(page.locator('#btn-start')).toHaveText(/Re-Flash/, { timeout: 3000 });
 
+        // The cross sits above the canvas inside the element screenshot and starts its
+        // 150 ms fade exactly at `awaiting`. Let it settle, otherwise the comparison
+        // would race the fade instead of testing the stimulus frame.
+        await expect
+            .poll(() => page.evaluate(() => getComputedStyle(document.getElementById('cross')!).opacity))
+            .toBe('0');
+
         const before = await page.locator('#overlayCanvas').screenshot();
         await page.keyboard.press('r');
         await page.waitForTimeout(250);

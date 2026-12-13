@@ -62,6 +62,24 @@ function generateNoiseMatrix(cols: number, rows: number, density: number): numbe
 }
 
 /**
+ * @description Opacity of the post-answer melt at a normalised radius of the shape.
+ *
+ * The melt front walks from the square's outer edge (radius 1) to its centre
+ * (radius 0) with a soft feather, so the coloured fringe erodes in place instead
+ * of sliding to one side. At `dissolve = 1` the whole shape has become the anchor
+ * noise, whatever the radius.
+ *
+ * @param {number} radius - 0 at the shape centre, 1 at its outer edge.
+ * @param {number} dissolve - 0 keeps the shape, 1 leaves plain noise.
+ */
+export function rdsDissolveOpacity(radius: number, dissolve: number): number {
+    const p = Math.max(0, Math.min(1, dissolve));
+    if (p <= 0) return 0;
+    const mixed = (p * 1.6 - (1 - radius)) / 0.4;
+    return Math.max(0, Math.min(1, mixed));
+}
+
+/**
  * @description Renders a complete, calibrated Random Dot Stereogram (RDS) onto the transparent overlay canvas.
  *
  * @clinical 
@@ -132,6 +150,13 @@ export function drawRandomDotStereogram(
     const maxY = centerY + halfSquare;
 
     const disparity = hideShape ? 0 : state.rdsDisparity;
+    const dissolve = hideShape ? 1 : Math.max(0, Math.min(1, state.rdsDissolve ?? 0));
+    // Split the disparity between the eyes instead of shifting only the left one:
+    // the fringe then converges on the shape's own centre as it melts, so the
+    // animation no longer reads as one fixed direction. The relative shift — the
+    // depth cue — stays exactly `disparity`.
+    const leftShift = Math.ceil(disparity / 2);
+    const rightShift = disparity - leftShift;
 
     for (let py = 0; py < 256; py++) {
         const gy = Math.min(rows - 1, Math.floor(py / dotSize));
@@ -142,15 +167,29 @@ export function drawRandomDotStereogram(
             const isInside = (gx >= minX && gx < maxX && gy >= minY && gy < maxY);
 
             let leftX = gx;
-            const rightX = gx; // Right eye acts as the static spatial anchor
+            let rightX = gx; // Right eye was the static anchor before the melt was split.
+            let melt = 0;
 
             if (isInside) {
                 // Toroidal wrapping prevents ghosting edges
-                leftX = (gx - disparity + cols) % cols;
+                leftX = (gx - leftShift + cols) % cols;
+                rightX = (gx + rightShift) % cols;
+                if (dissolve > 0) {
+                    const radius = Math.min(1, Math.max(Math.abs(gx - centerX), Math.abs(gy - centerY)) / halfSquare);
+                    melt = rdsDissolveOpacity(radius, dissolve);
+                }
             }
 
-            const leftDot = cachedNoiseGrid[gy][leftX];
-            const rightDot = cachedNoiseGrid[gy][rightX];
+            let leftDot = cachedNoiseGrid[gy][leftX];
+            let rightDot = cachedNoiseGrid[gy][rightX];
+
+            if (melt > 0) {
+                // Blend both eyes toward the anchor noise: the shape loses its
+                // coloured fringe without moving an inch.
+                const anchor = cachedNoiseGrid[gy][gx];
+                leftDot += (anchor - leftDot) * melt;
+                rightDot += (anchor - rightDot) * melt;
+            }
 
             const leftR = state.calibratorLeftR;
             const rightG = state.calibratorRightG;

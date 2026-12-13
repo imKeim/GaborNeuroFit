@@ -60,15 +60,78 @@ test.describe('panel hotkeys', () => {
         await isClosed(page, '#stats-modal');
     });
 
-    test('a hotkey does not open a second sheet over an open one', async ({ page }) => {
+    test('a panel key toggles its sheet and another key switches in place', async ({ page }) => {
         await page.goto('/');
+        await expect(page.locator('#container')).toHaveAttribute('data-paused', 'false');
 
         await page.keyboard.press('h');
         await isOpen(page, '#info-modal');
+        await expect(page.locator('#container')).toHaveAttribute('data-paused', 'true');
 
+        // A different panel key switches the sheet in place and keeps the sheet's pause.
+        await page.keyboard.press('c');
+        await isClosed(page, '#info-modal');
+        await isOpen(page, '#stats-modal');
+        await expect(page.locator('#container')).toHaveAttribute('data-paused', 'true');
+
+        // The same key again closes the sheet it opened and restores the run once.
         await page.keyboard.press('c');
         await isClosed(page, '#stats-modal');
+        await expect(page.locator('#container')).toHaveAttribute('data-paused', 'false');
+    });
+
+    test('switching sheets keeps a session that was already paused paused', async ({ page }) => {
+        await page.goto('/');
+
+        // The clinician pauses first, then opens the dashboard and switches sheets.
+        await page.keyboard.press('p');
+        await expect(page.locator('#container')).toHaveAttribute('data-paused', 'true');
+
+        await page.keyboard.press('h');
         await isOpen(page, '#info-modal');
+        await page.keyboard.press(',');
+        await isClosed(page, '#info-modal');
+        await isOpen(page, '#settings-modal');
+
+        // Closing the last sheet must not resume a run the pause had stopped.
+        await page.keyboard.press(',');
+        await isClosed(page, '#settings-modal');
+        await expect(page.locator('#container')).toHaveAttribute('data-paused', 'true');
+        await expect(page.locator('#pause-watermark')).toHaveClass(/active/);
+    });
+
+    test('closing a sheet restarts the running trial loop', async ({ page }) => {
+        // A sheet stops the arena RAF loop. Closing it used to resume the machine but
+        // not the loop, so the stereogram froze under a "trial is running" label.
+        await page.addInitScript(() => {
+            localStorage.setItem('gnf.settings.v2', JSON.stringify({ version: 2, rds: { autoAdvance: false } }));
+        });
+        await page.goto('/?mode=rds');
+
+        await page.locator('#btn-start').click({ force: true });
+        await expect(page.locator('#container')).toHaveAttribute('data-cross-state', 'white-halo', { timeout: 3000 });
+
+        const frame = (): Promise<string> =>
+            page.evaluate(() => (document.getElementById('overlayCanvas') as HTMLCanvasElement).toDataURL());
+
+        const boiling = async (): Promise<boolean> => {
+            const first = await frame();
+            await page.waitForTimeout(300);
+            return (await frame()) !== first;
+        };
+
+        expect(await boiling()).toBe(true);
+
+        await page.keyboard.press(',');
+        await isOpen(page, '#settings-modal');
+        expect(await boiling()).toBe(false);
+
+        await page.keyboard.press(',');
+        await isClosed(page, '#settings-modal');
+
+        await expect(page.locator('#container')).toHaveAttribute('data-paused', 'false');
+        await expect(page.locator('#btn-start')).toHaveText(/Stereogram in Progress/);
+        expect(await boiling()).toBe(true);
     });
 
     test('a blocked panel stays shut on the keyboard', async ({ page }) => {

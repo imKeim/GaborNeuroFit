@@ -151,7 +151,7 @@ const clickStart = (page: Page) => page.locator('#btn-start').click({ force: tru
 
 /** Dashboard fixtures boot in Russian; the HUD labels follow the dictionary. */
 const REFLASH = /Re-Flash|Повторить вспышку/;
-const NEXT_FLASH = /Next Flash|Далее вспышка/;
+const RUNNING_FLASH = /Flash in Progress|Идёт вспышка/;
 const totals = (value: number) => new RegExp(`Total: ${value}|Всего: ${value}\\b`);
 
 type ImportFile = string | { name: string; mimeType: string; buffer: Buffer };
@@ -538,7 +538,9 @@ test.describe('reactive shell: legacy patient dashboard', () => {
         await clickStart(page);
         await expect(page.locator('#btn-start')).toHaveText(REFLASH, { timeout: 4000 });
         await page.click('#btn-left');
-        await expect(page.locator('#btn-start')).toHaveText(NEXT_FLASH, { timeout: 3000 });
+        // The answer closed the trial: the auto-advance countdown names itself instead of
+        // offering the next flash while it is already queued.
+        await expect(page.locator('#btn-start')).toHaveText(RUNNING_FLASH, { timeout: 3000 });
 
         await expect(page.locator('#btn-start')).toHaveText(REFLASH, { timeout: 6000 });
         await page.click('#btn-left');

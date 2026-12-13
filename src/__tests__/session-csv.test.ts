@@ -219,7 +219,7 @@ describe('clinical session CSV: Mode vocabulary', () => {
         blitz: '⚡ Блиц',
         flicker: '🌀 3D Фликкер',
         custom: '⚙️ Ручной',
-        rds: '🧊 Стереограмма',
+        rds: '🌫️ Стереограмма',
         synoptophore: '🧲 Вергенция',
     };
 

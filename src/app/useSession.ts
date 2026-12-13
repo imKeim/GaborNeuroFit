@@ -26,6 +26,7 @@ import { normalizeSettings } from '../core/settings/normalize';
 import { restorePreset, restorePresetForMode } from '../core/settings/presets';
 import { sessionGate } from '../core/session/session-gate';
 import { createArenaRenderer, type ArenaElements } from './session/arena';
+import { shouldShowCurtain } from './arena-curtain';
 import { createDialogService, type DialogModel } from './session/dialogs';
 import { createHintPresenter } from './session/hints';
 import { createSessionJournal } from './session/journal';
@@ -90,6 +91,8 @@ export interface SessionFacade {
     resetTarget(): void;
     togglePause(): void;
     toggleMute(): void;
+    /** Short confirmation for dashboard actions; UI feedback, not clinical audio. */
+    uiSound(cue: 'click' | 'saved'): void;
     /**
      * `main:Store.resetSessionProgress`: clears the live block and rotates its id so
      * the next answer can never land on the patient that was on screen before.
@@ -153,7 +156,7 @@ function createFacade(): SessionFacade {
     const milestone = ref<'none' | 'mastered' | 'limit'>('none');
 
     // --- Legacy dialogs ---
-    const { dialog, showAlert, askConfirm, resolveDialog } = createDialogService();
+    const { dialog, showAlert, askConfirm, resolveDialog: resolveDialogState } = createDialogService();
 
     // --- Gabor ---
     const gaborPhase = ref<GaborPhase>('idle');
@@ -262,10 +265,19 @@ function createFacade(): SessionFacade {
     });
 
     const snapshot = computed<SessionSnapshot>(() => {
+        // Same per-mode total the HUD reads; the curtain policy only consults it in
+        // RDS, where it tells an untouched block from a resting one.
+        const sessionTotal = mode.value === 'rds' ? rdsTotal.value : mode.value === 'gabor' ? gaborTotal.value : 0;
         const base = {
             gate: gate.value,
             paused: paused.value,
-            curtainActive: !fusionTest.value && (gate.value === 'completed' || activePhase.value === 'idle' || activePhase.value === 'completed'),
+            curtainActive: shouldShowCurtain({
+                mode: mode.value,
+                phase: activePhase.value,
+                gate: gate.value,
+                fusionTest: fusionTest.value,
+                total: sessionTotal,
+            }),
             sessionCompleted: completed.value,
             fusionTestActive: fusionTest.value,
         };
@@ -452,6 +464,7 @@ function createFacade(): SessionFacade {
     }
 
     function toggleFusionTest(): void {
+        audio.play('uiClick');
         if (fusionTest.value) {
             fusionTest.value = false;
             if (!wasPausedBeforeFusion) {
@@ -563,14 +576,21 @@ function createFacade(): SessionFacade {
             }
         }
         ui.open(name);
+        audio.play('uiClick');
     }
 
     function closeOverlay(): void {
-        if (fusionTest.value) toggleFusionTest();
+        const wasOpen = ui.overlay !== null;
+        const wasFusion = fusionTest.value;
+        if (wasFusion) toggleFusionTest();
         ui.close();
+        if (wasOpen && !wasFusion) audio.play('uiClick');
         if (!wasPausedBeforeOverlay) {
             paused.value = false;
             drivers.resume();
+            // Opening the sheet stopped the arena loop; resuming the machine does not
+            // restart it, so the frame would stay frozen under a running-trial label.
+            arenaRenderer.resumeLoop();
         }
         wasPausedBeforeOverlay = false;
     }
@@ -580,7 +600,7 @@ function createFacade(): SessionFacade {
 
     /**
      * The mechanics are forwarded member by member so the facade keeps its flat
-     * 36-key shape. `toggleMute` is the one action that takes the root's write path
+     * 37-key shape. `toggleMute` is the one action that takes the root's write path
      * as an argument; everything else is called as is.
      */
     const {
@@ -606,7 +626,10 @@ function createFacade(): SessionFacade {
         dialog,
         showAlert,
         askConfirm,
-        resolveDialog,
+        resolveDialog(value) {
+            audio.play('uiClick');
+            resolveDialogState(value);
+        },
         hintKey,
         hoverHint,
         warning,
@@ -634,6 +657,9 @@ function createFacade(): SessionFacade {
         togglePause,
         toggleMute() {
             mechanics.toggleMute(updateSettings);
+        },
+        uiSound(cue) {
+            audio.play(cue === 'saved' ? 'saved' : 'uiClick');
         },
         resetSessionProgress,
         openOverlay,

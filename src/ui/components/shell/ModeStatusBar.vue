@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSession } from '../../../app/useSession'
 
@@ -77,13 +77,59 @@ watch(hintKey, (next, previous) => {
   }, SWAP_MS)
 })
 
-onBeforeUnmount(clearTimers)
+/**
+ * The columns share one line while they fit; the browser does the wrapping itself, so
+ * the layout never disagrees with the decision. When a second line appears the bar is
+ * only `1.6em` tall, so the two rows are compared by their vertical position and the
+ * `status-stacked` class grows the bar, animated by CSS.
+ */
+const barEl = ref<HTMLElement | null>(null)
+const stacked = ref(false)
+let measureObserver: ResizeObserver | null = null
+let measureFrame = 0
+
+function measureColumns(): void {
+  const bar = barEl.value
+  const content = bar?.querySelector<HTMLElement>('.status-content')
+  // The landscape shield hides the shell: there is no layout to measure.
+  if (!bar || !content || bar.clientWidth === 0) return
+
+  const [first, second] = content.children
+  if (!first || !second) return
+  stacked.value = second.getBoundingClientRect().top - first.getBoundingClientRect().top > 2
+}
+
+function scheduleMeasure(): void {
+  cancelAnimationFrame(measureFrame)
+  measureFrame = requestAnimationFrame(() => {
+    measureColumns()
+    measureFrame = requestAnimationFrame(measureColumns)
+  })
+}
+
+watch([modeLabel, speedLabel], scheduleMeasure, { flush: 'post' })
+
+onMounted(() => {
+  scheduleMeasure()
+  if (typeof ResizeObserver !== 'undefined' && barEl.value) {
+    measureObserver = new ResizeObserver(scheduleMeasure)
+    measureObserver.observe(barEl.value)
+  }
+  void document.fonts?.ready.then(scheduleMeasure)
+})
+
+onBeforeUnmount(() => {
+  cancelAnimationFrame(measureFrame)
+  measureObserver?.disconnect()
+  clearTimers()
+})
 </script>
 
 <template>
   <div
     id="mode-status-bar"
-    :class="[swapClass, { 'hint-mode': hintKey !== null }]"
+    ref="barEl"
+    :class="[swapClass, { 'hint-mode': hintKey !== null, 'status-stacked': stacked }]"
     aria-hidden="true"
   >
     <div class="status-content">
