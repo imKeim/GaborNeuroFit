@@ -28,6 +28,8 @@ const HOVER_DEBOUNCE_MS = 50;
 const HOVER_HIDE_MS = 100;
 /** The reference keeps the anti-cheat warning on the scoreboard for three seconds. */
 const WARNING_MS = 3000;
+/** The answer feedback pulse lives 360 ms and restarts on every answer. */
+const FEEDBACK_MS = 360;
 
 export interface HintPresenter {
     hintKey: Ref<string | null>;
@@ -48,6 +50,8 @@ export function createHintPresenter(clock: ClockPort): HintPresenter {
     let hoverDebounceHandle = 0;
     let hoverHideHandle = 0;
     let warningHandle = 0;
+    /** Handle of the running feedback pulse; `resetHintState` leaves it armed, it can only write `none`. */
+    let pulseHandle = 0;
     /** An action hint owns the bar and ignores `mouseout`, exactly like the reference. */
     let hintActionLocked = false;
     /** Gameplay hints educate once per page load, not once per trial. */
@@ -109,6 +113,11 @@ export function createHintPresenter(clock: ClockPort): HintPresenter {
         }
 
         if (key === null) {
+            /** `main` clears the entry debounce on `mouseout`: a pointer that leaves inside the 50 ms window never flashes the hint. */
+            if (hoverDebounceHandle !== 0) {
+                clock.clearTimeout(hoverDebounceHandle);
+                hoverDebounceHandle = 0;
+            }
             hoverHideHandle = clock.setTimeout(() => {
                 hoverHideHandle = 0;
                 if (!hintActionLocked) hintKey.value = null;
@@ -144,10 +153,13 @@ export function createHintPresenter(clock: ClockPort): HintPresenter {
     }
 
     function pulseFeedback(kind: 'success' | 'error'): void {
+        /** Every pulse owns a full window: a repeated answer restarts the legacy animation instead of inheriting the old deadline. */
+        if (pulseHandle !== 0) clock.clearTimeout(pulseHandle);
         feedback.value = kind;
-        clock.setTimeout(() => {
-            if (feedback.value === kind) feedback.value = 'none';
-        }, 360);
+        pulseHandle = clock.setTimeout(() => {
+            pulseHandle = 0;
+            feedback.value = 'none';
+        }, FEEDBACK_MS);
     }
 
     function resetHintState(): void {
