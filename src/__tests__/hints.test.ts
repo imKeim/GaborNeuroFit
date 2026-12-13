@@ -3,7 +3,8 @@
  * @description Timing contract of the hint presenter on a fake clock: gameplay
  * hints educate once per load for 1.2 s, systemic action hints hold the bar for
  * 2 s, hover hints debounce for 50 ms and retreat in 100 ms, the synoptophore
- * warning lives 3 s on its own timer, and the feedback pulse guards its kind.
+ * warning lives 3 s on its own timer, and the feedback pulse owns a restarted
+ * 360 ms window per answer.
  * These are presentation-only timings (`main:src/ui/hint.ts`); locking them here
  * fails fast without a browser.
  */
@@ -180,6 +181,21 @@ describe('hint presenter', () => {
             expect(hints.hintKey.value).toBe('hintSecond');
         });
 
+        it('cancels a pending debounce when the pointer leaves', () => {
+            const { clock, hints } = createPresenter();
+
+            hints.hoverHint('hintHover');
+            clock.advance(49);
+            hints.hoverHint(null);
+
+            clock.advance(2);
+            expect(hints.hintKey.value).toBeNull();
+
+            clock.advance(100);
+            expect(hints.hintKey.value).toBeNull();
+            expect(clock.pendingCount).toBe(0);
+        });
+
         it('ignores gameplay keys', () => {
             for (const key of GAMEPLAY_KEYS) {
                 const { clock, hints } = createPresenter();
@@ -257,6 +273,21 @@ describe('hint presenter', () => {
             expect(clock.pendingCount).toBe(0);
         });
 
+        it('restarts the 360 ms window on a second pulse of the same kind', () => {
+            const { clock, hints } = createPresenter();
+
+            hints.pulseFeedback('success');
+            clock.advance(300);
+            hints.pulseFeedback('success');
+
+            clock.advance(100);
+            expect(hints.feedback.value).toBe('success');
+
+            clock.advance(260);
+            expect(hints.feedback.value).toBe('none');
+            expect(clock.pendingCount).toBe(0);
+        });
+
         it('does not let the first timer clear a pulse of another kind', () => {
             const { clock, hints } = createPresenter();
 
@@ -305,7 +336,7 @@ describe('hint presenter', () => {
 
             expect(hints.hintKey.value).toBeNull();
             expect(hints.feedback.value).toBe('none');
-            /** The pulse guard owns no handle; it can only write `none`. */
+            /** The pulse timer outlives the reset; it can only write `none`. */
             expect(clock.pendingCount).toBe(1);
 
             clock.advance(360);
