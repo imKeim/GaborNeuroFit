@@ -244,13 +244,12 @@ test.describe('reactive shell: legacy patient dashboard', () => {
     });
 
     /**
-     * An empty history is a state, not a missing block: the line stays, the card
-     * chrome goes. A bordered panel holding nothing but a muted sentence reads as a
-     * control that failed to load, while the fixed-height sheet leaves the gap either
-     * way. Only the visible tab drops the chrome; the first session brings the card
-     * back on the same spot.
+     * An empty history keeps the card, because the panel marks where the sessions
+     * will live. The message inside is the problem: a bright 14px row in an empty
+     * frame read as a failed load. It is now set like the chart legend above — 11px,
+     * grey, light — and the list itself is hidden until the first session.
      */
-    test('states an empty history as a line without the card chrome', async ({ page }) => {
+    test('keeps the empty history card and quiets its message', async ({ page }) => {
         await seed(page, []);
         await openDashboard(page);
 
@@ -263,8 +262,15 @@ test.describe('reactive shell: legacy patient dashboard', () => {
         for (const { button, panel } of tabs) {
             if (button) await page.click(button);
             const card = page.locator(`${panel} .leaderboard-container`);
-            expect(await card.evaluate((el) => el.textContent?.trim())).toContain('История пуста');
-            expect(await card.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+            await expect(card.locator('.chart-legend-wrapper')).toHaveText('История пуста');
+            await expect(card.locator('.leaderboard-list')).toBeHidden();
+            expect(await card.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+            expect(
+                await card.locator('.chart-legend-wrapper span').evaluate((el) => {
+                    const style = getComputedStyle(el);
+                    return { size: style.fontSize, color: style.color, weight: style.fontWeight };
+                })
+            ).toEqual({ size: '11px', color: 'rgb(142, 142, 147)', weight: '300' });
         }
 
         await seed(page, [gabor('g1', 1, 55)]);
@@ -272,8 +278,9 @@ test.describe('reactive shell: legacy patient dashboard', () => {
         await openDashboard(page);
 
         const filled = page.locator('#tab-gabor-content .leaderboard-container');
-        expect(await filled.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+        await expect(filled.locator('.leaderboard-list')).toBeVisible();
         await expect(filled.locator('.leaderboard-item')).toHaveCount(1);
+        await expect(filled.locator('.chart-legend-wrapper')).toHaveCount(0);
     });
 
     test('adds, selects and deletes patient profiles', async ({ page }) => {

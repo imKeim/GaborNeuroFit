@@ -56,23 +56,17 @@ const rdsSessions = computed(
 )
 
 /**
- * An empty history keeps its message but loses the card: a bordered panel holding
- * nothing but a sentence reads as a control that failed to load. The line takes the
- * chart legend's own size and grey, so it sits in the page instead of shouting over
- * it, and the first session brings the card and the list back on the same spot.
+ * An empty history keeps the card: the panel marks where the sessions will live, and
+ * without it the message floats over empty space. The line inside is set like the
+ * chart legend above (11 px, grey, light), so the card reads as a quiet empty state
+ * instead of a bright sentence in an empty frame. The first session fills the list.
  *
  * The swap happens only on the open, active tab: a hidden panel keeps the reference
  * markup (and the 16-state style gate measures hidden panels too), while the reader
  * never sees anything but the active one.
  */
-const EMPTY_HISTORY_STYLE = {
-  background: 'transparent',
-  borderColor: 'transparent',
-  padding: '0',
-  margin: '0',
-};
 
-/** The visible, empty tab shows the muted line instead of the list card. */
+/** The visible, empty tab shows the muted line instead of the list. */
 const gaborEmpty = computed(() => props.open && tab.value === 'gabor' && gaborSessions.value.length === 0);
 const synopEmpty = computed(() => props.open && tab.value === 'synop' && synopSessions.value.length === 0);
 const rdsEmpty = computed(() => props.open && tab.value === 'rds' && rdsSessions.value.length === 0);
@@ -389,9 +383,9 @@ async function onFile(event: Event): Promise<void> {
           </div>
 
           <!-- Chronological Sessions List -->
-          <div class="leaderboard-container" tabindex="0" :style="gaborEmpty ? EMPTY_HISTORY_STYLE : null">
+          <div class="leaderboard-container" tabindex="0">
             <ul v-show="!gaborEmpty" ref="gaborList" id="leaderboard-list" class="leaderboard-list" aria-label="Gabor Sessions List"></ul>
-            <div v-if="gaborEmpty" class="chart-legend-wrapper">
+            <div v-if="gaborEmpty" class="chart-legend-wrapper" style="margin-bottom: 0;">
               <span style="font-size: 11px; color: #8e8e93; font-weight: 300; letter-spacing: 0.2px;">{{ t('noHistory') }}</span>
             </div>
           </div>
@@ -408,9 +402,9 @@ async function onFile(event: Event): Promise<void> {
           </div>
 
           <!-- Chronological Synoptophore Sessions List -->
-          <div class="leaderboard-container" tabindex="0" :style="synopEmpty ? EMPTY_HISTORY_STYLE : null">
+          <div class="leaderboard-container" tabindex="0">
             <ul v-show="!synopEmpty" ref="synopList" id="leaderboard-list-synop" class="leaderboard-list" aria-label="Synoptophore Sessions List"></ul>
-            <div v-if="synopEmpty" class="chart-legend-wrapper">
+            <div v-if="synopEmpty" class="chart-legend-wrapper" style="margin-bottom: 0;">
               <span style="font-size: 11px; color: #8e8e93; font-weight: 300; letter-spacing: 0.2px;">{{ t('noHistory') }}</span>
             </div>
           </div>
@@ -427,9 +421,9 @@ async function onFile(event: Event): Promise<void> {
           </div>
 
           <!-- Chronological RDS Sessions List -->
-          <div class="leaderboard-container" tabindex="0" :style="rdsEmpty ? EMPTY_HISTORY_STYLE : null">
+          <div class="leaderboard-container" tabindex="0">
             <ul v-show="!rdsEmpty" ref="rdsList" id="leaderboard-list-rds" class="leaderboard-list" aria-label="Stereogram Sessions List"></ul>
-            <div v-if="rdsEmpty" class="chart-legend-wrapper">
+            <div v-if="rdsEmpty" class="chart-legend-wrapper" style="margin-bottom: 0;">
               <span style="font-size: 11px; color: #8e8e93; font-weight: 300; letter-spacing: 0.2px;">{{ t('noHistory') }}</span>
             </div>
           </div>
