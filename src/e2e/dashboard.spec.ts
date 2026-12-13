@@ -243,6 +243,46 @@ test.describe('reactive shell: legacy patient dashboard', () => {
         await expect(page.locator('body')).not.toHaveClass(/modal-is-open/);
     });
 
+    /**
+     * An empty history keeps the card, because the panel marks where the sessions
+     * will live. The message inside is the problem: a bright 14px row in an empty
+     * frame read as a failed load. It is now set like the chart legend above — 11px,
+     * grey, light — and the list itself is hidden until the first session.
+     */
+    test('keeps the empty history card and quiets its message', async ({ page }) => {
+        await seed(page, []);
+        await openDashboard(page);
+
+        const tabs = [
+            { button: null, panel: '#tab-gabor-content' },
+            { button: '#tab-synop', panel: '#tab-tab-synop-content' },
+            { button: '#tab-rds', panel: '#tab-rds-content' },
+        ] as const;
+
+        for (const { button, panel } of tabs) {
+            if (button) await page.click(button);
+            const card = page.locator(`${panel} .leaderboard-container`);
+            await expect(card.locator('.chart-legend-wrapper')).toHaveText('История пуста');
+            await expect(card.locator('.leaderboard-list')).toBeHidden();
+            expect(await card.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+            expect(
+                await card.locator('.chart-legend-wrapper span').evaluate((el) => {
+                    const style = getComputedStyle(el);
+                    return { size: style.fontSize, color: style.color, weight: style.fontWeight };
+                })
+            ).toEqual({ size: '11px', color: 'rgb(142, 142, 147)', weight: '300' });
+        }
+
+        await seed(page, [gabor('g1', 1, 55)]);
+        await page.reload();
+        await openDashboard(page);
+
+        const filled = page.locator('#tab-gabor-content .leaderboard-container');
+        await expect(filled.locator('.leaderboard-list')).toBeVisible();
+        await expect(filled.locator('.leaderboard-item')).toHaveCount(1);
+        await expect(filled.locator('.chart-legend-wrapper')).toHaveCount(0);
+    });
+
     test('adds, selects and deletes patient profiles', async ({ page }) => {
         await seed(page, [gabor('g1', 1, 55), gabor('g2', 2, 45)]);
         await openDashboard(page);

@@ -209,15 +209,15 @@ onBeforeUnmount(() => {
 
                 <!-- Logic: Symmetrical Settings Mode Switcher -->
                 <nav id="settings-mode-bar" class="modal-tab-bar" aria-label="Settings Categories">
-                    <button type="button" id="settings-tab-gabor" class="tab-btn" :class="{ active: mode === 'gabor' }" @click="session.setMode('gabor')">
+                    <button type="button" id="settings-tab-gabor" class="tab-btn" :aria-pressed="String(mode === 'gabor')" :class="{ active: mode === 'gabor' }" @click="session.setMode('gabor')">
                         <span class="tab-btn-icon">🧿</span>
                         <span class="tab-btn-text" data-i18n="tabGabor">{{ t('tabGabor') }}</span>
                     </button>
-                    <button type="button" id="settings-tab-synop" class="tab-btn" :class="{ active: mode === 'synoptophore' }" @click="session.setMode('synoptophore')">
+                    <button type="button" id="settings-tab-synop" class="tab-btn" :aria-pressed="String(mode === 'synoptophore')" :class="{ active: mode === 'synoptophore' }" @click="session.setMode('synoptophore')">
                         <span class="tab-btn-icon">🧲</span>
                         <span class="tab-btn-text" data-i18n="tabSynop">{{ t('tabSynop') }}</span>
                     </button>
-                    <button type="button" id="settings-tab-rds" class="tab-btn" :class="{ active: mode === 'rds' }" @click="session.setMode('rds')">
+                    <button type="button" id="settings-tab-rds" class="tab-btn" :aria-pressed="String(mode === 'rds')" :class="{ active: mode === 'rds' }" @click="session.setMode('rds')">
                         <span class="tab-btn-icon">🌫️</span>
                         <span class="tab-btn-text" data-i18n="tabRDS">{{ t('tabRDS') }}</span>
                     </button>
@@ -244,7 +244,7 @@ onBeforeUnmount(() => {
 
                     <SettingsHardwareTab :hydrated="hydrated" :disabled="accordion4Disabled" :open-accordion="openAccordion" @toggle="toggleAccordion" />
                 </div>
-                <button type="button" id="btn-close-settings" class="close-btn" aria-label="Save and Close Settings" @click="session.closeOverlay()">OK</button>
+                <button type="button" id="btn-close-settings" class="close-btn" @click="session.closeOverlay()">OK</button>
             </div>
         </div>
 </template>

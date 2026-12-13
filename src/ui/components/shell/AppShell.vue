@@ -11,6 +11,7 @@ import InfoModal from './InfoModal.vue'
 import DialogHost from './DialogHost.vue'
 import { useSession } from '../../../app/useSession'
 import { useHotkeys } from '../../../app/useHotkeys'
+import { installPressSound } from '../../sound/press-sound'
 import { awardFor } from '../../award'
 import { createCalibrationFit } from '../../calibration-fit'
 import { mountTwemoji } from '../../theme/twemoji'
@@ -25,6 +26,13 @@ const { t } = useI18n()
  * it writes inline sizing and asks the facade to rebuild the canvas buffer.
  */
 const calibrationFit = createCalibrationFit(() => session.resize())
+
+/**
+ * One delegated tick for every interface control: `press-sound.ts` owns the list of
+ * controls that already answer with a cue of their own (clinical trigger, answers,
+ * reset, export, calibration nudges) so none of them ticks twice.
+ */
+let stopPressSound: (() => void) | undefined
 
 watch(fusionTestActive, () => calibrationFit.sync(), { flush: 'post' })
 
@@ -87,12 +95,14 @@ onMounted(() => {
   wrapper?.classList.add('loaded')
   wrapper?.addEventListener('transitionend', onWrapperSettled)
   mountTwemoji()
+  stopPressSound = installPressSound(() => session.uiSound('click'))
   window.addEventListener('resize', onViewportResize)
 })
 
 onBeforeUnmount(() => {
   document.getElementById('app-wrapper')?.removeEventListener('transitionend', onWrapperSettled)
   window.removeEventListener('resize', onViewportResize)
+  stopPressSound?.()
   calibrationFit.clear()
   session.detachArena()
 })

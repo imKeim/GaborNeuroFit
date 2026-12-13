@@ -55,6 +55,22 @@ const rdsSessions = computed(
   () => dashboard.sessions.value.filter((entry) => entry.protocol === 'rds') as RdsSession[]
 )
 
+/**
+ * An empty history keeps the card: the panel marks where the sessions will live, and
+ * without it the message floats over empty space. The line inside is set like the
+ * chart legend above (11 px, grey, light), so the card reads as a quiet empty state
+ * instead of a bright sentence in an empty frame. The first session fills the list.
+ *
+ * The swap happens only on the open, active tab: a hidden panel keeps the reference
+ * markup (and the 16-state style gate measures hidden panels too), while the reader
+ * never sees anything but the active one.
+ */
+
+/** The visible, empty tab shows the muted line instead of the list. */
+const gaborEmpty = computed(() => props.open && tab.value === 'gabor' && gaborSessions.value.length === 0);
+const synopEmpty = computed(() => props.open && tab.value === 'synop' && synopSessions.value.length === 0);
+const rdsEmpty = computed(() => props.open && tab.value === 'rds' && rdsSessions.value.length === 0);
+
 /** The chart values of each modality; geometry stays inside the renderer. */
 function renderAll(): void {
   if (gaborChart.value) {
@@ -317,7 +333,7 @@ async function onFile(event: Event): Promise<void> {
               type="text"
               class="dash-input"
               data-i18n-placeholder="placeholderNewProfile"
-              aria-label="New Patient Profile Name"
+              :aria-label="t('placeholderNewProfile')"
               :placeholder="t('placeholderNewProfile')"
             >
           </div>
@@ -341,23 +357,23 @@ async function onFile(event: Event): Promise<void> {
         <hr class="dashed-divider" aria-hidden="true">
 
         <!-- Symmetrical Tab Segmented Pill Control (3-Tab config) -->
-        <nav id="stats-tab-bar" class="modal-tab-bar" aria-label="Statistics Categories">
-          <button type="button" id="tab-gabor" class="tab-btn" :class="{ active: tab === 'gabor' }" @click="tab = 'gabor'">
+        <nav id="stats-tab-bar" class="modal-tab-bar" role="tablist" aria-label="Statistics Categories">
+          <button type="button" id="tab-gabor" class="tab-btn" role="tab" :aria-selected="String(tab === 'gabor')" aria-controls="tab-gabor-content" :class="{ active: tab === 'gabor' }" @click="tab = 'gabor'">
             <span class="tab-btn-icon">🧿</span>
             <span class="tab-btn-text" data-i18n="tabGabor">{{ t('tabGabor') }}</span>
           </button>
-          <button type="button" id="tab-synop" class="tab-btn" :class="{ active: tab === 'synop' }" @click="tab = 'synop'">
+          <button type="button" id="tab-synop" class="tab-btn" role="tab" :aria-selected="String(tab === 'synop')" aria-controls="tab-tab-synop-content" :class="{ active: tab === 'synop' }" @click="tab = 'synop'">
             <span class="tab-btn-icon">🧲</span>
             <span class="tab-btn-text" data-i18n="tabSynop">{{ t('tabSynop') }}</span>
           </button>
-          <button type="button" id="tab-rds" class="tab-btn" :class="{ active: tab === 'rds' }" @click="tab = 'rds'">
+          <button type="button" id="tab-rds" class="tab-btn" role="tab" :aria-selected="String(tab === 'rds')" aria-controls="tab-rds-content" :class="{ active: tab === 'rds' }" @click="tab = 'rds'">
             <span class="tab-btn-icon">🌫️</span>
             <span class="tab-btn-text" data-i18n="tabRDS">{{ t('tabRDS') }}</span>
           </button>
         </nav>
 
         <!-- Gabor Sensory Training Viewport -->
-        <div id="tab-gabor-content" role="region" aria-label="Gabor Training History" :style="{ display: tab === 'gabor' ? 'block' : 'none' }">
+        <div id="tab-gabor-content" role="tabpanel" aria-labelledby="tab-gabor" :style="{ display: tab === 'gabor' ? 'block' : 'none' }">
           <!-- Procedural SVG Progress Chart -->
           <div ref="gaborChart" id="progress-chart-container" class="chart-card" aria-hidden="true"></div>
 
@@ -368,12 +384,15 @@ async function onFile(event: Event): Promise<void> {
 
           <!-- Chronological Sessions List -->
           <div class="leaderboard-container" tabindex="0">
-            <ul ref="gaborList" id="leaderboard-list" class="leaderboard-list" aria-label="Gabor Sessions List"></ul>
+            <ul v-show="!gaborEmpty" ref="gaborList" id="leaderboard-list" class="leaderboard-list" aria-label="Gabor Sessions List"></ul>
+            <div v-if="gaborEmpty" class="chart-legend-wrapper" style="margin-bottom: 0;">
+              <span style="font-size: 11px; color: #8e8e93; font-weight: 300; letter-spacing: 0.2px;">{{ t('noHistory') }}</span>
+            </div>
           </div>
         </div>
 
         <!-- Synoptophore Motor Vergence Viewport -->
-        <div id="tab-tab-synop-content" role="region" aria-label="Synoptophore Training History" :style="{ display: tab === 'synop' ? 'block' : 'none' }">
+        <div id="tab-tab-synop-content" role="tabpanel" aria-labelledby="tab-synop" :style="{ display: tab === 'synop' ? 'block' : 'none' }">
           <!-- Procedural SVG Synop Deviation Chart -->
           <div ref="synopChart" id="synop-chart-container" class="chart-card" aria-hidden="true"></div>
 
@@ -384,12 +403,15 @@ async function onFile(event: Event): Promise<void> {
 
           <!-- Chronological Synoptophore Sessions List -->
           <div class="leaderboard-container" tabindex="0">
-            <ul ref="synopList" id="leaderboard-list-synop" class="leaderboard-list" aria-label="Synoptophore Sessions List"></ul>
+            <ul v-show="!synopEmpty" ref="synopList" id="leaderboard-list-synop" class="leaderboard-list" aria-label="Synoptophore Sessions List"></ul>
+            <div v-if="synopEmpty" class="chart-legend-wrapper" style="margin-bottom: 0;">
+              <span style="font-size: 11px; color: #8e8e93; font-weight: 300; letter-spacing: 0.2px;">{{ t('noHistory') }}</span>
+            </div>
           </div>
         </div>
 
         <!-- Stereopsis Training Viewport -->
-        <div id="tab-rds-content" role="region" aria-label="Stereogram Training History" :style="{ display: tab === 'rds' ? 'block' : 'none' }">
+        <div id="tab-rds-content" role="tabpanel" aria-labelledby="tab-rds" :style="{ display: tab === 'rds' ? 'block' : 'none' }">
           <!-- Procedural SVG Stereopsis Progress Chart -->
           <div ref="rdsChart" id="rds-chart-container" class="chart-card" aria-hidden="true"></div>
 
@@ -400,13 +422,16 @@ async function onFile(event: Event): Promise<void> {
 
           <!-- Chronological RDS Sessions List -->
           <div class="leaderboard-container" tabindex="0">
-            <ul ref="rdsList" id="leaderboard-list-rds" class="leaderboard-list" aria-label="Stereogram Sessions List"></ul>
+            <ul v-show="!rdsEmpty" ref="rdsList" id="leaderboard-list-rds" class="leaderboard-list" aria-label="Stereogram Sessions List"></ul>
+            <div v-if="rdsEmpty" class="chart-legend-wrapper" style="margin-bottom: 0;">
+              <span style="font-size: 11px; color: #8e8e93; font-weight: 300; letter-spacing: 0.2px;">{{ t('noHistory') }}</span>
+            </div>
           </div>
         </div>
 
       </div> <!-- End modal-scroll-body -->
 
-      <button type="button" id="btn-close-stats" class="close-btn" aria-label="Close Dashboard" @click="session.closeOverlay()">OK</button>
+      <button type="button" id="btn-close-stats" class="close-btn" @click="session.closeOverlay()">OK</button>
     </div>
   </div>
 </template>

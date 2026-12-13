@@ -130,12 +130,11 @@ onBeforeUnmount(() => {
     id="mode-status-bar"
     ref="barEl"
     :class="[swapClass, { 'hint-mode': hintKey !== null, 'status-stacked': stacked }]"
-    aria-hidden="true"
   >
     <div class="status-content">
       <span><span data-i18n="lblActiveMode">{{ t('lblActiveMode') }}</span>: <strong id="val-active-mode" style="color: #007aff;">{{ modeLabel }}</strong></span>
       <span><span data-i18n="lblActiveSpeed">{{ t('lblActiveSpeed') }}</span>: <strong id="val-active-speed">{{ speedLabel }}</strong></span>
     </div>
-    <div id="status-hint">{{ hintText }}</div>
+    <div id="status-hint" aria-live="polite" aria-atomic="true">{{ hintText }}</div>
   </div>
 </template>
