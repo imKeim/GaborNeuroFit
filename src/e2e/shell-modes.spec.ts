@@ -108,6 +108,37 @@ test.describe('reactive shell: stereopsis and vergence', () => {
         expect(errors).toEqual([]);
     });
 
+    test('keeps the answered dot field and only melts the hidden shape', async ({ page }) => {
+        // Frozen clock: the feedback beat (300 ms) and the dissolve (240 ms) are the
+        // window in which the old build swapped in a second, unrelated dot field.
+        await page.clock.install();
+        await page.addInitScript(() => {
+            localStorage.setItem('gnf.settings.v2', JSON.stringify({ version: 2, rds: { autoAdvance: false } }));
+        });
+        await page.goto('/?mode=rds');
+        await page.clock.runFor(600);
+
+        const snapshot = (): Promise<string> =>
+            page.evaluate(() => (document.getElementById('overlayCanvas') as HTMLCanvasElement).toDataURL());
+
+        await clickStart(page);
+        await page.clock.runFor(220);
+        await expect(container(page)).toHaveAttribute('data-cross-state', 'white-halo');
+        const withShape = await snapshot();
+
+        await page.click('#btn-left');
+        // Dissolve finished, the 300 ms feedback has not: the shape is gone, the grid is not.
+        await page.clock.runFor(260);
+        const dissolved = await snapshot();
+        expect(dissolved).not.toBe(withShape);
+
+        // The idle frame is the very same picture: no reshuffle after the answer.
+        await page.clock.runFor(100);
+        expect(await snapshot()).toBe(dissolved);
+        await page.clock.runFor(400);
+        expect(await snapshot()).toBe(dissolved);
+    });
+
     test('still covers the arena when the block completes', async ({ page }) => {
         // A one-trial block must end exactly as before: the dot field is replaced by
         // the shutter because the session is over, not resting.

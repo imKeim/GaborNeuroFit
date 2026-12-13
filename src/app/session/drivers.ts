@@ -126,8 +126,8 @@ export function createMachineDrivers(deps: DriverDeps): MachineDrivers {
                 onTransition: (state, event) => {
                     rdsPhase.value = state;
                     if (state === 'feedback') {
-                        arena.drawRds(false, true);
-                        arena.stopLoop();
+                        // The same dots stay; only the hidden shape melts away.
+                        arena.dissolveRdsShape();
                     } else if (state === 'idle' || state === 'completed') {
                         arena.stopLoop();
                     }

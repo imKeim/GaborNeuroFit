@@ -32,6 +32,8 @@ import { selectArenaFrame } from '../arena-frame';
 const FLICKER_FREQUENCY = 0.062831853;
 const FLICKER_STEP = 0.0072;
 const RDS_NOISE_INTERVAL = 55;
+/** The answered shape melts in place well inside the 300 ms feedback beat. */
+const RDS_DISSOLVE_MS = 240;
 
 /** Canvases handed over by `Arena.vue` once it is mounted. */
 export interface ArenaElements {
@@ -91,7 +93,12 @@ export interface ArenaRenderer {
      */
     resumeLoop(): void;
     drawGaborFrame(centralContrast: number, phaseOffset: number): void;
-    drawRds(shuffleNoise: boolean, hideShape: boolean): void;
+    drawRds(shuffleNoise: boolean, hideShape: boolean, disparity?: number): void;
+    /**
+     * Melts the hidden stereogram shape in place: the same noise grid, the disparity
+     * animated to zero, then the loop stops. Called when the trial is answered.
+     */
+    dissolveRdsShape(): void;
     drawSynoptophore(factor: number): void;
     startGaborLoop(): void;
     startRdsLoop(): void;
@@ -149,7 +156,9 @@ export function createArenaRenderer(deps: ArenaDeps): ArenaRenderer {
                 driftX: 0,
                 driftY: 0,
                 floating: false,
-                shuffleNoise: true,
+                // Keep the grid the patient just answered: a reshuffle here painted a
+                // second, unrelated stereogram before the next trial even started.
+                shuffleNoise: false,
                 hideShape: true,
             });
             return;
@@ -310,9 +319,9 @@ export function createArenaRenderer(deps: ArenaDeps): ArenaRenderer {
         rds.driftY.value = 0;
     }
 
-    function drawRds(shuffleNoise: boolean, hideShape: boolean): void {
+    function drawRds(shuffleNoise: boolean, hideShape: boolean, disparity = rds.disparity.value): void {
         renderPort().rds({
-            disparity: rds.disparity.value,
+            disparity,
             dotSize: settings.value.rds.dotSize,
             density: settings.value.rds.density,
             targetSide: rds.targetSide.value,
@@ -323,6 +332,32 @@ export function createArenaRenderer(deps: ArenaDeps): ArenaRenderer {
             shuffleNoise,
             hideShape,
         });
+    }
+
+    /**
+     * The answer ends the trial, not the picture: the noise grid stays exactly as the
+     * patient saw it and only the hidden shape melts away. Reshuffling here used to
+     * replace the stereogram with a second, unrelated dot field before the next trial.
+     * The animation is finite (one shot, ~240 ms), so the resting frame stays still.
+     */
+    function dissolveRdsShape(): void {
+        stopLoop();
+        if (mode.value !== 'rds') return;
+        const from = rds.disparity.value;
+        if (from <= 0) {
+            drawRds(false, true);
+            return;
+        }
+        const started = clock.now();
+        const tick = (): void => {
+            frameHandle = 0;
+            if (mode.value !== 'rds' || paused.value) return;
+            const progress = Math.min(1, (clock.now() - started) / RDS_DISSOLVE_MS);
+            const eased = 1 - (1 - progress) ** 2;
+            drawRds(false, false, Math.round(from * (1 - eased)));
+            if (progress < 1) frameHandle = requestAnimationFrame(tick);
+        };
+        frameHandle = requestAnimationFrame(tick);
     }
 
     function startRdsLoop(): void {
@@ -452,6 +487,7 @@ export function createArenaRenderer(deps: ArenaDeps): ArenaRenderer {
         resumeLoop,
         drawGaborFrame,
         drawRds,
+        dissolveRdsShape,
         drawSynoptophore,
         startGaborLoop,
         startRdsLoop,
