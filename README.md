@@ -14,15 +14,22 @@
   <!-- GNU GPL v3 License -->
   <a href="https://www.gnu.org/licenses/gpl-3.0"><img src="https://img.shields.io/badge/License-GPLv3-blue.svg" alt="License: GPL v3"></a>
   
+  <!-- Framework & State -->
+  <img src="https://img.shields.io/badge/Vue_3-4FC08D?style=flat&logo=vuedotjs&logoColor=white" alt="Vue 3">
+  <img src="https://img.shields.io/badge/Pinia-2C3E50?style=flat&logo=pinia&logoColor=FFD859" alt="Pinia">
+  <img src="https://img.shields.io/badge/vue--i18n-35495E?style=flat" alt="vue-i18n">
+
   <!-- Core Arch & Languages -->
   <img src="https://img.shields.io/badge/TypeScript-Strict-3178C6?style=flat&logo=typescript&logoColor=white" alt="TypeScript">
   <img src="https://img.shields.io/badge/Vite-646CFF?style=flat&logo=Vite&logoColor=white" alt="Vite">
   <img src="https://img.shields.io/badge/HTML5-E34F26?style=flat&logo=html5&logoColor=white" alt="HTML5">
   <img src="https://img.shields.io/badge/CSS3-1572B6?style=flat&logo=css3&logoColor=white" alt="CSS3">
+  <img src="https://img.shields.io/badge/PWA-5A0FC8?style=flat&logo=pwa&logoColor=white" alt="PWA">
 
   <!-- Testing Pyramid & QA -->
   <img src="https://img.shields.io/badge/Vitest-Unit_Tests-729B1B?style=flat&logo=vitest&logoColor=white" alt="Vitest">
   <img src="https://img.shields.io/badge/Playwright-E2E-2EAD33?style=flat&logo=playwright&logoColor=white" alt="Playwright">
+  <img src="https://img.shields.io/badge/A11y-axe--core-0B4F6C?style=flat" alt="Accessibility">
   <img src="https://img.shields.io/badge/Dependabot-Active-025E8C?style=flat&logo=dependabot&logoColor=white" alt="Dependabot">
 
   <!-- Clinical Hardware APIs -->
@@ -35,6 +42,10 @@
 
 <p align="center">
   GaborNeuroFit is a serverless, cross-platform web application designed for amblyopia ("lazy eye") rehabilitation, visual crowding correction, and contrast sensitivity training. It uniquely combines monocular occlusion (patching) and advanced dichoptic (3D anaglyph) visual stimulation under a unified, scientifically backed clinical framework.
+</p>
+
+<p align="center">
+  Built with <strong>Vue 3</strong>, <strong>Pinia</strong> and <strong>vue-i18n</strong> on a strict TypeScript core, bundled by Vite.
 </p>
 
 <p align="center" style="font-size: 1.25em; font-weight: bold;">
