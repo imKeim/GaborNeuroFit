@@ -16,7 +16,7 @@
 
 #flash-overlay.flash-success { background-color: var(--color-success-flash); opacity: 0.22; }
 #flash-overlay.flash-error { background-color: var(--color-danger-flash); opacity: 0.22; }
-#flash-overlay.fade-out { opacity: 0 !important; }
+#flash-overlay.fade-out { opacity: 0; }
 
 @keyframes successPulse {
     0% { transform: scale(1); }
@@ -49,16 +49,18 @@
  */
 @media (prefers-reduced-motion: reduce) {
     .success-pulse, .error-shake {
-        animation: none !important;
-        transform: none !important;
+        animation: none;
+        transform: none;
     }
     #flash-overlay {
-        transition: none !important;
+        transition: none;
     }
 }
 
 /* Kill the ugly jagged browser-default rectangle outline on mouse clicks globally */
 button:focus, input:focus, select:focus, [tabindex="0"]:focus {
+    /* Keep: a single box-shadow ring; also stops forced-colors from revealing
+       the transparent 2 px outline that 04-header.css sets on primary controls. */
     outline: none !important;
 }
 
@@ -66,14 +68,16 @@ button:focus, input:focus, select:focus, [tabindex="0"]:focus {
  * @a11y Safe, rounded neon halos strictly for keyboard navigation 
  */
 .control-btn:focus-visible, .tab-btn:focus-visible, .dash-btn:focus-visible, .dash-input:focus-visible, .pill-btn:focus-visible, .preset-card:focus-visible, .close-btn:focus-visible, .accordion-header:focus-visible, .nudge-btn:focus-visible, input[type="range"]:focus-visible, input[type="checkbox"]:focus-visible {
+    /* Keep: the keyboard ring must beat `.preset-card.active`'s later shadow. */
     box-shadow: 0 0 0 3px var(--color-accent-a45) !important;
-    outline: none !important;
+    outline: none;
     position: relative;
-    z-index: 10;
+    z-index: var(--z-focus-ring);
 }
 
 .action-btn:focus-visible, #btn-start:focus-visible {
     /* Merge existing drop shadows with neon rings for primary elevated buttons */
+    /* Keep: the ring must survive the primary trigger's `:active` shadow. */
     box-shadow: 0 4px 12px var(--color-black-a20), 0 0 0 3px var(--color-accent-a45) !important;
 }
 
@@ -101,7 +105,7 @@ button:focus, input:focus, select:focus, [tabindex="0"]:focus {
         font-weight: bold;
     }
     #app-wrapper {
-        display: none !important;
+        display: none;
     }
 }
 

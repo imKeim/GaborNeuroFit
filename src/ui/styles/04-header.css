@@ -85,13 +85,15 @@
     }
 
     .preset-card:not(.active):hover {
-        border-color: var(--color-accent-a40) !important;
+        border-color: var(--color-accent-a40);
+        /* Keep: the hover background must hold while pressed; `.preset-card:active` is later and normal. */
         background: var(--color-border-a15) !important;
         box-shadow: 0 0 12px var(--color-accent-a15);
     }
 
     .accordion-header:hover {
-        border-color: var(--color-accent-a40) !important;
+        border-color: var(--color-accent-a40);
+        /* Keep: the hover background must hold while pressed; `.accordion-header:active` is later and normal. */
         background: var(--color-surface-pressed-a30) !important;
         box-shadow: 0 0 10px var(--color-accent-a12);
     }

@@ -86,10 +86,10 @@
  * Calibration mode or Diagnostic modes (RDS/Synop) 
  * must use the large anchor to ensure reliable ocular alignment.
  */
-#container.calibration-active #cross,
+#container.calibration-active[data-app-mode] #cross,
 #container[data-app-mode="rds"] #cross,
 #container[data-app-mode="synoptophore"] #cross {
-    font-size: 36px !important;
+    font-size: 36px;
 }
 
 #container[data-cross-state="hidden"] #cross {
@@ -121,12 +121,12 @@
 
 /* Global pause override */
 #container[data-paused="true"] {
-    cursor: pointer !important;
+    cursor: pointer;
 }
 
 /* Clinical alignment phase: Move cursor has absolute priority for fine targeting */
 #container[data-app-mode="synoptophore"][data-synop-state="align"] {
-    cursor: move !important;
+    cursor: move;
 }
 
 .cross-line-h, .cross-line-v {

@@ -72,7 +72,8 @@
     }
 
     .pill-group {
-        width: 100% !important;
+        width: 100%;
+        /* Keep: beats the inline `max-width: 45–65 %` on every pill group. */
         max-width: 100% !important;
         justify-content: space-between;
     }
@@ -84,8 +85,8 @@
 }
 
 .pill-btn.active {
-    background: var(--color-border) !important;
-    color: var(--color-accent) !important;
+    background: var(--color-border);
+    color: var(--color-accent);
 }
 
 .pill-btn:active:not(.active) {
@@ -149,8 +150,8 @@
 }
 
 .preset-card.active {
-    border-color: var(--color-accent) !important;
-    background: var(--color-border-a25) !important;
+    border-color: var(--color-accent);
+    background: var(--color-border-a25);
     box-shadow: 0 0 16px var(--color-accent-a22);
 }
 
@@ -200,8 +201,8 @@
 
 #btn-start.victory-pulse {
     animation: victoryGreenPulse 2.0s infinite ease-in-out;
-    background: linear-gradient(135deg, var(--color-success), var(--color-success-deep)) !important;
-    border-color: var(--color-success-a40) !important;
+    background: linear-gradient(135deg, var(--color-success), var(--color-success-deep));
+    border-color: var(--color-success-a40);
 }
 
 @keyframes startBluePulse {
@@ -221,8 +222,8 @@
 
 #btn-start.start-pulse {
     animation: startBluePulse 2.0s infinite ease-in-out;
-    background: linear-gradient(135deg, var(--color-accent-strong), var(--color-accent-deep)) !important;
-    border-color: var(--color-accent-strong-a40) !important;
+    background: linear-gradient(135deg, var(--color-accent-strong), var(--color-accent-deep));
+    border-color: var(--color-accent-strong-a40);
 }
 
 /* 
@@ -230,6 +231,7 @@
  * Temporarily suspends hardware animations on demand to ensure instant layout updates.
  */
 .no-transition, .no-transition * {
+    /* Keep: instant focus-return across id-level transitions. */
     transition: none !important;
     animation: none !important;
     will-change: auto !important;

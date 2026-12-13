@@ -182,7 +182,7 @@ onBeforeUnmount(() => {
                         </div>
 
                         <!-- TS Reactivity Link: anaglyph-settings-panel state is controlled by SettingsController -->
-                        <div id="anaglyph-settings-panel" class="calibration-panel" :style="{ display: 'block', opacity: anaglyphPanelActive ? '1' : '0.4' }">
+                        <div id="anaglyph-settings-panel" class="calibration-panel" :style="{ opacity: anaglyphPanelActive ? '1' : '0.4' }">
                             <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.03); padding-bottom: 8px; margin-bottom: 8px;">
                                 <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
                                     <span class="settings-label" data-i18n="lblSettingRedSide" style="color: #cbd5e1;">{{ t('lblSettingRedSide') }}</span>

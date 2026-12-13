@@ -3,26 +3,27 @@
    ========================================================================== */
 /* Safely anchors the modal to the bottom of the screen during sub-pixel optical calibration */
 #settings-modal.calibration-mode {
-    background: transparent !important;
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
+    background: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
     align-items: flex-end;
     padding: 10px;
 }
 
 #settings-modal.calibration-mode .modal-content {
     height: auto;
-    max-height: none !important;
+    max-height: none;
     padding: 12px 14px;
     box-shadow: 0 -4px 24px var(--color-black-a60);
     margin-top: auto;
     margin-bottom: 0;
     margin-left: auto;
     margin-right: auto;
-    overflow: hidden !important;
+    overflow: hidden;
 }
 
 #settings-modal.calibration-mode .modal-scroll-body {
+    /* Kept by decision 17: the explicit clip is part of the focus-ring fix; not a cascade necessity. */
     overflow: hidden !important;
     margin-bottom: 0;
     padding-right: 0;
@@ -33,16 +34,16 @@
 
 /* Bulletproof structural silencer: Hides EVERYTHING inside the scroll body by default */
 #settings-modal.calibration-mode .modal-scroll-body > * {
-    display: none !important;
+    display: none;
 }
 
 #settings-modal.calibration-mode #settings-mode-bar {
-    display: none !important;
+    display: none;
 }
 
 /* Selectively un-hide ONLY the calibration panel container */
 #settings-modal.calibration-mode .modal-scroll-body > #accordion-content-4 { 
-    display: block !important; 
+    display: block; 
     border: none; 
     padding: 0; 
     background: transparent; 
@@ -55,13 +56,13 @@
 #settings-modal.calibration-mode #anaglyph-settings-panel > .settings-row:nth-child(4),
 #settings-modal.calibration-mode h2,
 #settings-modal.calibration-mode #btn-close-settings {
-    display: none !important;
+    display: none;
 }
 
 #settings-modal.calibration-mode #row-strong-attenuation .settings-help {
-    display: none !important;
+    display: none;
 }
 
-#settings-modal.calibration-mode #anaglyph-settings-panel { display: flex !important; flex-direction: column !important; padding-top: 0; border-top: none; margin-top: 0; }
-#settings-modal.calibration-mode #btn-fusion-test { order: -1 !important; margin: 0 0 12px 0 !important; padding: 10px !important; }
+#settings-modal.calibration-mode #anaglyph-settings-panel { display: flex; flex-direction: column; padding-top: 0; border-top: none; margin-top: 0; }
+#settings-modal.calibration-mode #btn-fusion-test { order: -1; margin: 0 0 12px 0; padding: 10px; }
 

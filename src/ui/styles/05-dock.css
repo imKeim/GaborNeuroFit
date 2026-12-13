@@ -214,24 +214,26 @@
 }
 
 #container.paused-state.calibration-active > canvas {
-    opacity: 1 !important;
-    filter: none !important;
+    opacity: 1;
+    filter: none;
 }
 
 #container.paused-state #cross {
+    /* Keep: ties `[data-cross-state="dimmed"]`; module 07 would win by order. */
     opacity: 0 !important;
-    visibility: hidden !important;
+    visibility: hidden;
 }
 
 #container.paused-state.calibration-active #cross {
+    /* Keep: must beat the paused cross lock above while the L/R test is open. */
     opacity: 1 !important;
-    visibility: visible !important;
+    visibility: visible;
 }
 
 #container.calibration-active #pause-watermark {
-    opacity: 0 !important;
-    visibility: hidden !important;
-    display: none !important;
+    opacity: 0;
+    visibility: hidden;
+    display: none;
 }
 
 #controls-layout.paused-state {
@@ -300,7 +302,7 @@
 #mode-status-bar.hint-swap-in #status-hint {
     opacity: 0;
     transform: translateY(100%);
-    transition: none !important; /* Instant invisible teleport to bottom */
+    transition: none; /* Instant invisible teleport to bottom */
 }
 
 #val-active-mode {
