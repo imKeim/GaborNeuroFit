@@ -405,6 +405,7 @@ function createFacade(): SessionFacade {
      * in the other direction.
      */
     drivers = createMachineDrivers({
+        clock: browserClock,
         settings,
         milestone,
         completionReason,
