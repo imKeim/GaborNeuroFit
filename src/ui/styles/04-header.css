@@ -28,14 +28,21 @@
 }
 
 /*
- * Narrow screens: the wordmark truncates, and without this the ellipsis lands flush
- * against the first circle. The padding shrinks only the text area, so truncation
- * happens earlier and keeps its air; the circles do not move a pixel.
+ * Narrow screens: keep a little air after the wordmark so it never sits flush against
+ * the first circle. The padding shrinks only the text area; the circles do not move.
  */
 @media (max-width: 480px) {
     #app-title {
         padding-right: 8px;
     }
+}
+
+/*
+ * The initials are short, not small: they keep the display size the wordmark has on a
+ * wide viewport instead of inheriting the squeezed `3.2vw` step.
+ */
+#app-title.brand-compact {
+    font-size: clamp(14px, 4vw, 16px);
 }
 
 #top-controls {
