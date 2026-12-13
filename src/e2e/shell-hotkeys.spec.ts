@@ -68,7 +68,7 @@ test.describe('panel hotkeys', () => {
         await isOpen(page, '#info-modal');
         await expect(page.locator('#container')).toHaveAttribute('data-paused', 'true');
 
-        // A different panel key switches straight over: no close, no resume frame.
+        // A different panel key switches the sheet in place and keeps the sheet's pause.
         await page.keyboard.press('c');
         await isClosed(page, '#info-modal');
         await isOpen(page, '#stats-modal');
@@ -78,6 +78,26 @@ test.describe('panel hotkeys', () => {
         await page.keyboard.press('c');
         await isClosed(page, '#stats-modal');
         await expect(page.locator('#container')).toHaveAttribute('data-paused', 'false');
+    });
+
+    test('switching sheets keeps a session that was already paused paused', async ({ page }) => {
+        await page.goto('/');
+
+        // The clinician pauses first, then opens the dashboard and switches sheets.
+        await page.keyboard.press('p');
+        await expect(page.locator('#container')).toHaveAttribute('data-paused', 'true');
+
+        await page.keyboard.press('h');
+        await isOpen(page, '#info-modal');
+        await page.keyboard.press(',');
+        await isClosed(page, '#info-modal');
+        await isOpen(page, '#settings-modal');
+
+        // Closing the last sheet must not resume a run the pause had stopped.
+        await page.keyboard.press(',');
+        await isClosed(page, '#settings-modal');
+        await expect(page.locator('#container')).toHaveAttribute('data-paused', 'true');
+        await expect(page.locator('#pause-watermark')).toHaveClass(/active/);
     });
 
     test('a blocked panel stays shut on the keyboard', async ({ page }) => {
