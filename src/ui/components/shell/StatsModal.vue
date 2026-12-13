@@ -317,7 +317,7 @@ async function onFile(event: Event): Promise<void> {
               type="text"
               class="dash-input"
               data-i18n-placeholder="placeholderNewProfile"
-              aria-label="New Patient Profile Name"
+              :aria-label="t('placeholderNewProfile')"
               :placeholder="t('placeholderNewProfile')"
             >
           </div>
@@ -341,23 +341,23 @@ async function onFile(event: Event): Promise<void> {
         <hr class="dashed-divider" aria-hidden="true">
 
         <!-- Symmetrical Tab Segmented Pill Control (3-Tab config) -->
-        <nav id="stats-tab-bar" class="modal-tab-bar" aria-label="Statistics Categories">
-          <button type="button" id="tab-gabor" class="tab-btn" :class="{ active: tab === 'gabor' }" @click="tab = 'gabor'">
+        <nav id="stats-tab-bar" class="modal-tab-bar" role="tablist" aria-label="Statistics Categories">
+          <button type="button" id="tab-gabor" class="tab-btn" role="tab" :aria-selected="String(tab === 'gabor')" aria-controls="tab-gabor-content" :class="{ active: tab === 'gabor' }" @click="tab = 'gabor'">
             <span class="tab-btn-icon">🧿</span>
             <span class="tab-btn-text" data-i18n="tabGabor">{{ t('tabGabor') }}</span>
           </button>
-          <button type="button" id="tab-synop" class="tab-btn" :class="{ active: tab === 'synop' }" @click="tab = 'synop'">
+          <button type="button" id="tab-synop" class="tab-btn" role="tab" :aria-selected="String(tab === 'synop')" aria-controls="tab-tab-synop-content" :class="{ active: tab === 'synop' }" @click="tab = 'synop'">
             <span class="tab-btn-icon">🧲</span>
             <span class="tab-btn-text" data-i18n="tabSynop">{{ t('tabSynop') }}</span>
           </button>
-          <button type="button" id="tab-rds" class="tab-btn" :class="{ active: tab === 'rds' }" @click="tab = 'rds'">
+          <button type="button" id="tab-rds" class="tab-btn" role="tab" :aria-selected="String(tab === 'rds')" aria-controls="tab-rds-content" :class="{ active: tab === 'rds' }" @click="tab = 'rds'">
             <span class="tab-btn-icon">🌫️</span>
             <span class="tab-btn-text" data-i18n="tabRDS">{{ t('tabRDS') }}</span>
           </button>
         </nav>
 
         <!-- Gabor Sensory Training Viewport -->
-        <div id="tab-gabor-content" role="region" aria-label="Gabor Training History" :style="{ display: tab === 'gabor' ? 'block' : 'none' }">
+        <div id="tab-gabor-content" role="tabpanel" aria-labelledby="tab-gabor" :style="{ display: tab === 'gabor' ? 'block' : 'none' }">
           <!-- Procedural SVG Progress Chart -->
           <div ref="gaborChart" id="progress-chart-container" class="chart-card" aria-hidden="true"></div>
 
@@ -373,7 +373,7 @@ async function onFile(event: Event): Promise<void> {
         </div>
 
         <!-- Synoptophore Motor Vergence Viewport -->
-        <div id="tab-tab-synop-content" role="region" aria-label="Synoptophore Training History" :style="{ display: tab === 'synop' ? 'block' : 'none' }">
+        <div id="tab-tab-synop-content" role="tabpanel" aria-labelledby="tab-synop" :style="{ display: tab === 'synop' ? 'block' : 'none' }">
           <!-- Procedural SVG Synop Deviation Chart -->
           <div ref="synopChart" id="synop-chart-container" class="chart-card" aria-hidden="true"></div>
 
@@ -389,7 +389,7 @@ async function onFile(event: Event): Promise<void> {
         </div>
 
         <!-- Stereopsis Training Viewport -->
-        <div id="tab-rds-content" role="region" aria-label="Stereogram Training History" :style="{ display: tab === 'rds' ? 'block' : 'none' }">
+        <div id="tab-rds-content" role="tabpanel" aria-labelledby="tab-rds" :style="{ display: tab === 'rds' ? 'block' : 'none' }">
           <!-- Procedural SVG Stereopsis Progress Chart -->
           <div ref="rdsChart" id="rds-chart-container" class="chart-card" aria-hidden="true"></div>
 
@@ -406,7 +406,7 @@ async function onFile(event: Event): Promise<void> {
 
       </div> <!-- End modal-scroll-body -->
 
-      <button type="button" id="btn-close-stats" class="close-btn" aria-label="Close Dashboard" @click="session.closeOverlay()">OK</button>
+      <button type="button" id="btn-close-stats" class="close-btn" @click="session.closeOverlay()">OK</button>
     </div>
   </div>
 </template>

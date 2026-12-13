@@ -74,8 +74,8 @@ const progressWidth = computed(() => {
 
 <template>
   <!-- Section: Live Telemetry Board -->
-  <section id="score-board" aria-live="polite" aria-atomic="true">
-    <div id="score-text" :data-warning-active="warningAttribute">
+  <section id="score-board">
+    <div id="score-text" aria-live="polite" aria-atomic="true" :data-warning-active="warningAttribute">
       <span v-if="warningActive" style="color: #f59e0b; font-weight: bold;">{{ t(warning!) }}</span>
       <template v-else-if="isSynop">{{ t('lblPrismDeviation') }}</template>
       <template v-else>{{ t('correctLabel') }}: <strong>{{ snapshot.score }}</strong> / {{ t('totalLabel') }}: <strong>{{ snapshot.total }}</strong></template>

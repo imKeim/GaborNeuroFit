@@ -180,8 +180,8 @@ onBeforeUnmount(() => {
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
                                 <span class="settings-label" data-i18n="lblSettingAnaglyph">{{ t('lblSettingAnaglyph') }}</span>
                                 <div id="select-anaglyph" class="pill-group" style="max-width: 45%;">
-                                    <button type="button" class="pill-btn" data-value="true" :class="{ active: pillActive(hydrated, settings.hardware.anaglyph, 'true') }" @click="setHardware({ anaglyph: true })" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
-                                    <button type="button" class="pill-btn" data-value="false" :class="{ active: pillActive(hydrated, settings.hardware.anaglyph, 'false') }" @click="setHardware({ anaglyph: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
+                                    <button type="button" class="pill-btn" data-value="true" :aria-pressed="String(pillActive(hydrated, settings.hardware.anaglyph, 'true'))" :class="{ active: pillActive(hydrated, settings.hardware.anaglyph, 'true') }" @click="setHardware({ anaglyph: true })" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
+                                    <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, settings.hardware.anaglyph, 'false'))" :class="{ active: pillActive(hydrated, settings.hardware.anaglyph, 'false') }" @click="setHardware({ anaglyph: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
                             </div>
                             <span class="settings-help" data-i18n-html="helpAnaglyph" id="help-anaglyph" v-html="t('helpAnaglyph')"></span>
@@ -193,8 +193,8 @@ onBeforeUnmount(() => {
                                 <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
                                     <span class="settings-label" data-i18n="lblSettingRedSide" style="color: #cbd5e1;">{{ t('lblSettingRedSide') }}</span>
                                     <div id="select-red-side" class="pill-group" :style="{ pointerEvents: anaglyphPanelActive ? 'auto' : 'none' }">
-                                        <button type="button" class="pill-btn" data-value="left" :class="{ active: pillActive(hydrated, settings.hardware.redEyeSide, 'left') }" :disabled="!anaglyphPanelActive" @click="setHardware({ redEyeSide: 'left' })" data-i18n="optSideLeft">{{ t('optSideLeft') }}</button>
-                                        <button type="button" class="pill-btn" data-value="right" :class="{ active: pillActive(hydrated, settings.hardware.redEyeSide, 'right') }" :disabled="!anaglyphPanelActive" @click="setHardware({ redEyeSide: 'right' })" data-i18n="optSideRight">{{ t('optSideRight') }}</button>
+                                        <button type="button" class="pill-btn" data-value="left" :aria-pressed="String(pillActive(hydrated, settings.hardware.redEyeSide, 'left'))" :class="{ active: pillActive(hydrated, settings.hardware.redEyeSide, 'left') }" :disabled="!anaglyphPanelActive" @click="setHardware({ redEyeSide: 'left' })" data-i18n="optSideLeft">{{ t('optSideLeft') }}</button>
+                                        <button type="button" class="pill-btn" data-value="right" :aria-pressed="String(pillActive(hydrated, settings.hardware.redEyeSide, 'right'))" :class="{ active: pillActive(hydrated, settings.hardware.redEyeSide, 'right') }" :disabled="!anaglyphPanelActive" @click="setHardware({ redEyeSide: 'right' })" data-i18n="optSideRight">{{ t('optSideRight') }}</button>
                                     </div>
                                 </div>
                             </div>
@@ -202,8 +202,8 @@ onBeforeUnmount(() => {
                                 <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
                                     <span class="settings-label" data-i18n="lblSettingLazySide" style="color: #cbd5e1;">{{ t('lblSettingLazySide') }}</span>
                                     <div id="select-lazy-side" class="pill-group" :style="{ pointerEvents: anaglyphPanelActive ? 'auto' : 'none' }">
-                                        <button type="button" class="pill-btn" data-value="left" :class="{ active: pillActive(hydrated, settings.hardware.lazyEyeSide, 'left') }" :disabled="!anaglyphPanelActive" @click="setHardware({ lazyEyeSide: 'left' })" data-i18n="optSideLeft">{{ t('optSideLeft') }}</button>
-                                        <button type="button" class="pill-btn" data-value="right" :class="{ active: pillActive(hydrated, settings.hardware.lazyEyeSide, 'right') }" :disabled="!anaglyphPanelActive" @click="setHardware({ lazyEyeSide: 'right' })" data-i18n="optSideRight">{{ t('optSideRight') }}</button>
+                                        <button type="button" class="pill-btn" data-value="left" :aria-pressed="String(pillActive(hydrated, settings.hardware.lazyEyeSide, 'left'))" :class="{ active: pillActive(hydrated, settings.hardware.lazyEyeSide, 'left') }" :disabled="!anaglyphPanelActive" @click="setHardware({ lazyEyeSide: 'left' })" data-i18n="optSideLeft">{{ t('optSideLeft') }}</button>
+                                        <button type="button" class="pill-btn" data-value="right" :aria-pressed="String(pillActive(hydrated, settings.hardware.lazyEyeSide, 'right'))" :class="{ active: pillActive(hydrated, settings.hardware.lazyEyeSide, 'right') }" :disabled="!anaglyphPanelActive" @click="setHardware({ lazyEyeSide: 'right' })" data-i18n="optSideRight">{{ t('optSideRight') }}</button>
                                     </div>
                                 </div>
                             </div>
@@ -236,8 +236,8 @@ onBeforeUnmount(() => {
                                 <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
                                     <span class="settings-label" data-i18n="lblSettingFusionLock">{{ t('lblSettingFusionLock') }}</span>
                                     <div id="select-fusion-lock" class="pill-group" style="max-width: 45%;" :style="{ pointerEvents: anaglyphPanelActive ? 'auto' : 'none' }">
-                                        <button type="button" class="pill-btn" data-value="true" :class="{ active: pillActive(hydrated, gabor.fusionLock, 'true') }" :disabled="!anaglyphPanelActive" @click="setGabor({ fusionLock: true })" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
-                                        <button type="button" class="pill-btn" data-value="false" :class="{ active: pillActive(hydrated, gabor.fusionLock, 'false') }" :disabled="!anaglyphPanelActive" @click="setGabor({ fusionLock: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
+                                        <button type="button" class="pill-btn" data-value="true" :aria-pressed="String(pillActive(hydrated, gabor.fusionLock, 'true'))" :class="{ active: pillActive(hydrated, gabor.fusionLock, 'true') }" :disabled="!anaglyphPanelActive" @click="setGabor({ fusionLock: true })" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
+                                        <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, gabor.fusionLock, 'false'))" :class="{ active: pillActive(hydrated, gabor.fusionLock, 'false') }" :disabled="!anaglyphPanelActive" @click="setGabor({ fusionLock: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                     </div>
                                 </div>
                                 <span class="settings-help" data-i18n-html="helpFusionLock" id="help-fusion-lock" v-html="t('helpFusionLock')"></span>

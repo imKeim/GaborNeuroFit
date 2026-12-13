@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useSession } from '../../../app/useSession'
 
 const session = useSession()
 const { snapshot, hud, settings } = session
+const { t } = useI18n()
 
 /**
  * The wordmark drops to its initials only when the full name would be clipped: the
@@ -145,7 +147,7 @@ function leave(): void {
         type="button"
         class="control-btn"
         data-hint="hintBtnMute"
-        aria-label="Toggle Sound"
+        :aria-label="t('ariaMute')"
         :disabled="hud.mute.disabled"
         @pointerenter="enterMouse(hoverHints.mute)"
         @pointerleave="leave()"
@@ -158,7 +160,7 @@ function leave(): void {
         type="button"
         class="control-btn"
         data-hint="hintBtnPause"
-        aria-label="Pause Session"
+        :aria-label="t('ariaPause')"
         :disabled="lockedByOverlay(hud.pause.disabled)"
         @pointerenter="enterMouse(pauseHintKey)"
         @pointerleave="leave()"
@@ -171,7 +173,7 @@ function leave(): void {
         type="button"
         class="control-btn"
         data-hint="hintBtnInfo"
-        aria-label="Clinical Handbook"
+        :aria-label="t('ariaInfo')"
         :disabled="lockedByOverlay(hud.info.disabled)"
         @pointerenter="enterMouse(hoverHints.info)"
         @pointerleave="leave()"
@@ -184,7 +186,7 @@ function leave(): void {
         type="button"
         class="control-btn"
         data-hint="hintBtnStats"
-        aria-label="Patient Dashboard"
+        :aria-label="t('ariaStats')"
         :disabled="lockedByOverlay(hud.stats.disabled)"
         @pointerenter="enterMouse(hoverHints.stats)"
         @pointerleave="leave()"
@@ -197,7 +199,7 @@ function leave(): void {
         type="button"
         class="control-btn"
         data-hint="hintBtnSettings"
-        aria-label="Therapy Settings"
+        :aria-label="t('ariaSettings')"
         :disabled="lockedByOverlay(hud.settings.disabled)"
         @pointerenter="enterMouse(hoverHints.settings)"
         @pointerleave="leave()"
