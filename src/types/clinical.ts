@@ -270,6 +270,11 @@ export interface AppState {
      * perception up to ~20 arcseconds of stereoscopic resolution.
      */
     rdsDisparity: number;
+    /**
+     * @description Post-answer melt left to run, 0 = intact shape, 1 = gone.
+     * It only ever moves after the answer: the trial itself keeps `rdsDisparity`.
+     */
+    rdsDissolve?: number;
     /** @description Toggles automatic progression to the next stereogram trial */
     rdsAutoAdvance: boolean;
     /** @description Dynamic target allocation side for RDS task answers */

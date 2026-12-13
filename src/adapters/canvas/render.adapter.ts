@@ -98,6 +98,7 @@ export function createRenderAdapter(options: RenderAdapterOptions): RenderPort {
             state.rdsDriftY = frame.driftY;
             state.rdsIsFloating = frame.floating;
             state.rdsDisparity = frame.disparity;
+            state.rdsDissolve = frame.dissolve ?? 0;
             state.rdsDotSize = frame.dotSize;
             state.rdsDensity = frame.density;
             drawRandomDotStereogram(overlayCanvas, overlayCtx, state, frame.shuffleNoise, frame.hideShape);

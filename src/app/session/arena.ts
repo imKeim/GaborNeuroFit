@@ -93,10 +93,11 @@ export interface ArenaRenderer {
      */
     resumeLoop(): void;
     drawGaborFrame(centralContrast: number, phaseOffset: number): void;
-    drawRds(shuffleNoise: boolean, hideShape: boolean, disparity?: number): void;
+    drawRds(shuffleNoise: boolean, hideShape: boolean, disparity?: number, dissolve?: number): void;
     /**
-     * Melts the hidden stereogram shape in place: the same noise grid, the disparity
-     * animated to zero, then the loop stops. Called when the trial is answered.
+     * Melts the hidden stereogram shape in place: the same noise grid, the fringe
+     * eroding from the square's edge into the anchor noise, then the loop stops.
+     * Called when the trial is answered.
      */
     dissolveRdsShape(): void;
     drawSynoptophore(factor: number): void;
@@ -319,7 +320,7 @@ export function createArenaRenderer(deps: ArenaDeps): ArenaRenderer {
         rds.driftY.value = 0;
     }
 
-    function drawRds(shuffleNoise: boolean, hideShape: boolean, disparity = rds.disparity.value): void {
+    function drawRds(shuffleNoise: boolean, hideShape: boolean, disparity = rds.disparity.value, dissolve = 0): void {
         renderPort().rds({
             disparity,
             dotSize: settings.value.rds.dotSize,
@@ -331,6 +332,7 @@ export function createArenaRenderer(deps: ArenaDeps): ArenaRenderer {
             floating: settings.value.rds.floating,
             shuffleNoise,
             hideShape,
+            dissolve,
         });
     }
 
@@ -338,7 +340,12 @@ export function createArenaRenderer(deps: ArenaDeps): ArenaRenderer {
      * The answer ends the trial, not the picture: the noise grid stays exactly as the
      * patient saw it and only the hidden shape melts away. Reshuffling here used to
      * replace the stereogram with a second, unrelated dot field before the next trial.
-     * The animation is finite (one shot, ~240 ms), so the resting frame stays still.
+     *
+     * The melt erodes the coloured fringe from the square's outer edge inward and
+     * dissolves it into the anchor noise — in place, no lateral travel — while the
+     * renderer splits the disparity between the eyes so both sides converge on the
+     * shape's own centre. The animation is finite (one shot, ~240 ms), so the resting
+     * frame stays still.
      */
     function dissolveRdsShape(): void {
         stopLoop();
@@ -353,9 +360,15 @@ export function createArenaRenderer(deps: ArenaDeps): ArenaRenderer {
             frameHandle = 0;
             if (mode.value !== 'rds' || paused.value) return;
             const progress = Math.min(1, (clock.now() - started) / RDS_DISSOLVE_MS);
-            const eased = 1 - (1 - progress) ** 2;
-            drawRds(false, false, Math.round(from * (1 - eased)));
-            if (progress < 1) frameHandle = requestAnimationFrame(tick);
+            if (progress >= 1) {
+                drawRds(false, true);
+                return;
+            }
+            // Ease-out cubic: the fringe starts to give way immediately, then settles
+            // softly into the field instead of stopping dead.
+            const eased = 1 - (1 - progress) ** 3;
+            drawRds(false, false, from, eased);
+            frameHandle = requestAnimationFrame(tick);
         };
         frameHandle = requestAnimationFrame(tick);
     }

@@ -31,6 +31,8 @@ export interface RdsFrame {
     readonly floating: boolean;
     readonly shuffleNoise: boolean;
     readonly hideShape: boolean;
+    /** Post-answer melt, 0 = intact shape, 1 = fully dissolved into the field. */
+    readonly dissolve?: number;
 }
 
 export interface SynopFrame {
