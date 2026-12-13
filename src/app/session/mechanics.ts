@@ -229,6 +229,11 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
         arena.stopLoop();
         timer.stop();
         timerRemaining.value = settings.value.gabor.timerLimitMinutes * 60;
+        // One owner for "the block is cleared": the runtime can never stay paused
+        // behind a fresh block. The fatigue timer pauses the runtime without raising
+        // the shell flag, so a reset that only trusted the flag left every later
+        // dispatch swallowed. Callers that must keep a pause re-apply it themselves.
+        deps.driver()?.resume();
         deps.resetSessionId();
     }
 
