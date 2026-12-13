@@ -48,6 +48,9 @@ function measureBrand(): void {
   // bar's inner width minus the circles, with a guaranteed gap.
   const style = getComputedStyle(bar)
   const inner = bar.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+  // The landscape shield hides the shell: there is no layout to measure and no brand
+  // to shorten, so the hidden DOM must not carry the compact class.
+  if (inner <= 0) return
   const available = inner - controls.getBoundingClientRect().width - BRAND_GAP
 
   // Measure the full name even while the short one is shown, then put the live text
