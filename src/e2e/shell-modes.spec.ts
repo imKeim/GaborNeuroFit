@@ -39,6 +39,14 @@ test.describe('reactive shell: stereopsis and vergence', () => {
         const errors: string[] = [];
         page.on('pageerror', (error) => errors.push(error.message));
 
+        // Auto-advance is on by default, which keeps the stereogram running after an
+        // answer (feedback -> advancing -> cueing), so the primary button would never
+        // return to its idle wording. Turning it off is what makes the "Next
+        // Stereogram" half of the button matrix observable.
+        await page.addInitScript(() => {
+            localStorage.setItem('gnf.settings.v2', JSON.stringify({ version: 2, rds: { autoAdvance: false } }));
+        });
+
         await page.goto('/?mode=rds');
 
         await expect(container(page)).toHaveAttribute('data-app-mode', 'rds');
@@ -47,6 +55,9 @@ test.describe('reactive shell: stereopsis and vergence', () => {
 
         await clickStart(page);
         await expect(start(page)).toBeDisabled();
+        // The primary button reports the live trial instead of re-offering a start;
+        // the cue (180 ms) and awaiting phases both read as "in progress".
+        await expect(start(page)).toHaveText(/Stereogram in Progress/, { timeout: 3000 });
         // The permanent cross turns into a white halo only once the stereogram is
         // on screen and waiting for the answer.
         await expect(container(page)).toHaveAttribute('data-cross-state', 'white-halo', { timeout: 3000 });

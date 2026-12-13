@@ -225,6 +225,7 @@
   "rdsLeaderboardDetails": "Dot Size: {size}px {'|'} Noise Density: {density}%",
   "rdsLeaderboardStats": "Score: <strong>{score}/{total}</strong> {'|'} Stage: {level}/5 {'|'} Dispar: {disparity}px",
   "rdsNextBtn": "Next Stereogram",
+  "rdsRunningBtn": "Stereogram in Progress",
   "rdsStartBtn": "Start Stereogram",
   "reflashBtn": "Re-Flash",
   "resetBtn": "Reset",

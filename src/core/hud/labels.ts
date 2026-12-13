@@ -11,6 +11,7 @@ export const HUD_LABELS = {
     resetSession: 'btnResetSession',
     startStereogram: 'rdsStartBtn',
     nextStereogram: 'rdsNextBtn',
+    rdsRunningBtn: 'rdsRunningBtn',
     startAlignment: 'synopStartBtn',
     lockFusion: 'btnSynopLock',
     slipReset: 'btnSynopBreak',

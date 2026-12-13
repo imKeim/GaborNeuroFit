@@ -76,6 +76,8 @@ function primaryLabel(input: HudInput): string {
     }
 
     if (mode === 'rds') {
+        // A manual pause is not a running trial: only `running` may claim progress.
+        if (session.gate === 'running' && phase !== 'idle') return HUD_LABELS.rdsRunningBtn;
         return session.total > 0 ? HUD_LABELS.nextStereogram : HUD_LABELS.startStereogram;
     }
 

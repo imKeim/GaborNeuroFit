@@ -225,6 +225,7 @@
   "rdsLeaderboardDetails": "Размер точки: {size}px {'|'} Плотность шума: {density}%",
   "rdsLeaderboardStats": "Счет: <strong>{score}/{total}</strong> {'|'} Этап: {level}/5 {'|'} Диспат: {disparity}px",
   "rdsNextBtn": "Далее стереограмма",
+  "rdsRunningBtn": "Идёт стереограмма",
   "rdsStartBtn": "Старт стереограммы",
   "reflashBtn": "Повторить вспышку",
   "resetBtn": "Сброс",
