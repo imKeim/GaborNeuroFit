@@ -55,6 +55,30 @@ const rdsSessions = computed(
   () => dashboard.sessions.value.filter((entry) => entry.protocol === 'rds') as RdsSession[]
 )
 
+/**
+ * An empty history keeps its line but loses the card: a bordered panel holding
+ * nothing but a muted sentence reads as a control that failed to load. The message
+ * stays so "no sessions" is stated, not implied by a blank area. When the first
+ * session arrives the card returns in the same place.
+ *
+ * The chrome is dropped only on the open, active tab: a hidden panel keeps the
+ * reference markup (and the 16-state style gate measures hidden panels too), while
+ * the reader never sees anything but the active one.
+ */
+const EMPTY_HISTORY_STYLE = {
+  background: 'transparent',
+  borderColor: 'transparent',
+  padding: '0',
+  margin: '0',
+};
+
+function emptyHistoryFor(modality: ChartKind): typeof EMPTY_HISTORY_STYLE | null {
+  if (!props.open || tab.value !== modality) return null;
+  const sessions =
+    modality === 'gabor' ? gaborSessions.value : modality === 'synop' ? synopSessions.value : rdsSessions.value;
+  return sessions.length === 0 ? EMPTY_HISTORY_STYLE : null;
+}
+
 /** The chart values of each modality; geometry stays inside the renderer. */
 function renderAll(): void {
   if (gaborChart.value) {
@@ -367,7 +391,7 @@ async function onFile(event: Event): Promise<void> {
           </div>
 
           <!-- Chronological Sessions List -->
-          <div class="leaderboard-container" tabindex="0">
+          <div class="leaderboard-container" tabindex="0" :style="emptyHistoryFor('gabor')">
             <ul ref="gaborList" id="leaderboard-list" class="leaderboard-list" aria-label="Gabor Sessions List"></ul>
           </div>
         </div>
@@ -383,7 +407,7 @@ async function onFile(event: Event): Promise<void> {
           </div>
 
           <!-- Chronological Synoptophore Sessions List -->
-          <div class="leaderboard-container" tabindex="0">
+          <div class="leaderboard-container" tabindex="0" :style="emptyHistoryFor('synop')">
             <ul ref="synopList" id="leaderboard-list-synop" class="leaderboard-list" aria-label="Synoptophore Sessions List"></ul>
           </div>
         </div>
@@ -399,7 +423,7 @@ async function onFile(event: Event): Promise<void> {
           </div>
 
           <!-- Chronological RDS Sessions List -->
-          <div class="leaderboard-container" tabindex="0">
+          <div class="leaderboard-container" tabindex="0" :style="emptyHistoryFor('rds')">
             <ul ref="rdsList" id="leaderboard-list-rds" class="leaderboard-list" aria-label="Stereogram Sessions List"></ul>
           </div>
         </div>

@@ -243,6 +243,39 @@ test.describe('reactive shell: legacy patient dashboard', () => {
         await expect(page.locator('body')).not.toHaveClass(/modal-is-open/);
     });
 
+    /**
+     * An empty history is a state, not a missing block: the line stays, the card
+     * chrome goes. A bordered panel holding nothing but a muted sentence reads as a
+     * control that failed to load, while the fixed-height sheet leaves the gap either
+     * way. Only the visible tab drops the chrome; the first session brings the card
+     * back on the same spot.
+     */
+    test('states an empty history as a line without the card chrome', async ({ page }) => {
+        await seed(page, []);
+        await openDashboard(page);
+
+        const tabs = [
+            { button: null, panel: '#tab-gabor-content' },
+            { button: '#tab-synop', panel: '#tab-tab-synop-content' },
+            { button: '#tab-rds', panel: '#tab-rds-content' },
+        ] as const;
+
+        for (const { button, panel } of tabs) {
+            if (button) await page.click(button);
+            const card = page.locator(`${panel} .leaderboard-container`);
+            expect(await card.evaluate((el) => el.textContent?.trim())).toContain('История пуста');
+            expect(await card.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+        }
+
+        await seed(page, [gabor('g1', 1, 55)]);
+        await page.reload();
+        await openDashboard(page);
+
+        const filled = page.locator('#tab-gabor-content .leaderboard-container');
+        expect(await filled.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+        await expect(filled.locator('.leaderboard-item')).toHaveCount(1);
+    });
+
     test('adds, selects and deletes patient profiles', async ({ page }) => {
         await seed(page, [gabor('g1', 1, 55), gabor('g2', 2, 45)]);
         await openDashboard(page);
