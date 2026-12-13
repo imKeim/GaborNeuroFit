@@ -12,7 +12,8 @@ const { snapshot, hud, settings } = session
  * span would add a node to every parity snapshot — so the decision only rewrites its
  * text, and Twemoji re-renders the 🧿 on the next frame.
  */
-const FULL_BRAND = '🧿 GaborNeuroFit'
+const FULL_TEXT = 'GaborNeuroFit'
+const FULL_BRAND = `🧿 ${FULL_TEXT}`
 const SHORT_BRAND = '🧿 GNF'
 /** Minimum air between the wordmark and the first circle. */
 const BRAND_GAP = 8
@@ -39,34 +40,31 @@ function setBrand(compact: boolean): void {
 
 function measureBrand(): void {
   const heading = titleEl.value
-  const bar = heading?.closest<HTMLElement>('#top-bar')
-  const controls = bar?.querySelector<HTMLElement>('#top-controls')
-  if (!heading || !bar || !controls) return
-
-  // The heading is a flex item whose width follows its own content, so measuring it
-  // would feed the decision back into itself. What the row can give is stable: the
-  // bar's inner width minus the circles, with a guaranteed gap.
-  const style = getComputedStyle(bar)
-  const inner = bar.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+  if (!heading) return
   // The landscape shield hides the shell: there is no layout to measure and no brand
   // to shorten, so the hidden DOM must not carry the compact class.
-  if (inner <= 0) return
-  const available = inner - controls.getBoundingClientRect().width - BRAND_GAP
+  if (heading.clientWidth === 0) return
 
-  // Measure the full name even while the short one is shown, then put the live text
-  // back untouched (innerHTML keeps the Twemoji image).
-  const current = heading.innerHTML
+  // Ask the layout itself instead of re-deriving the width: swap the full wordmark in,
+  // read whether it overflows its own box, and put the live text back untouched.
+  // `scrollWidth` already accounts for the device font and the Twemoji image, so the
+  // decision survives letterspacing, zoom and the icon's fixed display size.
+  const logo = heading.querySelector('img')
+  const fullMarkup = `${logo ? logo.outerHTML : '🧿'} ${FULL_TEXT}`
+  const live = heading.innerHTML
   const hadCompact = brandIsCompact
-  heading.classList.remove('brand-compact')
-  heading.textContent = FULL_BRAND
+  if (hadCompact) heading.classList.remove('brand-compact')
+  heading.innerHTML = fullMarkup
+  // A range over the content, not `scrollWidth`: the latter never reports less than
+  // the box, so the reserved gap would read as a permanent overflow.
   const range = document.createRange()
   range.selectNodeContents(heading)
   const needed = range.getBoundingClientRect().width
-  heading.innerHTML = current
+  const overflowing = needed + BRAND_GAP > heading.clientWidth
+  heading.innerHTML = live
   if (hadCompact) heading.classList.add('brand-compact')
 
-  const compact = needed > available
-  if (compact !== brandIsCompact) setBrand(compact)
+  if (overflowing !== brandIsCompact) setBrand(overflowing)
 }
 
 function scheduleMeasure(): void {
