@@ -20,15 +20,20 @@ export default defineConfig({
   reporter: 'html',
   
   use: {
-    baseURL: 'http://localhost:5173',
+    /**
+     * @architecture Pinned to IPv4: on this machine `localhost` resolves to `::1` first, so a
+     * `localhost` health check never sees a Vite server bound to 127.0.0.1 (and vice versa).
+     */
+    baseURL: 'http://127.0.0.1:5173',
     /** @architecture Capture traces on retry to debug subtle asynchronous race conditions. */
     trace: 'on-first-retry',
   },
 
   /* Context: Integration server orchestration */
   webServer: {
-    command: 'npm run dev',
-    url: 'http://localhost:5173',
+    /** @architecture `--strictPort`: a busy 5173 must fail loudly instead of drifting to 5174. */
+    command: 'npm run dev -- --host 127.0.0.1 --port 5173 --strictPort',
+    url: 'http://127.0.0.1:5173',
     reuseExistingServer: !process.env.CI,
   },
 
