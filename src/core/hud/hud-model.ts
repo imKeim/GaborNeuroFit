@@ -53,6 +53,16 @@ export interface HudModel {
 
 const button = (labelKey: string, disabled: boolean, visible = true): HudButton => ({ labelKey, disabled, visible });
 
+/**
+ * Phases where a trial owns the arena. The primary button names the progress instead
+ * of offering it, and stays disabled — one rule for both stimuli, so the wording
+ * cannot drift apart again.
+ */
+function trialInProgress(mode: AppMode, phase: TrialPhase): boolean {
+    if (mode === 'rds') return phase !== 'idle';
+    return phase === 'cueing' || phase === 'exposing' || phase === 'feedback' || phase === 'advancing';
+}
+
 /** Pause is structurally refused during time-critical visual phases. */
 function pauseBlockedByPhase(input: HudInput): boolean {
     if (input.mode === 'gabor') {
@@ -76,9 +86,13 @@ function primaryLabel(input: HudInput): string {
     }
 
     if (mode === 'rds') {
+        // A manual pause is not a running trial: only `running` may claim progress.
+        if (session.gate === 'running' && trialInProgress(mode, phase)) return HUD_LABELS.rdsRunningBtn;
         return session.total > 0 ? HUD_LABELS.nextStereogram : HUD_LABELS.startStereogram;
     }
 
+    // Same contract as the stereogram: a flash that is already running cannot be started.
+    if (session.gate === 'running' && trialInProgress(mode, phase)) return HUD_LABELS.flashRunningBtn;
     if (phase === 'awaiting') return HUD_LABELS.reflash;
     return session.total > 0 ? HUD_LABELS.nextFlash : HUD_LABELS.startFlash;
 }
@@ -91,12 +105,8 @@ function primaryDisabled(input: HudInput): boolean {
 
     if (mode === 'synoptophore') return false;
 
-    if (mode === 'rds') {
-        return phase !== 'idle';
-    }
-
-    // Gabor
-    if (phase === 'cueing' || phase === 'exposing' || phase === 'feedback' || phase === 'advancing') return true;
+    // Both stimuli: a live trial owns the button; awaiting waits for the answer.
+    if (trialInProgress(mode, phase)) return true;
     if (phase === 'awaiting') return staticStimulus;
     return false;
 }

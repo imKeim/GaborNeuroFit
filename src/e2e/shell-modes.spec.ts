@@ -39,6 +39,14 @@ test.describe('reactive shell: stereopsis and vergence', () => {
         const errors: string[] = [];
         page.on('pageerror', (error) => errors.push(error.message));
 
+        // Auto-advance is on by default, which keeps the stereogram running after an
+        // answer (feedback -> advancing -> cueing), so the primary button would never
+        // return to its idle wording. Turning it off is what makes the "Next
+        // Stereogram" half of the button matrix observable.
+        await page.addInitScript(() => {
+            localStorage.setItem('gnf.settings.v2', JSON.stringify({ version: 2, rds: { autoAdvance: false } }));
+        });
+
         await page.goto('/?mode=rds');
 
         await expect(container(page)).toHaveAttribute('data-app-mode', 'rds');
@@ -47,6 +55,9 @@ test.describe('reactive shell: stereopsis and vergence', () => {
 
         await clickStart(page);
         await expect(start(page)).toBeDisabled();
+        // The primary button reports the live trial instead of re-offering a start;
+        // the cue (180 ms) and awaiting phases both read as "in progress".
+        await expect(start(page)).toHaveText(/Stereogram in Progress/, { timeout: 3000 });
         // The permanent cross turns into a white halo only once the stereogram is
         // on screen and waiting for the answer.
         await expect(container(page)).toHaveAttribute('data-cross-state', 'white-halo', { timeout: 3000 });
@@ -57,6 +68,95 @@ test.describe('reactive shell: stereopsis and vergence', () => {
         await expect(start(page)).toHaveText(/Next Stereogram/, { timeout: 6000 });
 
         expect(errors).toEqual([]);
+    });
+
+    test('keeps the resting stereogram visible between manual trials', async ({ page }) => {
+        const errors: string[] = [];
+        page.on('pageerror', (error) => errors.push(error.message));
+
+        // Auto-advance off is what leaves the block in `idle` between answers: the
+        // trial is over, the patient is asked to start the next one by hand.
+        await page.addInitScript(() => {
+            localStorage.setItem('gnf.settings.v2', JSON.stringify({ version: 2, rds: { autoAdvance: false } }));
+        });
+
+        await page.goto('/?mode=rds');
+
+        // Nothing has been answered yet, so the shutter is still up.
+        await expect(container(page)).toHaveAttribute('data-curtain-active', 'true');
+
+        await clickStart(page);
+        await expect(container(page)).toHaveAttribute('data-cross-state', 'white-halo', { timeout: 3000 });
+        expect(await paintedPixels(page)).toBeGreaterThan(10000);
+
+        await page.click('#btn-left');
+        // The button only offers the next stereogram once the 300 ms feedback has
+        // elapsed and the machine has returned to idle.
+        await expect(start(page)).toHaveText(/Next Stereogram/, { timeout: 6000 });
+
+        // The inter-trial resting frame is the static dot field, not the grey shutter.
+        await expect(container(page)).toHaveAttribute('data-curtain-active', 'false', { timeout: 2000 });
+        expect(await paintedPixels(page)).toBeGreaterThan(10000);
+
+        // One static frame, no hidden RAF loop behind the resting field.
+        const snapshot = (): Promise<string> =>
+            page.evaluate(() => (document.getElementById('overlayCanvas') as HTMLCanvasElement).toDataURL());
+        const first = await snapshot();
+        await page.waitForTimeout(300);
+        expect(await snapshot()).toBe(first);
+
+        expect(errors).toEqual([]);
+    });
+
+    test('keeps the answered dot field and only melts the hidden shape', async ({ page }) => {
+        // Frozen clock: the feedback beat (300 ms) and the dissolve (240 ms) are the
+        // window in which the old build swapped in a second, unrelated dot field.
+        await page.clock.install();
+        await page.addInitScript(() => {
+            localStorage.setItem('gnf.settings.v2', JSON.stringify({ version: 2, rds: { autoAdvance: false } }));
+        });
+        await page.goto('/?mode=rds');
+        await page.clock.runFor(600);
+
+        const snapshot = (): Promise<string> =>
+            page.evaluate(() => (document.getElementById('overlayCanvas') as HTMLCanvasElement).toDataURL());
+
+        await clickStart(page);
+        await page.clock.runFor(220);
+        await expect(container(page)).toHaveAttribute('data-cross-state', 'white-halo');
+        const withShape = await snapshot();
+
+        await page.click('#btn-left');
+        // Dissolve finished, the 300 ms feedback has not: the shape is gone, the grid is not.
+        await page.clock.runFor(260);
+        const dissolved = await snapshot();
+        expect(dissolved).not.toBe(withShape);
+
+        // The idle frame is the very same picture: no reshuffle after the answer.
+        await page.clock.runFor(100);
+        expect(await snapshot()).toBe(dissolved);
+        await page.clock.runFor(400);
+        expect(await snapshot()).toBe(dissolved);
+    });
+
+    test('still covers the arena when the block completes', async ({ page }) => {
+        // A one-trial block must end exactly as before: the dot field is replaced by
+        // the shutter because the session is over, not resting.
+        await page.addInitScript(() => {
+            localStorage.setItem(
+                'gnf.settings.v2',
+                JSON.stringify({ version: 2, rds: { autoAdvance: false, sessionLimit: 1 } })
+            );
+        });
+
+        await page.goto('/?mode=rds');
+
+        await clickStart(page);
+        await expect(container(page)).toHaveAttribute('data-cross-state', 'white-halo', { timeout: 3000 });
+        await page.click('#btn-left');
+
+        await expect(start(page)).toHaveText(/Reset Session/, { timeout: 6000 });
+        await expect(container(page)).toHaveAttribute('data-curtain-active', 'true');
     });
 
     test('paints vergence targets, refuses a center lock and finishes with a slip', async ({ page }) => {

@@ -13,11 +13,14 @@ export type AudioCueName =
     | 'gold'
     | 'silver'
     | 'reset'
-    | 'uiClick';
+    | 'uiClick'
+    | 'saved';
 
 export interface AudioOptions {
     /** Stereo pan for dichoptic feedback [-1..1]. */
     readonly pan?: number;
+    /** Where the pan settles by the end of the chime; defaults to `pan`. */
+    readonly panTo?: number;
 }
 
 export interface AudioPort {

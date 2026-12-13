@@ -151,6 +151,7 @@ async function addProfile(): Promise<void> {
   }
   newName.value = ''
   session.resetSessionProgress()
+  session.uiSound('click')
 }
 
 /** The reference refuses the last profile before it asks, and asks before it deletes. */
@@ -206,9 +207,17 @@ const MODE_PROTOCOLS = [
   'synoptophore',
 ] as const
 
+/**
+ * Labels written by earlier builds must keep importing after a cosmetic change (the
+ * RDS icon moved from 🧊 to 🌫️). The icon is decoration, not vocabulary, so it is
+ * stripped before the comparison instead of pinning a second label table.
+ */
+const withoutIcon = (label: string): string => label.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '').trim()
+
 function protocolForLabel(label: string): string | null {
+  const wanted = withoutIcon(label)
   for (const protocol of MODE_PROTOCOLS) {
-    if (modeLabel(protocol) === label) return protocol
+    if (withoutIcon(modeLabel(protocol)) === wanted) return protocol
   }
   return null
 }
@@ -228,9 +237,11 @@ function exportCsv(): void {
   link.click()
   document.body.removeChild(link)
   URL.revokeObjectURL(link.href)
+  session.uiSound('saved')
 }
 
 function pickFile(): void {
+  session.uiSound('click')
   importInput.value?.click()
 }
 
@@ -340,7 +351,7 @@ async function onFile(event: Event): Promise<void> {
             <span class="tab-btn-text" data-i18n="tabSynop">{{ t('tabSynop') }}</span>
           </button>
           <button type="button" id="tab-rds" class="tab-btn" :class="{ active: tab === 'rds' }" @click="tab = 'rds'">
-            <span class="tab-btn-icon">🧊</span>
+            <span class="tab-btn-icon">🌫️</span>
             <span class="tab-btn-text" data-i18n="tabRDS">{{ t('tabRDS') }}</span>
           </button>
         </nav>

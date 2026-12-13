@@ -108,5 +108,7 @@ export default defineConfig({
     globals: true,
     /** @description Strictly isolates unit tests from Playwright E2E browser automation. */
     exclude: [...configDefaults.exclude, '**/e2e/**'],
+    /** @description Pins the test clock so date/CSV cases are deterministic on any machine. */
+    env: { TZ: 'Asia/Vladivostok' },
   },
 });

@@ -4,8 +4,9 @@
  * the milestone evaluation, the two answer paths, the primary action and the
  * synoptophore target / drag handlers.
  *
- * The module owns the timer locals (`timerRemaining`, `timerRunning`, `timerEndAt`,
- * `timerHandle`) and the two drag origins, so each group has exactly one writer.
+ * The fatigue timer itself lives in `timer.ts`; this module owns only the expiry
+ * sequence that follows a close, plus the two drag origins, so each group has
+ * exactly one writer.
  * Every counter and clinical parameter it reads belongs to the composition root and
  * arrives as a `Ref`; the machine arrives as a getter and is resolved at call time,
  * because it is created after this module.
@@ -18,7 +19,7 @@
  * @license GNU GPL v3
  */
 
-import { ref, type Ref } from 'vue';
+import type { Ref } from 'vue';
 import type { ClockPort } from '../../ports/clock.port';
 import type { AudioPort } from '../../ports/audio.port';
 import type { SettingsV2 } from '../../core/settings/schema';
@@ -32,6 +33,7 @@ import { applyRdsTrial, levelFromDisparity } from '../../core/psychometrics/rds-
 import { sessionGate, SESSION_CAPABILITIES } from '../../core/session/session-gate';
 import type { ArenaRenderer } from './arena';
 import type { HintPresenter } from './hints';
+import { createSessionTimer } from './timer';
 
 const MILESTONE_STREAK = 12;
 const TARGET_LIMIT = 50;
@@ -137,17 +139,32 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
         synop,
     } = deps;
 
-    const timerRemaining = ref(settings.value.gabor.timerLimitMinutes * 60);
-    let timerRunning = false;
-    let timerEndAt = 0;
-    let timerHandle = 0;
-
     let dragStartX = 0;
     let dragStartY = 0;
 
     /** The one lifecycle gate: every guard below asks this, never the raw pair. */
     const gate = () => sessionGate({ completed: completed.value, paused: paused.value });
     const capabilities = () => SESSION_CAPABILITIES[gate()];
+
+    /**
+     * The fatigue timer keeps its locals and tick in `timer.ts`; the close path
+     * below belongs here, next to the reset and answer logic it shares the
+     * runtime with.
+     */
+    const timer = createSessionTimer({
+        clock,
+        settings,
+        gate,
+        onExpired: () => {
+            completed.value = true;
+            completionReason.value = 'timer';
+            arena.stopLoop();
+            deps.driver()?.pause();
+            arena.renderIdle();
+            audio.play('gold');
+        },
+    });
+    const timerRemaining = timer.remaining;
 
     // ================= Target =================
     function stepTarget(): void {
@@ -170,67 +187,6 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
         synop.targetX.value = lockedX ? 0 : Math.max(-TARGET_LIMIT, Math.min(TARGET_LIMIT, Math.round(nextX)));
         synop.targetY.value = lockedY ? 0 : Math.max(-TARGET_LIMIT, Math.min(TARGET_LIMIT, Math.round(nextY)));
         deps.driver()?.dispatch('MOVE');
-    }
-
-    // ================= Timer =================
-
-    /** Clinical fatigue protocol: counts active foveation time, freezes while paused. */
-    function startTimerIfNeeded(): void {
-        const limit = settings.value.gabor.timerLimitMinutes;
-        if (limit <= 0 || timerRunning || gate() === 'completed') return;
-        if (timerRemaining.value <= 0) timerRemaining.value = limit * 60;
-        timerRunning = true;
-        timerEndAt = clock.now() + timerRemaining.value * 1000;
-        scheduleTimerTick();
-    }
-
-    function scheduleTimerTick(): void {
-        if (timerHandle !== 0) return;
-        timerHandle = clock.setTimeout(timerTick, 1000);
-    }
-
-    function timerTick(): void {
-        timerHandle = 0;
-        if (!timerRunning) return;
-
-        if (gate() === 'paused') {
-            timerEndAt += 1000;
-            scheduleTimerTick();
-            return;
-        }
-
-        const remaining = Math.max(0, Math.round((timerEndAt - clock.now()) / 1000));
-        timerRemaining.value = remaining;
-
-        if (remaining <= 0) {
-            stopTimer();
-            completed.value = true;
-            completionReason.value = 'timer';
-            arena.stopLoop();
-            deps.driver()?.pause();
-            arena.renderIdle();
-            audio.play('gold');
-            return;
-        }
-
-        scheduleTimerTick();
-    }
-
-    function stopTimer(): void {
-        timerRunning = false;
-        if (timerHandle !== 0) {
-            clock.clearTimeout(timerHandle);
-            timerHandle = 0;
-        }
-    }
-
-    function isTimerRunning(): boolean {
-        return timerRunning;
-    }
-
-    /** Former `updateSettings` line: an idle timer follows the new limit at once. */
-    function syncTimerWithSettings(next: SettingsV2): void {
-        if (!timerRunning) timerRemaining.value = next.gabor.timerLimitMinutes * 60;
     }
 
     // ================= Reset =================
@@ -271,7 +227,7 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
         completionReason.value = null;
         arena.resetStimulusReuse();
         arena.stopLoop();
-        stopTimer();
+        timer.stop();
         timerRemaining.value = settings.value.gabor.timerLimitMinutes * 60;
         deps.resetSessionId();
     }
@@ -353,7 +309,7 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
 
         if (gabor.level.value > previousLevel) audio.play('levelUp');
         else if (gabor.level.value < previousLevel) audio.play('levelDown');
-        else if (isCorrect) audio.play('success', { pan: correctSide === 'left' ? -0.4 : 0.4 });
+        else if (isCorrect) audio.play('success', { pan: correctSide === 'left' ? -0.4 : 0.4, panTo: 0 });
         else audio.play('error');
 
         evaluateGaborMilestone();
@@ -389,7 +345,7 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
 
         if (rds.level.value > previousLevel) audio.play('levelUp');
         else if (rds.level.value < previousLevel) audio.play('levelDown');
-        else if (isCorrect) audio.play('success', { pan: rds.targetSide.value === 'left' ? -0.4 : 0.4 });
+        else if (isCorrect) audio.play('success', { pan: rds.targetSide.value === 'left' ? -0.4 : 0.4, panTo: 0 });
         else audio.play('error');
 
         evaluateRdsMilestone();
@@ -420,6 +376,7 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
                 resetSessionState();
                 deps.driver()?.resume();
                 arena.renderIdle();
+                audio.play('reset');
                 return;
             case 'resume':
                 togglePause();
@@ -430,7 +387,7 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
 
         if (mode.value === 'synoptophore') {
             if (synop.phase.value === 'idle') {
-                startTimerIfNeeded();
+                timer.startIfNeeded();
                 hints.showHint('hintBtnStart');
                 deps.driver()?.dispatch('START');
             } else if (synop.phase.value === 'aligning') {
@@ -445,7 +402,7 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
         if (mode.value === 'rds') {
             if (rds.phase.value === 'idle') {
                 milestone.value = 'none';
-                startTimerIfNeeded();
+                timer.startIfNeeded();
                 hints.showHint('hintBtnStart');
                 deps.driver()?.dispatch('START');
             }
@@ -462,7 +419,7 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
         if (gabor.phase.value === 'idle') {
             milestone.value = 'none';
             arena.setReuseStimulus(false);
-            startTimerIfNeeded();
+            timer.startIfNeeded();
             hints.showHint('hintBtnStart');
             deps.driver()?.dispatch('START');
         }
@@ -506,11 +463,10 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
         if (paused.value) {
             paused.value = false;
             deps.driver()?.resume();
-            if (mode.value === 'gabor' && (gabor.phase.value === 'exposing' || (gabor.phase.value === 'awaiting' && deps.isStatic()))) {
-                arena.startGaborLoop();
-            }
-            if (mode.value === 'rds' && rds.phase.value === 'awaiting') arena.startRdsLoop();
+            // The arena owns the loop: the same call serves a manual pause and a sheet.
+            arena.resumeLoop();
             hints.showHint('hintBtnResume');
+            audio.play('uiClick');
             return;
         }
 
@@ -519,6 +475,7 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
         arena.stopLoop();
         deps.driver()?.pause();
         hints.showHint('hintBtnPause');
+        audio.play('uiClick');
     }
 
     /**
@@ -537,10 +494,10 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
 
     return {
         timerRemaining,
-        isTimerRunning,
-        syncTimerWithSettings,
-        startTimerIfNeeded,
-        stopTimer,
+        isTimerRunning: timer.isRunning,
+        syncTimerWithSettings: timer.syncWithSettings,
+        startTimerIfNeeded: timer.startIfNeeded,
+        stopTimer: timer.stop,
         resetSessionState,
         resetSessionProgress,
         evaluateGaborMilestone,

@@ -46,6 +46,25 @@ describe('HUD primary button', () => {
         expect(buildHudModel({ ...base, phase: 'awaiting', staticStimulus: true }).primary.disabled).toBe(true);
     });
 
+    it('names the running flash in every active flash phase', () => {
+        for (const phase of ['cueing', 'exposing', 'feedback', 'advancing'] as const) {
+            expect(buildHudModel({ ...base, phase }).primary).toMatchObject({
+                labelKey: HUD_LABELS.flashRunningBtn,
+                disabled: true,
+            });
+        }
+    });
+
+    it('does not claim progress for a paused flash', () => {
+        const paused = { ...base.session, gate: 'paused' as const, total: 2 };
+        expect(buildHudModel({ ...base, phase: 'advancing', session: paused }).primary.labelKey).toBe(
+            HUD_LABELS.nextFlash
+        );
+        expect(buildHudModel({ ...base, phase: 'awaiting', session: paused }).primary.labelKey).toBe(
+            HUD_LABELS.reflash
+        );
+    });
+
     it('shows Reset Session and enables it when the session is completed', () => {
         const model = buildHudModel({
             ...base,
@@ -78,6 +97,48 @@ describe('HUD primary button', () => {
             buildHudModel({ ...base, mode: 'rds', session: { ...base.session, total: 2 } }).primary.labelKey
         ).toBe(HUD_LABELS.nextStereogram);
         expect(buildHudModel({ ...base, mode: 'rds', phase: 'awaiting' }).primary.disabled).toBe(true);
+    });
+
+    it('names the running stereogram in every active RDS phase', () => {
+        for (const phase of ['cueing', 'awaiting', 'feedback', 'advancing'] as const) {
+            expect(buildHudModel({ ...base, mode: 'rds', phase }).primary).toMatchObject({
+                labelKey: HUD_LABELS.rdsRunningBtn,
+                disabled: true,
+            });
+        }
+    });
+
+    it('keeps idle RDS wording before the first answer and after it', () => {
+        expect(buildHudModel({ ...base, mode: 'rds' }).primary).toMatchObject({
+            labelKey: HUD_LABELS.startStereogram,
+            disabled: false,
+        });
+        expect(
+            buildHudModel({ ...base, mode: 'rds', session: { ...base.session, total: 1 } }).primary
+        ).toMatchObject({ labelKey: HUD_LABELS.nextStereogram, disabled: false });
+    });
+
+    it('does not claim progress for a paused stereogram', () => {
+        const paused = { ...base.session, gate: 'paused' as const };
+        const beforeFirst = buildHudModel({ ...base, mode: 'rds', phase: 'awaiting', session: paused });
+        expect(beforeFirst.primary).toMatchObject({ labelKey: HUD_LABELS.startStereogram, disabled: true });
+        const afterFirst = buildHudModel({
+            ...base,
+            mode: 'rds',
+            phase: 'awaiting',
+            session: { ...paused, total: 1 },
+        });
+        expect(afterFirst.primary).toMatchObject({ labelKey: HUD_LABELS.nextStereogram, disabled: true });
+    });
+
+    it('keeps Reset Session as the RDS priority when completed', () => {
+        const model = buildHudModel({
+            ...base,
+            mode: 'rds',
+            phase: 'awaiting',
+            session: { ...base.session, gate: 'completed', total: 1 },
+        });
+        expect(model.primary).toMatchObject({ labelKey: HUD_LABELS.resetSession, disabled: false });
     });
 
     it('follows the Synoptophore phase', () => {

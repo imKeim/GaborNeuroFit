@@ -220,12 +220,15 @@
 
 #container.paused-state #cross {
     /* Keep: ties `[data-cross-state="dimmed"]`; module 07 would win by order. */
+    /* Hidden states delay the visibility flip so the 150 ms opacity fade is seen. */
+    --cross-visibility-delay: 0.15s;
     opacity: 0 !important;
     visibility: hidden;
 }
 
 #container.paused-state.calibration-active #cross {
     /* Keep: must beat the paused cross lock above while the L/R test is open. */
+    --cross-visibility-delay: 0s;
     opacity: 1 !important;
     visibility: visible;
 }
@@ -247,6 +250,28 @@
     font-size: clamp(10px, 2.5vw, 12px);
     color: var(--color-ink-secondary);
     font-weight: 700;
+    /* The stacked state is toggled by measurement in `ModeStatusBar.vue`; the bar
+       grows like every other surface of the shell instead of jumping one line. */
+    transition: height 0.2s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+/*
+ * Stacked only when the two columns really cannot share a line with air: each one gets
+ * its own row, and the extra line is revealed by the height transition above. The
+ * arena is width-limited on a portrait phone, so its square does not shrink.
+ */
+#mode-status-bar.status-stacked {
+    height: 2.8em;
+}
+
+#mode-status-bar.status-stacked .status-content {
+    align-content: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #mode-status-bar {
+        transition: none;
+    }
 }
 
 .status-content {
@@ -259,6 +284,19 @@
     transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease;
     transform: translateY(0);
     opacity: 1;
+}
+
+/*
+ * Narrow screens only: a real minimum gap and browser-driven wrapping, so the columns
+ * never touch and the second line appears exactly when the text stops fitting. Above
+ * this width the dock is wide enough for both columns with the natural space-between.
+ */
+@media (max-width: 640px) {
+    .status-content {
+        flex-wrap: wrap;
+        column-gap: 16px;
+        row-gap: 1px;
+    }
 }
 
 #status-hint {

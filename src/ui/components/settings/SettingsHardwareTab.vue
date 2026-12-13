@@ -116,7 +116,7 @@ function clearNudgeTimers(button: HTMLElement): void {
   nudgeTimers.delete(button)
 }
 
-function performNudge(button: HTMLElement): void {
+function performNudge(button: HTMLElement, sound = true): void {
   const targetId = button.dataset.nudgeTarget
   if (!targetId) return
   const slider = document.getElementById(targetId) as HTMLInputElement | null
@@ -126,8 +126,14 @@ function performNudge(button: HTMLElement): void {
   const min = parseInt(slider.min, 10) || 0
   const max = parseInt(slider.max, 10) || 255
   const current = parseInt(slider.value, 10) || 0
-  slider.value = Math.max(min, Math.min(max, current + dir * step)).toString()
+  const next = Math.max(min, Math.min(max, current + dir * step))
+  // A nudge that hits the bound is not an action; it stays silent like a press that
+  // the machine refuses.
+  if (next === current) return
+  slider.value = next.toString()
   slider.dispatchEvent(new Event('input', { bubbles: true }))
+  // Only the first step of a hold clicks: the 45 ms repeat would turn into a buzz.
+  if (sound) session.uiSound('click')
 }
 
 function onNudgePointerDown(event: PointerEvent): void {
@@ -137,7 +143,7 @@ function onNudgePointerDown(event: PointerEvent): void {
   performNudge(button)
   const timers: NudgeTimers = {
     timeout: window.setTimeout(() => {
-      timers.interval = window.setInterval(() => performNudge(button), 45)
+      timers.interval = window.setInterval(() => performNudge(button, false), 45)
     }, 350),
     interval: null,
   }

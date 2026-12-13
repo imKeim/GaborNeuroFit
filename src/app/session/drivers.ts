@@ -17,6 +17,7 @@
 
 import type { Ref } from 'vue';
 import type { AudioPort } from '../../ports/audio.port';
+import type { ClockPort } from '../../ports/clock.port';
 import type { SettingsV2 } from '../../core/settings/schema';
 import type { AppMode } from '../../core/types/clinical';
 import type { GaborPhase, RdsPhase, SynopPhase } from '../../core/types/runtime';
@@ -25,7 +26,6 @@ import { rdsMachine, type RdsContext, type RdsEvent } from '../../core/fsm/rds.m
 import { synopMachine, type SynopContext, type SynopEvent } from '../../core/fsm/synop.machine';
 import { SessionRuntime } from '../../core/session/session-runtime';
 import type { Effect } from '../../core/fsm/effects';
-import { browserClock } from '../../adapters/clock.browser.adapter';
 import type { ArenaRenderer } from './arena';
 import type { HintPresenter } from './hints';
 import type { SessionJournal } from './journal';
@@ -42,6 +42,8 @@ export interface ModeDriver {
 }
 
 export interface DriverDeps {
+    /** The composition root owns the clock; the runtimes never reach for a global one. */
+    readonly clock: ClockPort;
     readonly settings: Ref<SettingsV2>;
     readonly milestone: Ref<'none' | 'mastered' | 'limit'>;
     /** `completeSession` carries the reason the block closed. */
@@ -119,13 +121,13 @@ export function createMachineDrivers(deps: DriverDeps): MachineDrivers {
             const runtime = new SessionRuntime<RdsPhase, RdsEvent, RdsContext>({
                 machine: rdsMachine,
                 context: rdsContext,
-                clock: browserClock,
+                clock: deps.clock,
                 onEffect: handleEffect,
                 onTransition: (state, event) => {
                     rdsPhase.value = state;
                     if (state === 'feedback') {
-                        arena.drawRds(false, true);
-                        arena.stopLoop();
+                        // The same dots stay; only the hidden shape melts away.
+                        arena.dissolveRdsShape();
                     } else if (state === 'idle' || state === 'completed') {
                         arena.stopLoop();
                     }
@@ -145,7 +147,7 @@ export function createMachineDrivers(deps: DriverDeps): MachineDrivers {
             const runtime = new SessionRuntime<SynopPhase, SynopEvent, SynopContext>({
                 machine: synopMachine,
                 context: synopContext,
-                clock: browserClock,
+                clock: deps.clock,
                 onEffect: handleEffect,
                 onTransition: (state, event) => {
                     synopPhase.value = state;
@@ -173,7 +175,7 @@ export function createMachineDrivers(deps: DriverDeps): MachineDrivers {
         const runtime = new SessionRuntime<GaborPhase, GaborEvent, GaborContext>({
             machine: gaborMachine,
             context: gaborContext,
-            clock: browserClock,
+            clock: deps.clock,
             onEffect: handleEffect,
             onTransition: (state, event) => {
                 gaborPhase.value = state;

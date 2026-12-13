@@ -18,6 +18,10 @@ export interface HotkeyActions {
     resetDeviation(): void;
     closeOverlay(): void;
     isOverlayOpen(): boolean;
+    /** The sheet in front of the arena right now; the panel key toggles it. */
+    activeSheet(): HotkeyPanel | null;
+    /** A real dialog or the L/R fusion test owns the screen: every panel key dies. */
+    modalBlocksHotkeys(): boolean;
     openPanel(panel: HotkeyPanel): void;
     /** Mirrors `hud.<panel>.disabled`: the key dies where the button is greyed. */
     isPanelEnabled(panel: HotkeyPanel): boolean;
@@ -126,15 +130,24 @@ export function useHotkeys(actions: HotkeyActions): void {
 
         if (isTextEntry(event.target)) return;
 
-        if (actions.isOverlayOpen()) return;
+        if (actions.modalBlocksHotkeys()) return;
 
         for (const [panel, keys] of PANEL_KEYS) {
             if (!keys.includes(key)) continue;
+            // The OS auto-repeat of a held key must not flicker the sheet.
+            if (event.repeat) return;
+            if (actions.activeSheet() === panel) {
+                event.preventDefault();
+                actions.closeOverlay();
+                return;
+            }
             if (!actions.isPanelEnabled(panel)) return;
             event.preventDefault();
             actions.openPanel(panel);
             return;
         }
+
+        if (actions.isOverlayOpen()) return;
 
         if (PAUSE_KEYS.includes(key)) {
             event.preventDefault();

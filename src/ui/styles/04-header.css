@@ -15,6 +15,16 @@
     box-shadow: 0 8px 24px var(--color-black-a22);
 }
 
+/*
+ * The nazar is a logomark, not a glyph: it keeps its display size while the wordmark
+ * around it scales down, so the brand never turns into a tiny dot. On a wide viewport
+ * `1.1em` is already larger, so that size is untouched.
+ */
+#app-title img.emoji {
+    width: max(16px, 1.1em);
+    height: max(16px, 1.1em);
+}
+
 #app-title {
     margin: 0;
     font-size: clamp(11px, 3.2vw, 16px);
@@ -25,6 +35,24 @@
     flex: 1 1 auto;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+/*
+ * Narrow screens: keep a little air after the wordmark so it never sits flush against
+ * the first circle. The padding shrinks only the text area; the circles do not move.
+ */
+@media (max-width: 480px) {
+    #app-title {
+        padding-right: 8px;
+    }
+}
+
+/*
+ * The initials are short, not small: they keep the display size the wordmark has on a
+ * wide viewport instead of inheriting the squeezed `3.2vw` step.
+ */
+#app-title.brand-compact {
+    font-size: clamp(14px, 4vw, 16px);
 }
 
 #top-controls {

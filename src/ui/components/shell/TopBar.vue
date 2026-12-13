@@ -1,9 +1,99 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useSession } from '../../../app/useSession'
 
 const session = useSession()
 const { snapshot, hud, settings } = session
+
+/**
+ * The wordmark drops to its initials only when the full name would be clipped: the
+ * threshold depends on the device font, so it is measured, not guessed with a media
+ * query. The heading stays the single text node of the reference build — a wrapper
+ * span would add a node to every parity snapshot — so the decision only rewrites its
+ * text, and Twemoji re-renders the 🧿 on the next frame.
+ */
+const FULL_TEXT = 'GaborNeuroFit'
+const FULL_BRAND = `🧿 ${FULL_TEXT}`
+const SHORT_BRAND = '🧿 GNF'
+/**
+ * Minimum air between the wordmark and the first circle. It is deliberately a few
+ * pixels wider than the CSS padding: the layout rounds to sub-pixels, and an exact
+ * match leaves a 1–2 px window where the browser shows an ellipsis.
+ */
+const BRAND_GAP = 12
+
+const titleEl = ref<HTMLElement | null>(null)
+let measureObserver: ResizeObserver | null = null
+let measureFrame = 0
+
+/** The live state, plain: comparing text would fight Twemoji, which removes the 🧿. */
+let brandIsCompact = false
+
+/**
+ * The initials keep the large display size of the full wordmark (`brand-compact` in
+ * CSS): the brand is short, not smaller. Only the decision is measured at the
+ * wordmark's natural size, or the compact font would feed back into the threshold.
+ */
+function setBrand(compact: boolean): void {
+  const heading = titleEl.value
+  if (!heading) return
+  brandIsCompact = compact
+  heading.classList.toggle('brand-compact', compact)
+  heading.textContent = compact ? SHORT_BRAND : FULL_BRAND
+}
+
+function measureBrand(): void {
+  const heading = titleEl.value
+  if (!heading) return
+  // The landscape shield hides the shell: there is no layout to measure and no brand
+  // to shorten, so the hidden DOM must not carry the compact class.
+  if (heading.clientWidth === 0) return
+
+  // Ask the layout itself instead of re-deriving the width: swap the full wordmark in,
+  // read whether it overflows its own box, and put the live text back untouched.
+  // `scrollWidth` already accounts for the device font and the Twemoji image, so the
+  // decision survives letterspacing, zoom and the icon's fixed display size.
+  const logo = heading.querySelector('img')
+  const fullMarkup = `${logo ? logo.outerHTML : '🧿'} ${FULL_TEXT}`
+  const live = heading.innerHTML
+  const hadCompact = brandIsCompact
+  if (hadCompact) heading.classList.remove('brand-compact')
+  heading.innerHTML = fullMarkup
+  // A range over the content, not `scrollWidth`: the latter never reports less than
+  // the box, so the reserved gap would read as a permanent overflow.
+  const range = document.createRange()
+  range.selectNodeContents(heading)
+  const needed = range.getBoundingClientRect().width
+  const overflowing = needed + BRAND_GAP > heading.clientWidth
+  heading.innerHTML = live
+  if (hadCompact) heading.classList.add('brand-compact')
+
+  if (overflowing !== brandIsCompact) setBrand(overflowing)
+}
+
+function scheduleMeasure(): void {
+  cancelAnimationFrame(measureFrame)
+  // Two frames: one after the current layout, one after the emoji images settle.
+  measureFrame = requestAnimationFrame(() => {
+    measureBrand()
+    measureFrame = requestAnimationFrame(measureBrand)
+  })
+}
+
+onMounted(() => {
+  scheduleMeasure()
+  if (typeof ResizeObserver !== 'undefined' && titleEl.value) {
+    measureObserver = new ResizeObserver(scheduleMeasure)
+    measureObserver.observe(titleEl.value)
+  }
+  // Late webfonts and the twemoji swap change the intrinsic width.
+  void document.fonts?.ready.then(scheduleMeasure)
+})
+
+onBeforeUnmount(() => {
+  cancelAnimationFrame(measureFrame)
+  measureObserver?.disconnect()
+})
 
 const muted = computed(() => settings.value.system.muted)
 const pauseGlyph = computed(() => (snapshot.value.gate === 'paused' ? '▶️' : '⏸️'))
@@ -47,7 +137,7 @@ function leave(): void {
 <template>
   <!-- Section: Top HUD Navigation & Trigger Panel -->
   <header id="top-bar" role="banner" :class="{ 'locked-state': snapshot.gate === 'completed' }">
-    <h1 id="app-title" aria-label="Gabor Neuro Fit">🧿 GaborNeuroFit</h1>
+    <h1 id="app-title" ref="titleEl" aria-label="Gabor Neuro Fit">🧿 GaborNeuroFit</h1>
 
     <nav id="top-controls" aria-label="Application Tools">
       <button
