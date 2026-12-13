@@ -14,15 +14,22 @@
   <!-- GNU GPL v3 License -->
   <a href="https://www.gnu.org/licenses/gpl-3.0"><img src="https://img.shields.io/badge/License-GPLv3-blue.svg" alt="License: GPL v3"></a>
   
+  <!-- Framework & State -->
+  <img src="https://img.shields.io/badge/Vue_3-4FC08D?style=flat&logo=vuedotjs&logoColor=white" alt="Vue 3">
+  <img src="https://img.shields.io/badge/Pinia-2C3E50?style=flat&logo=pinia&logoColor=FFD859" alt="Pinia">
+  <img src="https://img.shields.io/badge/vue--i18n-35495E?style=flat" alt="vue-i18n">
+
   <!-- Core Arch & Languages -->
   <img src="https://img.shields.io/badge/TypeScript-Strict-3178C6?style=flat&logo=typescript&logoColor=white" alt="TypeScript">
   <img src="https://img.shields.io/badge/Vite-646CFF?style=flat&logo=Vite&logoColor=white" alt="Vite">
   <img src="https://img.shields.io/badge/HTML5-E34F26?style=flat&logo=html5&logoColor=white" alt="HTML5">
   <img src="https://img.shields.io/badge/CSS3-1572B6?style=flat&logo=css3&logoColor=white" alt="CSS3">
+  <img src="https://img.shields.io/badge/PWA-5A0FC8?style=flat&logo=pwa&logoColor=white" alt="PWA">
 
   <!-- Testing Pyramid & QA -->
   <img src="https://img.shields.io/badge/Vitest-Unit_Tests-729B1B?style=flat&logo=vitest&logoColor=white" alt="Vitest">
   <img src="https://img.shields.io/badge/Playwright-E2E-2EAD33?style=flat&logo=playwright&logoColor=white" alt="Playwright">
+  <img src="https://img.shields.io/badge/A11y-axe--core-0B4F6C?style=flat" alt="Accessibility">
   <img src="https://img.shields.io/badge/Dependabot-Active-025E8C?style=flat&logo=dependabot&logoColor=white" alt="Dependabot">
 
   <!-- Clinical Hardware APIs -->
@@ -34,7 +41,11 @@
 </p>
 
 <p align="center">
-  GaborNeuroFit is a serverless, cross-platform web application designed for amblyopia ("lazy eye") rehabilitation, visual crowding correction, and contrast sensitivity training. It uniquely combines monocular occlusion (patching) and advanced dichoptic (3D anaglyph) visual stimulation under a unified, scientifically backed clinical framework.
+  GaborNeuroFit is a serverless, cross-platform web application designed for amblyopia (“lazy eye”) rehabilitation, visual crowding correction, and contrast sensitivity training. It uniquely combines monocular occlusion (patching) and advanced dichoptic (3D anaglyph) visual stimulation under a unified, scientifically backed clinical framework.
+</p>
+
+<p align="center">
+  Built with <strong>Vue 3</strong>, <strong>Pinia</strong> and <strong>vue-i18n</strong> on a strict TypeScript core, bundled by Vite.
 </p>
 
 <p align="center" style="font-size: 1.25em; font-weight: bold;">
@@ -52,19 +63,19 @@
 
 My name is Pavel. I have had anisometropic amblyopia (lazy eye caused by unequal refractive power between the eyes) since childhood. At age 26, after undergoing laser eye correction, I set a goal: to do whatever it took to wake up my lazy eye and teach my brain to see binocularly.
 
-I searched the entire Internet for recovery software, but found **absolutely nothing** of clinical value. The existing training methods were incredibly tedious and frustrating. Staring at flat text or trying to read with a lazy eye is an exhausting chore. All you can think is: *"I just want to read this line like a normal person!"* It feels like a punishment, not a path to healing.
+I searched the entire Internet for recovery software, but found **absolutely nothing** of clinical value. The existing training methods were incredibly tedious and frustrating. Staring at flat text or trying to read with a lazy eye is an exhausting chore. All you can think is: *“I just want to read this line like a normal person!”* It feels like a punishment, not a path to healing.
 
 During my research, I discovered the Steam game *BiColor - Lazy Eye Game Trainer*. I want to give special thanks to its creator because the idea of coloring shapes in 3D glasses was a beautiful spark of inspiration. However, because I completely lack motor fusion (binocular alignment), I experienced a constant physical gap between the two eyes' images. Without proper binocular fusion locks, my lazy eye drifted uncontrollably.
 
-When I consulted local eye clinics, they simply shook their heads: *"We don't treat adult amblyopia. Give up."*
+When I consulted local eye clinics, they simply shook their heads: *“We don't treat adult amblyopia. Give up.”*
 
 I refused to accept that. I dove into visual neuroscience, studying spatial frequencies, lateral inhibition, and binocular gating. I partnered with the **Gemini 1.5 Flash** neural network, and together we built this software. Under the hood, the code is optimized for performance and clinical precision. I wrote this because nobody else would build it for us. I hope it brings you and your children the progress you've been fighting for.
 
-## 🔬 The Scientific "Whys"
+## 🔬 The Scientific “Whys”
 
 ### Why Gabor Patches? (🧿)
 
-Gabor patches are the "letters" of the primary visual cortex ($V1$). The simple cells in your brain's occipital lobe are strictly tuned to detect lines at specific angles. By forcing your weaker eye to resolve these faint, blurry lines right at your sensory threshold, you directly drive synaptic remodeling (Hebbian plasticity) in $V1$.
+Gabor patches are the “letters” of the primary visual cortex ($V1$). The simple cells in your brain's occipital lobe are strictly tuned to detect lines at specific angles. By forcing your weaker eye to resolve these faint, blurry lines right at your sensory threshold, you directly drive synaptic remodeling (Hebbian plasticity) in $V1$.
 
 ### Why Red-Cyan 3D Glasses? (🕶️)
 
@@ -72,7 +83,7 @@ Patching (occlusion) is a monocular treatment, but it doesn't cure **binocular s
 
 ### Why Flanker Distractors? (🩹)
 
-A lazy eye struggles to read because surrounding letters blur together (the "visual crowding effect"). By presenting the Gabor target to your lazy eye and the flanking distractors to your healthy eye, we train the brain to separate target details under active binocular noise.
+A lazy eye struggles to read because surrounding letters blur together (the “visual crowding effect”). By presenting the Gabor target to your lazy eye and the flanking distractors to your healthy eye, we train the brain to separate target details under active binocular noise.
 
 ### Why Flicker (10 Hz)? (🌀)
 
@@ -84,7 +95,7 @@ Amblyopia and Strabismus (misaligned eyes) are deeply connected. If your extraoc
 
 ### Why Random Dot Stereograms? (🌫️)
 
-Without Red-Cyan 3D glasses, a stereogram is 100% flat monochrome noise. Dynamic Random Dot Stereograms (DRDS) shuffle this noise at 18Hz (boiling static), which physically blocks monocular "cheating" through blinking or tracking borders. This forces the binocular disparity neurons in the secondary visual cortex ($V2$) to compute depth. Pushing this disparity threshold down to the absolute 1-pixel limit (approx. 20 arcseconds of stereopsis) permanently secures stereoscopic depth perception and locks in binocularity.
+Without Red-Cyan 3D glasses, a stereogram is 100% flat monochrome noise. Dynamic Random Dot Stereograms (DRDS) shuffle this noise at 18Hz (boiling static), which physically blocks monocular “cheating” through blinking or tracking borders. This forces the binocular disparity neurons in the secondary visual cortex ($V2$) to compute depth. Pushing this disparity threshold down to the absolute 1-pixel limit (approx. 20 arcseconds of stereopsis) permanently secures stereoscopic depth perception and locks in binocularity.
 
 ## 🎮 Clinical Training Protocols
 
@@ -93,7 +104,7 @@ GaborNeuroFit features 8 scientifically structured active protocols and training
 *   🩹 **Classic Occlusion (Patching)**: The traditional starting point. Monochrome Gabor, meant to be used with a physical eye patch over your strong eye.
 *   ⚡ **Cortical Speed Blitz**: A high-intensity monochrome speed run. 100 ms flashes to train rapid feedforward processing.
 *   🕶️ **Binocular Balance (3D)**: Both eyes open with 3D glasses. Central Gabor is shown to the lazy eye, and faint distractors to the healthy eye.
-*   🌀 **Flicker Resonance (3D)**: The "heavy artillery" mode. The Gabor and distractors pulse at 10 Hz to break deep, stubborn suppression barriers.
+*   🌀 **Flicker Resonance (3D)**: The “heavy artillery” mode. The Gabor and distractors pulse at 10 Hz to break deep, stubborn suppression barriers.
 *   🎯 **Parafoveal Capture (3D)**: The target Gabor jumps to the periphery, forcing your lazy eye to coordinate spatial attention and fast localization.
 *   ⚙️ **Custom Configuration**: Unlocks all individual toggles for clinicians to design custom training routines.
 *   🧲 **Synoptophore (3D Vergence)**: A specialized orthoptic simulator targeting strabismus. You manually align targets, then the software slowly pulls them to center to train ocular muscles.
@@ -109,29 +120,29 @@ GaborNeuroFit features 8 scientifically structured active protocols and training
 
 ## 🧭 Quick Start Guide
 
-### ⚡ "I clicked START and it flashed for a split second! Is it broken?"
+### ⚡ “I clicked START and it flashed for a split second! Is it broken?”
 
-No. The flash is supposed to be fast (100–220 ms). This prevents your strong eye's muscles from adjusting and "cheating". **Do not analyze the lines.** Trust your pure instinct and click Left or Right immediately.
+No. The flash is supposed to be fast (110–240 ms, and shorter as you advance). This prevents your strong eye's muscles from adjusting and “cheating”. **Do not analyze the lines.** Trust your pure instinct and click Left or Right immediately.
 
-### 👓 "The images don't align! I see a double image"
+### 👓 “The images don't align! I see a double image”
 
 Open the settings and drag the **Strong Eye Contrast Balancer** slider down to **15% or 20%**. This makes the healthy eye's image faint, allowing your brain to easily ignore the drift while your weak eye's pathway adapts.
 
-### 🌀 "I feel like I'm completely guessing. Is this even doing anything?"
+### 🌀 “I feel like I'm completely guessing. Is this even doing anything?”
 
-Yes! Perceptual learning operates at the absolute threshold. Trust the adaptive staircase. If your accuracy is above 70%, your visual cortex is resolving the pattern subliminally. This "struggle" is where the brain remodels its synapses.
+Yes! Perceptual learning operates at the absolute threshold. Trust the adaptive staircase. If your accuracy is above 70%, your visual cortex is resolving the pattern subliminally. This “struggle” is where the brain remodels its synapses.
 
-### 🧲 "How do I use the Synoptophore Mode?"
+### 🧲 “How do I use the Synoptophore Mode?”
 
 1. Use WASD, Arrow keys, or touch to move the outer ring until the center dot is perfectly inside it (matching your squint angle).
-2. Click **"LOCK FUSION"**. The software will now slowly pull the ring back to the center (0,0).
-3. Do not let the dot slip out! If it does, press **"SLIPPED / RESET"** and try again.
+2. Click **“LOCK FUSION”**. The software will now slowly pull the ring back to the center (0,0).
+3. Do not let the dot slip out! If it does, press **“SLIPPED / RESET”** and try again.
 
-### 🌫️ "How do I use the Stereogram (RDS) Mode?"
+### 🌫️ “How do I use the Stereogram (RDS) Mode?”
 
 1. **Prepare your hardware:** Wear calibrated Red-Cyan 3D glasses. Ensure the red lens matches the eye configured in your settings (Default: Red filter on the Left eye).
-2. **Bypass Suppression (Crucial):** Before starting, open Settings, click **"L/R Alignment Test"**, and look at the "L" and "R" letters. Use the **W/S keys** (or vertical swipes) to dim the strong eye's contrast until both letters are equally bright. This unblocks the amblyopic eye's pathway. Close the test.
-3. **Start and Fixate:** Click **"START STEREOGRAM"**. Keep your gaze strictly focused on the central cross (+).
+2. **Bypass Suppression (Crucial):** Before starting, open Settings, click **“L/R Alignment Test”**, and look at the “L” and “R” letters. Drag vertically on the arena, or use the **Strong Eye Contrast** slider in the same panel, to dim the strong eye's contrast until both letters are equally bright. This unblocks the amblyopic eye's pathway. Close the test.
+3. **Start and Fixate:** Click **“START STEREOGRAM”**. Keep your gaze strictly focused on the central cross (+).
 4. **Detect the 3D relief:** From the boiling dynamic noise, a hidden 3D square will pop out in relief either on the **Left** or **Right** side of the central cross.
 5. **Submit your answer:**
     *   If the 3D square is on the **left**: Press `A`, `Left Arrow`, swipe left, or click the **Left** button.
