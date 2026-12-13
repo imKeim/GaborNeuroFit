@@ -100,6 +100,40 @@ test.describe('panel hotkeys', () => {
         await expect(page.locator('#pause-watermark')).toHaveClass(/active/);
     });
 
+    test('closing a sheet restarts the running trial loop', async ({ page }) => {
+        // A sheet stops the arena RAF loop. Closing it used to resume the machine but
+        // not the loop, so the stereogram froze under a "trial is running" label.
+        await page.addInitScript(() => {
+            localStorage.setItem('gnf.settings.v2', JSON.stringify({ version: 2, rds: { autoAdvance: false } }));
+        });
+        await page.goto('/?mode=rds');
+
+        await page.locator('#btn-start').click({ force: true });
+        await expect(page.locator('#container')).toHaveAttribute('data-cross-state', 'white-halo', { timeout: 3000 });
+
+        const frame = (): Promise<string> =>
+            page.evaluate(() => (document.getElementById('overlayCanvas') as HTMLCanvasElement).toDataURL());
+
+        const boiling = async (): Promise<boolean> => {
+            const first = await frame();
+            await page.waitForTimeout(300);
+            return (await frame()) !== first;
+        };
+
+        expect(await boiling()).toBe(true);
+
+        await page.keyboard.press(',');
+        await isOpen(page, '#settings-modal');
+        expect(await boiling()).toBe(false);
+
+        await page.keyboard.press(',');
+        await isClosed(page, '#settings-modal');
+
+        await expect(page.locator('#container')).toHaveAttribute('data-paused', 'false');
+        await expect(page.locator('#btn-start')).toHaveText(/Stereogram in Progress/);
+        expect(await boiling()).toBe(true);
+    });
+
     test('a blocked panel stays shut on the keyboard', async ({ page }) => {
         // One attempt ends the run: the top bar locks, so all three HUD actions are
         // disabled without any overlay on screen.

@@ -84,6 +84,12 @@ export interface ArenaRenderer {
     repaintArenaFrame(): void;
     resize(): void;
     stopLoop(): void;
+    /**
+     * Restarts the loop belonging to the current phase after the runtime was resumed
+     * (a sheet closed, a manual pause lifted). The arena owns the loop, so it decides;
+     * a phase that owns no loop is left as is.
+     */
+    resumeLoop(): void;
     drawGaborFrame(centralContrast: number, phaseOffset: number): void;
     drawRds(shuffleNoise: boolean, hideShape: boolean): void;
     drawSynoptophore(factor: number): void;
@@ -394,6 +400,26 @@ export function createArenaRenderer(deps: ArenaDeps): ArenaRenderer {
         }
     }
 
+    /**
+     * Re-arms the loop the current phase owns. `stopLoop` freezes the frame whenever a
+     * sheet opens or the session pauses; resuming the machine alone does not bring the
+     * animation back, so a frozen dot field used to sit behind a "trial is running"
+     * label until the next trial. Each starter guards its own preconditions, so this
+     * only has to name the phase that owns a loop.
+     */
+    function resumeLoop(): void {
+        if (paused.value) return;
+        if (mode.value === 'rds') {
+            if (rds.phase.value === 'awaiting') startRdsLoop();
+            return;
+        }
+        if (mode.value === 'gabor') {
+            if (gaborState.phase.value === 'exposing' || (gaborState.phase.value === 'awaiting' && isStatic())) startGaborLoop();
+            return;
+        }
+        if (synop.phase.value === 'aligning' || synop.phase.value === 'pulling') startSynopLoop();
+    }
+
     function attach(elements: ArenaElements): void {
         arena.value = elements;
         renderPort().resize();
@@ -423,6 +449,7 @@ export function createArenaRenderer(deps: ArenaDeps): ArenaRenderer {
         repaintArenaFrame,
         resize,
         stopLoop,
+        resumeLoop,
         drawGaborFrame,
         drawRds,
         drawSynoptophore,

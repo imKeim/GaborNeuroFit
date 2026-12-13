@@ -462,10 +462,8 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
         if (paused.value) {
             paused.value = false;
             deps.driver()?.resume();
-            if (mode.value === 'gabor' && (gabor.phase.value === 'exposing' || (gabor.phase.value === 'awaiting' && deps.isStatic()))) {
-                arena.startGaborLoop();
-            }
-            if (mode.value === 'rds' && rds.phase.value === 'awaiting') arena.startRdsLoop();
+            // The arena owns the loop: the same call serves a manual pause and a sheet.
+            arena.resumeLoop();
             hints.showHint('hintBtnResume');
             return;
         }

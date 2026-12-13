@@ -581,6 +581,9 @@ function createFacade(): SessionFacade {
         if (!wasPausedBeforeOverlay) {
             paused.value = false;
             drivers.resume();
+            // Opening the sheet stopped the arena loop; resuming the machine does not
+            // restart it, so the frame would stay frozen under a running-trial label.
+            arenaRenderer.resumeLoop();
         }
         wasPausedBeforeOverlay = false;
     }
