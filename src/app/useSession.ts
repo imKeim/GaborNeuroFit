@@ -91,6 +91,8 @@ export interface SessionFacade {
     resetTarget(): void;
     togglePause(): void;
     toggleMute(): void;
+    /** Short confirmation for dashboard actions; UI feedback, not clinical audio. */
+    uiSound(cue: 'click' | 'saved'): void;
     /**
      * `main:Store.resetSessionProgress`: clears the live block and rotates its id so
      * the next answer can never land on the patient that was on screen before.
@@ -154,7 +156,7 @@ function createFacade(): SessionFacade {
     const milestone = ref<'none' | 'mastered' | 'limit'>('none');
 
     // --- Legacy dialogs ---
-    const { dialog, showAlert, askConfirm, resolveDialog } = createDialogService();
+    const { dialog, showAlert, askConfirm, resolveDialog: resolveDialogState } = createDialogService();
 
     // --- Gabor ---
     const gaborPhase = ref<GaborPhase>('idle');
@@ -462,6 +464,7 @@ function createFacade(): SessionFacade {
     }
 
     function toggleFusionTest(): void {
+        audio.play('uiClick');
         if (fusionTest.value) {
             fusionTest.value = false;
             if (!wasPausedBeforeFusion) {
@@ -573,11 +576,15 @@ function createFacade(): SessionFacade {
             }
         }
         ui.open(name);
+        audio.play('uiClick');
     }
 
     function closeOverlay(): void {
-        if (fusionTest.value) toggleFusionTest();
+        const wasOpen = ui.overlay !== null;
+        const wasFusion = fusionTest.value;
+        if (wasFusion) toggleFusionTest();
         ui.close();
+        if (wasOpen && !wasFusion) audio.play('uiClick');
         if (!wasPausedBeforeOverlay) {
             paused.value = false;
             drivers.resume();
@@ -593,7 +600,7 @@ function createFacade(): SessionFacade {
 
     /**
      * The mechanics are forwarded member by member so the facade keeps its flat
-     * 36-key shape. `toggleMute` is the one action that takes the root's write path
+     * 37-key shape. `toggleMute` is the one action that takes the root's write path
      * as an argument; everything else is called as is.
      */
     const {
@@ -619,7 +626,10 @@ function createFacade(): SessionFacade {
         dialog,
         showAlert,
         askConfirm,
-        resolveDialog,
+        resolveDialog(value) {
+            audio.play('uiClick');
+            resolveDialogState(value);
+        },
         hintKey,
         hoverHint,
         warning,
@@ -647,6 +657,9 @@ function createFacade(): SessionFacade {
         togglePause,
         toggleMute() {
             mechanics.toggleMute(updateSettings);
+        },
+        uiSound(cue) {
+            audio.play(cue === 'saved' ? 'saved' : 'uiClick');
         },
         resetSessionProgress,
         openOverlay,

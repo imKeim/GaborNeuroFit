@@ -151,6 +151,7 @@ async function addProfile(): Promise<void> {
   }
   newName.value = ''
   session.resetSessionProgress()
+  session.uiSound('click')
 }
 
 /** The reference refuses the last profile before it asks, and asks before it deletes. */
@@ -236,9 +237,11 @@ function exportCsv(): void {
   link.click()
   document.body.removeChild(link)
   URL.revokeObjectURL(link.href)
+  session.uiSound('saved')
 }
 
 function pickFile(): void {
+  session.uiSound('click')
   importInput.value?.click()
 }
 

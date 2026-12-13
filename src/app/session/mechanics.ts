@@ -309,7 +309,7 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
 
         if (gabor.level.value > previousLevel) audio.play('levelUp');
         else if (gabor.level.value < previousLevel) audio.play('levelDown');
-        else if (isCorrect) audio.play('success', { pan: correctSide === 'left' ? -0.4 : 0.4 });
+        else if (isCorrect) audio.play('success', { pan: correctSide === 'left' ? -0.4 : 0.4, panTo: 0 });
         else audio.play('error');
 
         evaluateGaborMilestone();
@@ -345,7 +345,7 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
 
         if (rds.level.value > previousLevel) audio.play('levelUp');
         else if (rds.level.value < previousLevel) audio.play('levelDown');
-        else if (isCorrect) audio.play('success', { pan: rds.targetSide.value === 'left' ? -0.4 : 0.4 });
+        else if (isCorrect) audio.play('success', { pan: rds.targetSide.value === 'left' ? -0.4 : 0.4, panTo: 0 });
         else audio.play('error');
 
         evaluateRdsMilestone();
@@ -376,6 +376,7 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
                 resetSessionState();
                 deps.driver()?.resume();
                 arena.renderIdle();
+                audio.play('reset');
                 return;
             case 'resume':
                 togglePause();
@@ -465,6 +466,7 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
             // The arena owns the loop: the same call serves a manual pause and a sheet.
             arena.resumeLoop();
             hints.showHint('hintBtnResume');
+            audio.play('uiClick');
             return;
         }
 
@@ -473,6 +475,7 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
         arena.stopLoop();
         deps.driver()?.pause();
         hints.showHint('hintBtnPause');
+        audio.play('uiClick');
     }
 
     /**
