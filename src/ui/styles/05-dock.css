@@ -252,6 +252,35 @@
     font-weight: 700;
 }
 
+/*
+ * Narrow screens: the two status columns (mode and speed) share one line only by
+ * eating each other's air, and the speed value ends flush against the panel edge.
+ * Stacking them gives each line its own room. The bar grows by one line; the arena
+ * is width-limited on a portrait phone, so its square stays the same size.
+ */
+@media (max-width: 400px) {
+    #mode-status-bar {
+        height: auto;
+        min-height: 1.6em;
+    }
+
+    #mode-status-bar .status-content {
+        flex-wrap: wrap;
+        align-content: center;
+        row-gap: 1px;
+    }
+
+    #mode-status-bar .status-content > span {
+        flex: 1 1 100%;
+        min-width: 0;
+        white-space: nowrap;
+    }
+
+    #mode-status-bar #val-active-mode {
+        flex: 0 1 auto;
+    }
+}
+
 .status-content {
     display: flex;
     justify-content: space-between;
