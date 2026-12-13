@@ -352,6 +352,28 @@ describe('session liveness: completion is never a trap', () => {
         expect(phase(session)).toBe('idle');
     });
 
+    /**
+     * `docs/02-state-machines.md` used to say a pause attempt ends the pull as a slip.
+     * The shell has the slip on the primary button and leaves pause unavailable there
+     * (`docs/04-ui-map.md`); this pins the rule so the two documents cannot drift again.
+     */
+    it('keeps the pause unavailable during the pull and ends it as a slip', async () => {
+        const session = await boot({ mode: 'synoptophore' });
+        session.primary();
+        session.moveTarget(6, 0);
+        session.primary();
+        expect(phase(session)).toBe('pulling');
+        expect(session.hud.value.pause.disabled).toBe(true);
+
+        session.togglePause();
+        expect(gate(session)).toBe('running');
+        expect(phase(session)).toBe('pulling');
+
+        expect(session.hud.value.primary.labelKey).toBe('btnSynopBreak');
+        session.primary();
+        expect(gate(session)).toBe('completed');
+    });
+
     it('never lets a Gabor trial outlive its own timers', async () => {
         const session = await boot({ gabor: { autoAdvance: false } });
         session.primary();
