@@ -27,6 +27,17 @@
     text-overflow: ellipsis;
 }
 
+/*
+ * Narrow screens: the wordmark truncates, and without this the ellipsis lands flush
+ * against the first circle. The padding shrinks only the text area, so truncation
+ * happens earlier and keeps its air; the circles do not move a pixel.
+ */
+@media (max-width: 480px) {
+    #app-title {
+        padding-right: 8px;
+    }
+}
+
 #top-controls {
     display: flex;
     align-items: center;
