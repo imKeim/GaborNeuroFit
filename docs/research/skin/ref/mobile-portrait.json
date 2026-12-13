@@ -7,15 +7,15 @@
   "masks": [
     {
       "x": 23,
-      "y": 129,
+      "y": 169,
       "width": 343,
-      "height": 422
+      "height": 343
     },
     {
       "x": 23,
-      "y": 129,
+      "y": 169,
       "width": 343,
-      "height": 422
+      "height": 343
     }
   ],
   "tree": {
@@ -9328,13 +9328,6 @@
             ]
           }
         ]
-      },
-      {
-        "tag": "script",
-        "id": null,
-        "class": [],
-        "data": {},
-        "children": []
       },
       {
         "tag": "script",
