@@ -265,19 +265,7 @@
 }
 
 #mode-status-bar.status-stacked .status-content {
-    flex-wrap: wrap;
     align-content: center;
-    row-gap: 1px;
-}
-
-#mode-status-bar.status-stacked .status-content > span {
-    flex: 1 1 100%;
-    min-width: 0;
-    white-space: nowrap;
-}
-
-#mode-status-bar.status-stacked #val-active-mode {
-    flex: 0 1 auto;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -296,6 +284,19 @@
     transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease;
     transform: translateY(0);
     opacity: 1;
+}
+
+/*
+ * Narrow screens only: a real minimum gap and browser-driven wrapping, so the columns
+ * never touch and the second line appears exactly when the text stops fitting. Above
+ * this width the dock is wide enough for both columns with the natural space-between.
+ */
+@media (max-width: 640px) {
+    .status-content {
+        flex-wrap: wrap;
+        column-gap: 16px;
+        row-gap: 1px;
+    }
 }
 
 #status-hint {

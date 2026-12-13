@@ -78,10 +78,10 @@ watch(hintKey, (next, previous) => {
 })
 
 /**
- * The two columns share one line only while they really fit. A viewport breakpoint
- * would flip at a fixed width (and in the wrong place for another locale or zoom), so
- * the bar measures its own content: a hidden probe laid out as a single row gives the
- * natural width, and the stacked state is chosen when it no longer fits with air.
+ * The columns share one line while they fit; the browser does the wrapping itself, so
+ * the layout never disagrees with the decision. When a second line appears the bar is
+ * only `1.6em` tall, so the two rows are compared by their vertical position and the
+ * `status-stacked` class grows the bar, animated by CSS.
  */
 const barEl = ref<HTMLElement | null>(null)
 const stacked = ref(false)
@@ -94,13 +94,9 @@ function measureColumns(): void {
   // The landscape shield hides the shell: there is no layout to measure.
   if (!bar || !content || bar.clientWidth === 0) return
 
-  const probe = content.cloneNode(true) as HTMLElement
-  probe.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;white-space:nowrap;width:max-content;display:flex;gap:12px'
-  bar.appendChild(probe)
-  const needed = probe.getBoundingClientRect().width
-  probe.remove()
-
-  stacked.value = needed + 12 > bar.clientWidth
+  const [first, second] = content.children
+  if (!first || !second) return
+  stacked.value = second.getBoundingClientRect().top - first.getBoundingClientRect().top > 2
 }
 
 function scheduleMeasure(): void {
