@@ -11,6 +11,7 @@
 import type { StoragePort } from '../../ports/storage.port';
 import type { Language } from '../types/clinical';
 import { migrateLegacy } from './migrate';
+import { normalizeSettings } from './normalize';
 import { parseSettings, SETTINGS_VERSION, type SettingsV2 } from './schema';
 
 export const SETTINGS_STORAGE_KEY = 'gnf.settings.v2';
@@ -44,7 +45,11 @@ export class SettingsRepository {
                 const parsed: unknown = JSON.parse(stored);
                 const candidate = parsed as { version?: unknown } | null;
                 if (candidate && candidate.version === SETTINGS_VERSION) {
-                    return parseSettings(candidate);
+                    // A v2 tree still has to satisfy the cross-field invariants: the UI
+                    // writes only resolved trees, but storage can be edited by hand or
+                    // written by an older build. Both synoptophore locks on at once left
+                    // the alignment unable to move or lock the target at all.
+                    return normalizeSettings(parseSettings(candidate));
                 }
             } catch {
                 /* corrupted JSON is replaced below */
