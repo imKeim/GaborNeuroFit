@@ -220,12 +220,15 @@
 
 #container.paused-state #cross {
     /* Keep: ties `[data-cross-state="dimmed"]`; module 07 would win by order. */
+    /* Hidden states delay the visibility flip so the 150 ms opacity fade is seen. */
+    --cross-visibility-delay: 0.15s;
     opacity: 0 !important;
     visibility: hidden;
 }
 
 #container.paused-state.calibration-active #cross {
     /* Keep: must beat the paused cross lock above while the L/R test is open. */
+    --cross-visibility-delay: 0s;
     opacity: 1 !important;
     visibility: visible;
 }
