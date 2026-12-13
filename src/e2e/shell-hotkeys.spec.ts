@@ -60,15 +60,24 @@ test.describe('panel hotkeys', () => {
         await isClosed(page, '#stats-modal');
     });
 
-    test('a hotkey does not open a second sheet over an open one', async ({ page }) => {
+    test('a panel key toggles its sheet and another key switches in place', async ({ page }) => {
         await page.goto('/');
+        await expect(page.locator('#container')).toHaveAttribute('data-paused', 'false');
 
         await page.keyboard.press('h');
         await isOpen(page, '#info-modal');
+        await expect(page.locator('#container')).toHaveAttribute('data-paused', 'true');
 
+        // A different panel key switches straight over: no close, no resume frame.
+        await page.keyboard.press('c');
+        await isClosed(page, '#info-modal');
+        await isOpen(page, '#stats-modal');
+        await expect(page.locator('#container')).toHaveAttribute('data-paused', 'true');
+
+        // The same key again closes the sheet it opened and restores the run once.
         await page.keyboard.press('c');
         await isClosed(page, '#stats-modal');
-        await isOpen(page, '#info-modal');
+        await expect(page.locator('#container')).toHaveAttribute('data-paused', 'false');
     });
 
     test('a blocked panel stays shut on the keyboard', async ({ page }) => {

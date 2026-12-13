@@ -2,8 +2,8 @@
  * @file use-hotkeys.test.ts
  * @description Binding table of the shell keyboard contract. The three HUD panels
  * open from the keyboard exactly where their top-bar buttons are enabled, the
- * gameplay keys keep their own meaning, and an open sheet or a text field swallows
- * every panel key.
+ * panel keys toggle the open sheet, the gameplay keys keep their own meaning, and
+ * a text field, a dialog or the fusion test swallows the panel keys.
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -26,6 +26,8 @@ function createHarness(overrides: Partial<HotkeyActions> = {}): Harness {
         closeOverlay: () => calls.push('close'),
         resetDeviation: () => calls.push('reset'),
         isOverlayOpen: () => false,
+        activeSheet: () => null,
+        modalBlocksHotkeys: () => false,
         openPanel: (panel) => calls.push(`panel:${panel}`),
         isPanelEnabled: () => true,
         canMoveTarget: () => false,
@@ -130,13 +132,96 @@ describe('useHotkeys: HUD panel keys', () => {
         expect(harness.calls).toEqual([]);
     });
 
-    it('swallows all three while an overlay is open', () => {
-        const harness = createHarness({ isOverlayOpen: () => true });
+    it('closes the open sheet with its own key instead of opening a second one', () => {
+        const harness = createHarness({ isOverlayOpen: () => true, activeSheet: () => 'info' });
+        mount(harness.actions);
+
+        const event = press('h');
+
+        expect(harness.calls).toEqual(['close']);
+        expect(event.defaultPrevented).toBe(true);
+    });
+
+    it('recognises the RU twin of the open sheet', () => {
+        const harness = createHarness({ isOverlayOpen: () => true, activeSheet: () => 'settings' });
+        mount(harness.actions);
+
+        const event = press('б');
+
+        expect(harness.calls).toEqual(['close']);
+        expect(event.defaultPrevented).toBe(true);
+    });
+
+    it('switches to another sheet without closing first', () => {
+        const harness = createHarness({ isOverlayOpen: () => true, activeSheet: () => 'info' });
+        mount(harness.actions);
+
+        const event = press('c');
+
+        // One action only: a close would resume the runtime for a frame.
+        expect(harness.calls).toEqual(['panel:stats']);
+        expect(event.defaultPrevented).toBe(true);
+    });
+
+    it('still closes its sheet when the HUD button behind it is greyed', () => {
+        // `AppShell` keeps the active sheet's own key live while the top bar is
+        // disabled; the toggle must not depend on the button flag.
+        const harness = createHarness({
+            isOverlayOpen: () => true,
+            activeSheet: () => 'stats',
+            isPanelEnabled: () => false,
+        });
+        mount(harness.actions);
+
+        press('c');
+
+        expect(harness.calls).toEqual(['close']);
+    });
+
+    it('ignores the OS auto-repeat of a held panel key', () => {
+        const harness = createHarness({ isOverlayOpen: () => true, activeSheet: () => 'info' });
+        mount(harness.actions);
+
+        const repeat = new KeyboardEvent('keydown', { key: 'c', repeat: true, bubbles: true, cancelable: true });
+        window.dispatchEvent(repeat);
+
+        expect(harness.calls).toEqual([]);
+        expect(repeat.defaultPrevented).toBe(false);
+    });
+
+    it('blocks all panel keys behind a dialog or the fusion test', () => {
+        const harness = createHarness({
+            isOverlayOpen: () => true,
+            activeSheet: () => 'info',
+            modalBlocksHotkeys: () => true,
+        });
         mount(harness.actions);
 
         for (const [, keys] of PANEL_KEYS) {
             for (const key of keys) press(key);
         }
+
+        expect(harness.calls).toEqual([]);
+    });
+
+    it('keeps Escape live behind a dialog', () => {
+        const harness = createHarness({
+            isOverlayOpen: () => true,
+            activeSheet: () => 'info',
+            modalBlocksHotkeys: () => true,
+        });
+        mount(harness.actions);
+
+        press('Escape');
+
+        expect(harness.calls).toEqual(['close']);
+    });
+
+    it('keeps the gameplay keys dead while a sheet is open', () => {
+        const harness = createHarness({ isOverlayOpen: () => true, activeSheet: () => 'info' });
+        mount(harness.actions);
+
+        for (const key of ['d', 'p', 'm', 'r', ' ', 'w', 's']) press(key);
 
         expect(harness.calls).toEqual([]);
     });

@@ -59,10 +59,18 @@ useHotkeys({
     else session.closeOverlay()
   },
   isOverlayOpen: () => overlay.value !== null || dialog.value !== null,
-  // The same source `TopBar.vue` feeds `lockedByOverlay`: while a sheet is open the
-  // hotkey pass already stops above, so the HUD flag alone decides the rest.
+  // Toggle source of the panel keys: the key that opened its sheet closes it, any
+  // other panel key switches in place (`openOverlay` keeps the pause of the first).
+  activeSheet: () => overlay.value,
+  // A legacy dialog sits above the sheets and the L/R test lives inside settings,
+  // so neither may be closed or switched from under by a panel key.
+  modalBlocksHotkeys: () => dialog.value !== null || fusionTestActive.value,
+  // The same source `TopBar.vue` feeds `lockedByOverlay`: a greyed button stays
+  // greyed on the keyboard, except that an open sheet keeps its own key live so it
+  // can be switched. `#top-bar.locked-state` kills the whole bar while completed.
   openPanel: (panel) => session.openOverlay(panel),
-  isPanelEnabled: (panel) => !hud.value[panel].disabled,
+  isPanelEnabled: (panel) =>
+    session.snapshot.value.gate !== 'completed' && (!hud.value[panel].disabled || overlay.value !== null),
   // `main:src/ui/controls.ts:323`: the held movement keys belong to the
   // synoptophore alignment only; the facade refuses the same conditions, this
   // gate just keeps the other modes' letters on their old meaning.
