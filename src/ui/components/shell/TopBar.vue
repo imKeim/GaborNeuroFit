@@ -15,8 +15,12 @@ const { snapshot, hud, settings } = session
 const FULL_TEXT = 'GaborNeuroFit'
 const FULL_BRAND = `🧿 ${FULL_TEXT}`
 const SHORT_BRAND = '🧿 GNF'
-/** Minimum air between the wordmark and the first circle. */
-const BRAND_GAP = 8
+/**
+ * Minimum air between the wordmark and the first circle. It is deliberately a few
+ * pixels wider than the CSS padding: the layout rounds to sub-pixels, and an exact
+ * match leaves a 1–2 px window where the browser shows an ellipsis.
+ */
+const BRAND_GAP = 12
 
 const titleEl = ref<HTMLElement | null>(null)
 let measureObserver: ResizeObserver | null = null
