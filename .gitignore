@@ -14,3 +14,5 @@ Thumbs.db
 # Playwright test artifacts & reports
 playwright-report/
 test-results/
+# Superpowers working files (plans, ledgers)
+.superpowers/

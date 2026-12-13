@@ -9,79 +9,32 @@
  */
 
 // ============================================================================
-// 1. DOMAIN PRIMITIVES (Strict Type Literals)
+// 1. DOMAIN PRIMITIVES — single source of truth lives in src/core/types/clinical.ts
 // ============================================================================
 
-/**
- * @description Active visual training mode representing distinct ophthalmic methodologies.
- * 
- * @clinical
- * - 'gabor': Active contrast threshold learning targeting simple cells of V1 visual cortex.
- * - 'synoptophore': Orthoptic vergence loop training targeting extraocular rectus muscles.
- * - 'rds': Random Dot Stereogram depth decoding targeting binocular disparity simple cells of V2.
- */
-export type AppMode = 'gabor' | 'synoptophore' | 'rds';
+export type {
+    AppMode,
+    EyeSide,
+    GaborPreset,
+    FlashDurationMode,
+    CrowdingMode,
+    SynopState,
+    SynopTargetType,
+    RdsFloatSpeed,
+    Language
+} from '../core/types/clinical';
 
-/**
- * @description Lateral anatomical eye selection.
- * Used to determine left-right color channel routing and target allocation.
- */
-export type EyeSide = 'left' | 'right';
-
-/**
- * @description Presets for Gabor patch stimulation.
- * 
- * @clinical
- * - 'occlusion': Classic monocular patching of the dominant eye.
- * - 'binocular': Dichoptic contrast balancing with active binocular integration.
- * - 'flicker': Counter-phase 10Hz alpha stroboscopic pulsing to bypass interocular suppression.
- * - 'peripheral': Parafoveal visual fields eccentric stimulation.
- * - 'blitz': High-speed 100ms processing to stimulate rapid visual feedforward pathways.
- * - 'custom': Manual parameter control.
- */
-export type GaborPreset = 'occlusion' | 'blitz' | 'binocular' | 'flicker' | 'peripheral' | 'custom';
-
-/**
- * @description Visual stimulus exposure speed in milliseconds.
- * 
- * @clinical Saccadic eye movements take ~200ms to plan and execute. Flashes
- * faster than 200ms physically prevent the patient from shifting their gaze,
- * forcing orientation resolution strictly using foveal visual attention.
- */
-export type FlashDurationMode = 'adaptive' | '100' | '200' | '350';
-
-/**
- * @description Spatial configuration of lateral flanking bars surrounding the Gabor target.
- * 
- * @clinical Simulates and trains spatial crowding resolution under active
- * lateral inhibition noise, addressing the foveal crowding phenomenon in amblyopia.
- */
-export type CrowdingMode = 'vertical' | 'horizontal' | 'all';
-
-/**
- * @description States representing active motor vergence steps inside the digital Synoptophore.
- * 
- * @clinical
- * - 'idle': Inactive/curtain phase, allowing muscular relaxation.
- * - 'align': Sensory fusion phase where the patient aligns targets to their subjective squint angle.
- * - 'pulling': Motor vergence phase where targets are slowly pulled to true geometric center (0,0).
- */
-export type SynopState = 'idle' | 'align' | 'pulling';
-
-/**
- * @description Geometry of the central visual anchors used for sensory fusion.
- */
-export type SynopTargetType = 'ring-dot' | 'cross-square';
-
-/**
- * @description Speed profiles of the smooth drifting pursuit motion in RDS.
- */
-export type RdsFloatSpeed = 'slow' | 'medium' | 'fast';
-
-/**
- * @description Localized language code.
- */
-export type Language = 'en' | 'ru';
+import type {
+    AppMode,
+    EyeSide,
+    GaborPreset,
+    FlashDurationMode,
+    CrowdingMode,
+    SynopState,
+    SynopTargetType,
+    RdsFloatSpeed,
+    Language
+} from '../core/types/clinical';
 
 // ============================================================================
 // 2. APPLICATION GLOBAL STATE (Store)
@@ -372,76 +325,8 @@ export interface AppState {
 }
 
 // ============================================================================
-// 3. DATABASE REPOSITORY MODELS (Relational Entities)
+// 3. DATABASE REPOSITORY MODELS — single source of truth lives in src/core/types/sessions.ts
 // ============================================================================
 
-/**
- * @description Core entity schema shared across all persistent local storage session records.
- * Acts as the base structural mapping for relational integrity.
- */
-export interface SessionCore {
-    /** @description Unique session identifier, format UUID_Date */
-    id: string;
-    /** @description Foreign key linking to the active patient profile UID */
-    userId: string;
-    /** @description Unix timestamp recorded at session initiation */
-    timestamp: number;
-    /** @description The specific clinical protocol algorithm used during the block */
-    protocol: GaborPreset | 'synoptophore' | 'rds';
-}
+export type { SessionCore, GaborSession, SynoptophoreSession, RdsSession } from '../core/types/sessions';
 
-/**
- * @description Relational database schema representing a completed Gabor perceptual learning session.
- */
-export interface GaborSession extends SessionCore {
-    score: number;
-    total: number;
-    level: number;
-    /** @description Final contrast threshold percentage achieved [1 to 100] */
-    contrast: number;
-    speed: FlashDurationMode;
-    isAnaglyph: boolean;
-    /** @description Contrast level of the dominant eye [10 to 100] */
-    balance: number;
-    lazyEyeSide: EyeSide;
-    isFlickerEnabled: boolean;
-    isCrowdingEnabled: boolean;
-    isPeripheralEnabled: boolean;
-    isPermanentCrossEnabled: boolean;
-    flankerDistanceCoeff: number;
-}
-
-/**
- * @description Relational database schema representing a completed Synoptophore vergence training session.
- */
-export interface SynoptophoreSession extends SessionCore {
-    /** @description Horizontal deviation angle remaining on session termination in pixels */
-    synopTargetX: number;
-    /** @description Vertical deviation angle remaining on session termination in pixels */
-    synopTargetY: number;
-    /** @description Original starting deviation offset distance in pixels */
-    synopStartDistance: number;
-    /** @description Successful vergence pull or muscular slip outcome */
-    synopOutcome: 'success' | 'slip';
-    speed: number;
-    isAnaglyph: boolean;
-    balance: number;
-    lazyEyeSide: EyeSide;
-    synopFlickerActive: boolean;
-}
-
-/**
- * @description Relational database schema representing a completed Stereopsis RDS training session.
- */
-export interface RdsSession extends SessionCore {
-    score: number;
-    total: number;
-    level: number;
-    isAnaglyph: boolean;
-    balance: number;
-    lazyEyeSide: EyeSide;
-    rdsDotSize: number;
-    rdsDensity: number;
-    /** @description Final disparity threshold achieved on session termination in pixels */
-    rdsDisparity: number;
-}

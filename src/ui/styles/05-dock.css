@@ -1,0 +1,403 @@
+/* ==========================================================================
+   Block: Footer Deck (Telemetry & Controls)
+   ========================================================================== */
+#bottom-dock {
+    z-index: var(--z-dock);
+    flex-shrink: 0;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-core);
+}
+
+/* Scoreboard */
+#score-board {
+    width: 100%;
+    background: var(--color-surface-glass);
+    padding: clamp(4px, 0.8dvh, 10px) clamp(10px, 2vw, 14px);
+    border-radius: var(--radius-elements);
+    border: 1px solid var(--color-white-a06);
+    box-shadow: 0 8px 20px var(--color-black-a20);
+}
+
+#score-text {
+    font-size: clamp(11px, 3.2vw, 14px);
+    color: var(--color-ink);
+    font-weight: 700;
+    text-align: center;
+    margin-bottom: clamp(2px, 0.5dvh, 6px);
+}
+
+#indicators {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    font-size: clamp(9.5px, 2.5vw, 11px);
+    padding: 3px 7px;
+    line-height: 1;
+    border-radius: var(--radius-pill);
+    font-weight: 700;
+    border: 1px solid var(--color-accent-strong-a15);
+    white-space: nowrap;
+}
+
+.badge img.emoji {
+    width: 1.25em;
+    height: 1.25em;
+    margin: 0;
+    transform: translateY(-0.5px);
+}
+
+/* Individual asset adjustments to compensate for SVG bounding box margins */
+.badge--danger img.emoji {
+    margin-right: 3.5px;
+}
+
+.badge--warning img.emoji {
+    margin-right: 0px;
+}
+
+/* Badge Color Modifiers */
+.badge--success {
+    color: var(--color-success);
+    border-color: var(--color-success-a30);
+    background: var(--color-success-a12);
+}
+
+.badge--info {
+    color: var(--color-accent);
+    border-color: var(--color-accent-a30);
+    background: var(--color-accent-a12);
+}
+
+.badge--warning {
+    color: var(--color-warning);
+    border-color: var(--color-warning-a30);
+    background: var(--color-warning-a12);
+}
+
+.badge--danger {
+    color: var(--color-danger);
+    border-color: var(--color-danger-a30);
+    background: var(--color-danger-a12);
+}
+
+.indicators-panel {
+    display: none;
+    justify-content: center;
+    gap: 6px;
+}
+
+.progress-container {
+    display: none;
+    width: 100%;
+    height: 6px;
+    background: var(--color-white-a05);
+    border-radius: 4px;
+    margin-top: 10px;
+    overflow: hidden;
+    border: 1px solid var(--color-white-a02);
+}
+
+.progress-bar {
+    width: 0%;
+    height: 100%;
+    background: linear-gradient(90deg, var(--color-accent-strong), var(--color-success));
+    transition: width 0.25s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+/* Profile & DB Controls inside Stats Modal */
+.profile-select {
+    max-width: 60%;
+    min-width: 140px;
+}
+
+.profile-form {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+}
+
+.profile-input-row {
+    border-bottom: none;
+    margin-bottom: 6px;
+    padding-bottom: 0;
+    width: 100%;
+}
+
+.profile-btn-group {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 10px;
+    width: 100%;
+}
+
+.db-actions-group {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+}
+
+/* Segmented Tab Bars & Dividers */
+.modal-tab-bar {
+    display: flex;
+    background: var(--color-surface);
+    padding: 4px;
+    border-radius: 10px;
+    border: 1px solid var(--color-border);
+    margin-bottom: 14px;
+    width: 100%;
+}
+
+.dashed-divider {
+    border: none;
+    border-top: 1px dashed var(--color-white-a08);
+    margin: 18px 0;
+}
+
+/* Settings Modal Layout Components */
+.settings-group {
+    background: var(--color-surface-inset);
+    padding: 12px;
+    border-radius: var(--radius-elements);
+    border: 1px solid var(--color-white-a03);
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 14px;
+}
+
+.settings-group--dashed {
+    background: var(--color-surface-inset-deep);
+    padding: 10px;
+    border: 1px dashed var(--color-white-a04);
+}
+
+.chart-legend-wrapper {
+    margin-top: 0;
+    margin-bottom: 14px;
+    text-align: center;
+    line-height: 1.15;
+    padding: 0 10px;
+}
+
+/* Input Controls Layout */
+#controls-layout {
+    display: flex;
+    flex-direction: column;
+    background: var(--color-surface-raised);
+    padding: clamp(8px, 1.5vh, 14px) clamp(10px, 2vw, 14px);
+    gap: clamp(6px, 1.2vh, 12px);
+    border: 1px solid var(--color-white-a05);
+    border-radius: var(--radius-elements);
+    box-shadow: 0 12px 32px var(--color-black-a26);
+    transition: opacity 0.3s ease, filter 0.3s ease;
+}
+
+/* 
+ * @clinical Visual UX Lock: 
+ * Disables interaction mechanics globally while preserving FSM variable states.
+ */
+#controls-layout.paused-state,
+#container.paused-state > canvas {
+    /* Surgically dims ONLY the optical layers, protecting the watermark from transparency */
+    opacity: 0.45;
+    filter: grayscale(65%);
+}
+
+#container.paused-state.calibration-active > canvas {
+    opacity: 1;
+    filter: none;
+}
+
+#container.paused-state #cross {
+    /* Keep: ties `[data-cross-state="dimmed"]`; module 07 would win by order. */
+    opacity: 0 !important;
+    visibility: hidden;
+}
+
+#container.paused-state.calibration-active #cross {
+    /* Keep: must beat the paused cross lock above while the L/R test is open. */
+    opacity: 1 !important;
+    visibility: visible;
+}
+
+#container.calibration-active #pause-watermark {
+    opacity: 0;
+    visibility: hidden;
+    display: none;
+}
+
+#controls-layout.paused-state {
+    pointer-events: none;
+}
+
+#mode-status-bar {
+    position: relative;
+    height: 1.6em;
+    overflow: hidden;
+    font-size: clamp(10px, 2.5vw, 12px);
+    color: var(--color-ink-secondary);
+    font-weight: 700;
+}
+
+.status-content {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    height: 100%;
+    will-change: transform, opacity;
+    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease;
+    transform: translateY(0);
+    opacity: 1;
+}
+
+#status-hint {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    color: var(--color-accent);
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    pointer-events: none;
+    will-change: transform, opacity;
+    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease;
+    /* Hidden below by default */
+    transform: translateY(100%);
+    opacity: 0;
+}
+
+#mode-status-bar.hint-mode .status-content {
+    opacity: 0;
+    transform: translateY(-100%); /* Exit top */
+}
+
+#mode-status-bar.hint-mode #status-hint {
+    opacity: 1;
+    transform: translateY(0); /* Enter from bottom */
+}
+
+/* 
+ * Calendar Roll Animation State (Swapping text while hovering)
+ */
+#mode-status-bar.hint-swap-out #status-hint {
+    opacity: 0;
+    transform: translateY(-100%);
+    transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.15s ease;
+}
+
+#mode-status-bar.hint-swap-in #status-hint {
+    opacity: 0;
+    transform: translateY(100%);
+    transition: none; /* Instant invisible teleport to bottom */
+}
+
+#val-active-mode {
+    display: inline-block;
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: bottom;
+}
+
+#val-active-speed {
+    white-space: nowrap;
+}
+
+/* Primary Trigger */
+#btn-start {
+    appearance: none;
+    width: 100%;
+    padding: clamp(9px, 1.8dvh, 18px);
+    font-size: clamp(13px, 3.2vw, 16px);
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    background: linear-gradient(135deg, var(--color-accent-strong), var(--color-accent-deep));
+    color: var(--color-ink-inverse);
+    border: none;
+    border-radius: var(--radius-elements);
+    cursor: pointer;
+    box-shadow: 0 4px 16px var(--color-accent-strong-a30),
+                0 2px 6px var(--color-accent-strong-a20) inset;
+    transition: transform 0.1s ease, box-shadow 0.15s ease;
+    touch-action: manipulation;
+}
+
+#btn-start:not(:disabled):active {
+    transform: scale(0.97);
+    box-shadow: 0 2px 8px var(--color-accent-strong-a40);
+}
+
+#btn-start:disabled {
+    pointer-events: none;
+    opacity: 0.4;
+}
+
+/* Action Switcharoo Buttons */
+#action-buttons {
+    display: flex;
+    width: 100%;
+    gap: clamp(8px, 2vw, 14px);
+}
+
+.action-btn {
+    appearance: none;
+    flex: 1;
+    padding: clamp(3px, 0.8dvh, 10px) 0;
+    height: auto;
+    font-size: clamp(10px, 2.2vw, 14px);
+    font-weight: 700;
+    color: var(--color-ink-inverse);
+    background: linear-gradient(135deg, var(--color-surface-control), var(--color-surface-control-deep));
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-elements);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    box-shadow: 0 4px 10px var(--color-black-a15);
+    cursor: pointer;
+    transition: transform 0.08s ease, background 0.15s ease;
+    touch-action: manipulation;
+}
+
+.action-btn .btn-label {
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.action-btn span {
+    font-size: clamp(11px, 1.5dvh, 16px);
+    line-height: 1;
+    display: inline-block;
+}
+
+.action-btn:active {
+    background: linear-gradient(135deg, var(--color-surface-control-hover), var(--color-surface-control));
+    transform: scale(0.95) translateY(2px);
+    box-shadow: 0 1px 4px var(--color-black-a20);
+}
+
+.action-btn:disabled {
+    opacity: 0.35;
+    pointer-events: none;
+    cursor: default;
+}
+

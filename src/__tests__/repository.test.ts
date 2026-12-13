@@ -131,4 +131,67 @@ describe('DataRepository Integrity Operations', () => {
         expect(activeSessions.length).toBe(1);
         expect((activeSessions[0] as any).score).toBe(55);
     });
+
+    /* Context: Imported reports keep the date written in the file */
+
+    it('Should keep an explicit timestamp and stamp now only when it is absent', () => {
+        DataRepository.init();
+        const importedAt = Date.UTC(2025, 9, 9, 9, 53, 20);
+
+        DataRepository.saveSession({ sessionId: 'imported_1', protocol: 'custom', timestamp: importedAt });
+        DataRepository.saveSession({ sessionId: 'live_1', protocol: 'custom' });
+
+        const sessions = DataRepository.getAllSessions();
+        expect(sessions.find((entry) => entry.id === 'imported_1')?.timestamp).toBe(importedAt);
+        expect(sessions.find((entry) => entry.id === 'live_1')?.timestamp).toBeGreaterThan(importedAt);
+    });
+
+    /* Context: one-time repair of live rows written 100× too large */
+
+    /**
+     * The shell used to hand `saveSession` percentages while the repository expects
+     * ratios, so live rows were stored as contrast/balance ×100 (2300 instead of 23).
+     * Legacy `main` rows (55 / 30) are already percentages and must not move.
+     */
+    it('Should normalize inflated contrast and balance once when the store loads', () => {
+        DataRepository.init();
+        const uid = DataRepository.getActiveProfileId();
+
+        const legacy = {
+            id: 'legacy',
+            userId: uid,
+            timestamp: 1,
+            protocol: 'occlusion',
+            score: 7,
+            total: 10,
+            level: 2,
+            contrast: 55,
+            balance: 30,
+            speed: 'adaptive',
+            isAnaglyph: false,
+            lazyEyeSide: 'left',
+            isFlickerEnabled: false,
+            isCrowdingEnabled: false,
+            isPeripheralEnabled: false,
+            isPermanentCrossEnabled: false,
+            flankerDistanceCoeff: 2,
+        };
+        const inflated = { ...legacy, id: 'live', timestamp: 2, contrast: 2300, balance: 3000 };
+        const inflatedRds = { id: 'live_rds', userId: uid, timestamp: 3, protocol: 'rds', balance: 4000 };
+
+        localStorageMock.setItem('gabor_db_sessions', JSON.stringify([legacy, inflated, inflatedRds]));
+
+        // The application calls `init` before it reads or writes anything.
+        DataRepository.init();
+
+        const repaired = JSON.parse(localStorageMock.getItem('gabor_db_sessions') as string);
+        // Legacy row untouched, inflated live rows divided by 100 and rounded.
+        expect(repaired[0]).toMatchObject({ contrast: 55, balance: 30 });
+        expect(repaired[1]).toMatchObject({ contrast: 23, balance: 30 });
+        expect(repaired[2]).toMatchObject({ balance: 40 });
+
+        // Idempotent: a second load writes nothing and keeps the same values.
+        DataRepository.init();
+        expect(JSON.parse(localStorageMock.getItem('gabor_db_sessions') as string)).toEqual(repaired);
+    });
 });
