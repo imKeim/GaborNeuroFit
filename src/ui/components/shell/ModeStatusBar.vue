@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSession } from '../../../app/useSession'
 
@@ -77,13 +77,63 @@ watch(hintKey, (next, previous) => {
   }, SWAP_MS)
 })
 
-onBeforeUnmount(clearTimers)
+/**
+ * The two columns share one line only while they really fit. A viewport breakpoint
+ * would flip at a fixed width (and in the wrong place for another locale or zoom), so
+ * the bar measures its own content: a hidden probe laid out as a single row gives the
+ * natural width, and the stacked state is chosen when it no longer fits with air.
+ */
+const barEl = ref<HTMLElement | null>(null)
+const stacked = ref(false)
+let measureObserver: ResizeObserver | null = null
+let measureFrame = 0
+
+function measureColumns(): void {
+  const bar = barEl.value
+  const content = bar?.querySelector<HTMLElement>('.status-content')
+  // The landscape shield hides the shell: there is no layout to measure.
+  if (!bar || !content || bar.clientWidth === 0) return
+
+  const probe = content.cloneNode(true) as HTMLElement
+  probe.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;white-space:nowrap;width:max-content;display:flex;gap:12px'
+  bar.appendChild(probe)
+  const needed = probe.getBoundingClientRect().width
+  probe.remove()
+
+  stacked.value = needed + 12 > bar.clientWidth
+}
+
+function scheduleMeasure(): void {
+  cancelAnimationFrame(measureFrame)
+  measureFrame = requestAnimationFrame(() => {
+    measureColumns()
+    measureFrame = requestAnimationFrame(measureColumns)
+  })
+}
+
+watch([modeLabel, speedLabel], scheduleMeasure, { flush: 'post' })
+
+onMounted(() => {
+  scheduleMeasure()
+  if (typeof ResizeObserver !== 'undefined' && barEl.value) {
+    measureObserver = new ResizeObserver(scheduleMeasure)
+    measureObserver.observe(barEl.value)
+  }
+  void document.fonts?.ready.then(scheduleMeasure)
+})
+
+onBeforeUnmount(() => {
+  cancelAnimationFrame(measureFrame)
+  measureObserver?.disconnect()
+  clearTimers()
+})
 </script>
 
 <template>
   <div
     id="mode-status-bar"
-    :class="[swapClass, { 'hint-mode': hintKey !== null }]"
+    ref="barEl"
+    :class="[swapClass, { 'hint-mode': hintKey !== null, 'status-stacked': stacked }]"
     aria-hidden="true"
   >
     <div class="status-content">

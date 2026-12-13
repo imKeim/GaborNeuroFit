@@ -250,34 +250,39 @@
     font-size: clamp(10px, 2.5vw, 12px);
     color: var(--color-ink-secondary);
     font-weight: 700;
+    /* The stacked state is toggled by measurement in `ModeStatusBar.vue`; the bar
+       grows like every other surface of the shell instead of jumping one line. */
+    transition: height 0.2s cubic-bezier(0.25, 0.8, 0.25, 1);
 }
 
 /*
- * Narrow screens: the two status columns (mode and speed) share one line only by
- * eating each other's air, and the speed value ends flush against the panel edge.
- * Stacking them gives each line its own room. The bar grows by one line; the arena
- * is width-limited on a portrait phone, so its square stays the same size.
+ * Stacked only when the two columns really cannot share a line with air: each one gets
+ * its own row, and the extra line is revealed by the height transition above. The
+ * arena is width-limited on a portrait phone, so its square does not shrink.
  */
-@media (max-width: 400px) {
+#mode-status-bar.status-stacked {
+    height: 2.8em;
+}
+
+#mode-status-bar.status-stacked .status-content {
+    flex-wrap: wrap;
+    align-content: center;
+    row-gap: 1px;
+}
+
+#mode-status-bar.status-stacked .status-content > span {
+    flex: 1 1 100%;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+#mode-status-bar.status-stacked #val-active-mode {
+    flex: 0 1 auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
     #mode-status-bar {
-        height: auto;
-        min-height: 1.6em;
-    }
-
-    #mode-status-bar .status-content {
-        flex-wrap: wrap;
-        align-content: center;
-        row-gap: 1px;
-    }
-
-    #mode-status-bar .status-content > span {
-        flex: 1 1 100%;
-        min-width: 0;
-        white-space: nowrap;
-    }
-
-    #mode-status-bar #val-active-mode {
-        flex: 0 1 auto;
+        transition: none;
     }
 }
 
