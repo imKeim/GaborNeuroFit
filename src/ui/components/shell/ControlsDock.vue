@@ -13,13 +13,10 @@ const isSynop = computed(() => snapshot.value.mode === 'synoptophore')
 /**
  * Legacy enablement of the side buttons (`main:src/ui/view-controller.ts`): the
  * buttons are only dimmed by the pause lock, and every illegal answer is refused by
- * the machine instead. The reset arrow is dimmed until the alignment starts.
+ * the machine instead. The coordinate reset is not one of them: it follows the HUD
+ * model, or the arrow stays bright through a pause where the gate refuses the move.
  */
 const sideDisabled = computed(() => snapshot.value.gate === 'paused')
-const resetDisabled = computed(() => {
-  const current = snapshot.value
-  return current.mode === 'synoptophore' ? current.phase !== 'aligning' : false
-})
 
 /** Legacy `isInitialState`: nothing has been tried yet in this modality. */
 const isInitial = computed(() => {
@@ -72,7 +69,7 @@ const startClasses = computed(() => ({
         data-hint="hintBtnReset"
         aria-label="Reset Coordinates"
         :style="{ display: isSynop ? 'flex' : 'none' }"
-        :disabled="resetDisabled"
+        :disabled="hud.reset.visible && hud.reset.disabled"
         @click="session.resetTarget()"
       >
         <span>🔄</span>

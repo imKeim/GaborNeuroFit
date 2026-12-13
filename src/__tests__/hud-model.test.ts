@@ -165,9 +165,15 @@ describe('HUD direction and reset buttons', () => {
         expect(model.reset.disabled).toBe(false);
     });
 
-    it('disables reset outside alignment', () => {
-        expect(buildHudModel({ ...base, mode: 'synoptophore', phase: 'idle' }).reset.disabled).toBe(true);
-        expect(buildHudModel({ ...base, mode: 'synoptophore', phase: 'pulling' }).reset.disabled).toBe(true);
+    it('disables reset outside alignment, on pause and after completion', () => {
+        const aligning: HudInput = { ...base, mode: 'synoptophore', phase: 'aligning' };
+        expect(buildHudModel(aligning).reset.disabled).toBe(false);
+        expect(buildHudModel({ ...aligning, phase: 'idle' }).reset.disabled).toBe(true);
+        expect(buildHudModel({ ...aligning, phase: 'pulling' }).reset.disabled).toBe(true);
+        // The gate refuses the move while paused; a bright arrow would lie about it.
+        expect(buildHudModel({ ...aligning, session: { ...aligning.session, gate: 'paused' } }).reset.disabled).toBe(true);
+        expect(buildHudModel({ ...aligning, session: { ...aligning.session, gate: 'completed' } }).reset.disabled).toBe(true);
+        expect(buildHudModel({ ...aligning, overlayOpen: true }).reset.disabled).toBe(true);
     });
 });
 

@@ -237,4 +237,31 @@ test.describe('reactive shell: stereopsis and vergence', () => {
 
         expect(errors).toEqual([]);
     });
+
+    /**
+     * The coordinate reset used to recompute its own enablement: the arrow stayed
+     * bright through a pause while `resetTarget()` refused the move. It now follows
+     * the HUD model, so the greyed state is exactly the answer the gate gives.
+     */
+    test('greys the coordinate reset through a pause and centres the target after it', async ({ page }) => {
+        await page.goto('/?mode=synoptophore');
+        await clickStart(page);
+        await expect(start(page)).toHaveText(/Lock Fusion/, { timeout: 3000 });
+
+        const reset = page.locator('#btn-reset');
+        await expect(reset).toBeEnabled();
+
+        for (let press = 0; press < 5; press += 1) await page.keyboard.press('ArrowRight');
+        await expect(page.locator('#badge-prism-x')).toContainText('+5px');
+
+        await page.click('#btn-pause');
+        await expect(container(page)).toHaveAttribute('data-paused', 'true');
+        await expect(reset).toBeDisabled();
+
+        await page.click('#btn-pause');
+        await expect(container(page)).toHaveAttribute('data-paused', 'false');
+        await expect(reset).toBeEnabled();
+        await reset.click();
+        await expect(page.locator('#badge-prism-x')).toContainText('X: 0px');
+    });
 });
