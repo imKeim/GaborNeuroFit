@@ -98,15 +98,19 @@ describe('arena curtain', () => {
     });
 
     describe('fusion test', () => {
-        it('overrides every mode and phase', () => {
+        it('lifts the shutter in every mode and phase', () => {
+            // The L/R card paints its own neutral backdrop over the arena; covering it
+            // with the grey curtain would hide the card (`main` never showed it there).
             const overrides: Partial<CurtainInput>[] = [
+                { mode: 'gabor', phase: 'idle', total: 0 },
                 { mode: 'gabor', phase: 'awaiting', total: 3 },
+                { mode: 'rds', phase: 'idle', total: 0 },
                 { mode: 'rds', phase: 'idle', total: 3 },
                 { mode: 'rds', phase: 'awaiting', total: 3 },
                 { mode: 'synoptophore', phase: 'aligning' },
             ];
             for (const overridesOne of overrides) {
-                expect(row({ ...overridesOne, fusionTest: true })).toBe(true);
+                expect(row({ ...overridesOne, fusionTest: true })).toBe(false);
             }
         });
     });

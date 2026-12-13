@@ -43,7 +43,8 @@ export interface CurtainInput {
  * @see file header for why the RDS inter-trial resting frame is the only exclusion.
  */
 export function shouldShowCurtain(input: CurtainInput): boolean {
-    if (input.fusionTest) return true;
+    // The L/R card owns the arena outright: its own backdrop is the neutral one.
+    if (input.fusionTest) return false;
     if (input.gate === 'completed') return true;
     if (input.phase === 'completed') return true;
     if (input.phase !== 'idle') return false;
