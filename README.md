@@ -69,31 +69,31 @@ During my research, I discovered the Steam game *BiColor - Lazy Eye Game Trainer
 
 When I consulted local eye clinics, they simply shook their heads: *“We don't treat adult amblyopia. Give up.”*
 
-I refused to accept that. I dove into visual neuroscience, studying spatial frequencies, lateral inhibition, and binocular gating. I partnered with the **Gemini 1.5 Flash** neural network, and together we built this software. Under the hood, the code is optimized for performance and clinical precision. I wrote this because nobody else would build it for us. I hope it brings you and your children the progress you've been fighting for.
+I refused to accept that. I dove into visual neuroscience, studying spatial frequencies, lateral inhibition, and binocular gating. I partnered with the **Gemini 3.8 Flash** and **DeepSeek V4.1 Flash** neural networks, and together we built this software. Under the hood, the code is optimized for performance and clinical precision. I wrote this because nobody else would build it for us. I hope it brings you and your children the progress you've been fighting for.
 
 ## 🔬 The Scientific “Whys”
 
-### Why Gabor Patches? (🧿)
+### 🧿 Why Gabor Patches?
 
 Gabor patches are the “letters” of the primary visual cortex ($V1$). The simple cells in your brain's occipital lobe are strictly tuned to detect lines at specific angles. By forcing your weaker eye to resolve these faint, blurry lines right at your sensory threshold, you directly drive synaptic remodeling (Hebbian plasticity) in $V1$.
 
-### Why Red-Cyan 3D Glasses? (🕶️)
+### 🕶️ Why Red-Cyan 3D Glasses?
 
 Patching (occlusion) is a monocular treatment, but it doesn't cure **binocular suppression** (the brain actively blocking the lazy eye). 3D glasses split the color channels. The lazy eye sees the target (Gabor), while the healthy eye sees the noise. To solve the task, the brain has no choice but to combine the signals, breaking the suppression loop.
 
-### Why Flanker Distractors? (🩹)
+### 🩹 Why Flanker Distractors?
 
 A lazy eye struggles to read because surrounding letters blur together (the “visual crowding effect”). By presenting the Gabor target to your lazy eye and the flanking distractors to your healthy eye, we train the brain to separate target details under active binocular noise.
 
-### Why Flicker (10 Hz)? (🌀)
+### 🌀 Why Flicker (10 Hz)?
 
 Flickering the stimulus at 10 Hz (Alpha frequency) forces your visual cortex into resonance (SSVEP). This rapid pulsing overloads and bypasses the brain's slow top-down suppression mechanisms and prevents **Troxler's fading** (the disappearing of static low-contrast objects).
 
-### Why a Digital Synoptophore? (🧲)
+### 🧲 Why a Digital Synoptophore?
 
 Amblyopia and Strabismus (misaligned eyes) are deeply connected. If your extraocular muscles cannot physically align your eyes, the brain will suppress the lazy eye to avoid double vision (diplopia). The digital Synoptophore bridges this gap by mimicking clinical orthoptic devices. You manually shift the targets to match your exact subjective squint angle (sensory fusion) to calm spasmed muscles. Once locked, the software slowly pulls the targets back to the geometric center (0,0), forcing the extraocular muscles to contract, expanding your vergence reserves and correcting the eye drift.
 
-### Why Random Dot Stereograms? (🌫️)
+### 🌫️ Why Random Dot Stereograms?
 
 Without Red-Cyan 3D glasses, a stereogram is 100% flat monochrome noise. Dynamic Random Dot Stereograms (DRDS) shuffle this noise at 18Hz (boiling static), which physically blocks monocular “cheating” through blinking or tracking borders. This forces the binocular disparity neurons in the secondary visual cortex ($V2$) to compute depth. Pushing this disparity threshold down to the absolute 1-pixel limit (approx. 20 arcseconds of stereopsis) permanently secures stereoscopic depth perception and locks in binocularity.
 
