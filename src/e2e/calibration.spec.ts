@@ -387,7 +387,7 @@ test.describe('reactive shell: binocular 3D setup and calibration', () => {
         await page.keyboard.press('Escape');
         await expect(page.locator('#settings-modal')).not.toHaveClass(/calibration-mode/);
         await expect(page.locator('#container')).toHaveAttribute('data-paused', 'true');
-        await expect(page.locator('#container')).toHaveCSS('width', '400px');
+        await expect(page.locator('#container')).toHaveCSS('width', '420px');
 
         // The paused idle frame (fusion-lock rings) is repainted instead of a blank
         // canvas: before the fix the resize cleared it and no repaint followed.
@@ -512,7 +512,7 @@ test.describe('reactive shell: binocular 3D setup and calibration', () => {
         await expect.poll(async () => (await geometry())!.inlineWidth, { timeout: 10_000 }).toBe('');
         const closed = (await geometry())!;
         expect(closed.alignSelf).toBe('');
-        expect(closed.width).toBeCloseTo(400, 0); // natural size at 820
+        expect(closed.width).toBeCloseTo(420, 0); // the largest square the workspace holds
         expect(closed.canvasWidth).toBe(Math.round(closed.width * closed.dpr));
 
         await page.setViewportSize({ width: 1280, height: 900 });

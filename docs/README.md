@@ -11,7 +11,7 @@
 | [02-state-machines.md](02-state-machines.md) | Таблицы переходов трёх режимов, инварианты, тайминги, психометрия |
 | [03-settings-schema.md](03-settings-schema.md) | Полный инвентарь `SettingsV2`, границы, миграция legacy-ключей |
 | [04-ui-map.md](04-ui-map.md) | Экран → компонент → состояние → действие, правила кнопок и ввода |
-| [design/2026-11-28-legacy-skin.md](design/2026-11-28-legacy-skin.md) | Возврат вида `main@a77e82e`: решения 1–19 и их обоснование |
+| [design/2026-11-28-legacy-skin.md](design/2026-11-28-legacy-skin.md) | Возврат вида `main@a77e82e`: решения 1–31 и их обоснование |
 | [plan/2026-11-28-legacy-skin-plan.md](plan/2026-11-28-legacy-skin-plan.md) | План фазы 2 по задачам; ворота DOM и скриншотов |
 | [plan/2026-12-12-css-operation-2.md](plan/2026-12-12-css-operation-2.md) | Операция 2: семантические ворота, мёртвые правила, токены (PR 1); `!important` и `z-index` (PR 2) |
 | [research/2026-11-28-skin-parity.md](research/2026-11-28-skin-parity.md) | Приёмка паритета: 16 состояний, DOM и пиксели, остаток расхождений |

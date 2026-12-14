@@ -27,7 +27,7 @@
 
 #app-title {
     margin: 0;
-    font-size: clamp(11px, 3.2vw, 16px);
+    font-size: 16px;
     font-weight: 700;
     color: var(--color-accent);
     letter-spacing: 0.5px;
@@ -48,12 +48,11 @@
 }
 
 /*
- * The initials are short, not small: they keep the display size the wordmark has on a
- * wide viewport instead of inheriting the squeezed `3.2vw` step.
+ * The brand never shrinks (decision 30): the wordmark sits at its display size and the
+ * measured switcher in `TopBar.vue` swaps it for `🧿 GNF` when the full name stops
+ * fitting. The former `clamp(11px, 3.2vw, 16px)` step squeezed the name to 12.5 px on a
+ * 390 px phone, which read as a caption under the logo rather than as the logo.
  */
-#app-title.brand-compact {
-    font-size: clamp(14px, 4vw, 16px);
-}
 
 #top-controls {
     display: flex;
