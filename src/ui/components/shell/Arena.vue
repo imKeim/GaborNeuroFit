@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSession } from '../../../app/useSession'
 import { SESSION_CAPABILITIES } from '../../../core/session/session-gate'
+import { createSwipeTracker } from '../../gestures/swipe'
 
 const session = useSession()
 const { snapshot, hud, settings, fusionTestActive, feedback, containerLevel } = session
@@ -79,6 +80,30 @@ const canDrag = computed(() => {
 })
 
 /**
+ * The answer surface of `main:src/ui/controls.ts`: the legacy build read every swipe
+ * on the workspace as a left/right answer in Gabor and RDS. The synoptophore and the
+ * L/R test own their own gestures (a swipe there would fight the target drag), and a
+ * paused or finished block refuses answers in the gate table itself.
+ */
+const swipeArmed = computed(() => {
+  if (snapshot.value.mode === 'synoptophore') return false
+  if (fusionTestActive.value) return false
+  return SESSION_CAPABILITIES[snapshot.value.gate].answer
+})
+
+const swipeTracker = createSwipeTracker()
+
+/**
+ * A resolved swipe already answered the trial. Chromium does not raise a click after
+ * a touch that travelled, Safari does, and the click would otherwise fall through to
+ * `primary()`. The flag is cleared on the next press, so a browser that raises no
+ * click can never swallow a later tap.
+ */
+let swipeAnswered = false
+
+const pointerTime = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now())
+
+/**
  * The click gate of the synoptophore surface: a tap on the alignment arena is a no-op
  * in every session state (`main:onCanvasClick` returns for `synoptophore` + `align`
  * before it looks at the completion). It is wider than `canDrag`, which loses the
@@ -106,6 +131,8 @@ function onPointerDown(event: PointerEvent): void {
     ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
     return
   }
+  swipeAnswered = false
+  if (swipeArmed.value) swipeTracker.start(event.pointerId, event.clientX, event.clientY, pointerTime())
   if (!canDrag.value) return
   dragging.value = true
   didDrag.value = false
@@ -131,7 +158,8 @@ function onPointerMove(event: PointerEvent): void {
   session.dragTo(dx, dy)
 }
 
-function onPointerUp(): void {
+/** Shared tail of pointer up/cancel: finish whatever drag is in flight. */
+function endPointer(): void {
   if (fusionDragging) {
     fusionDragging = false
     return
@@ -141,7 +169,28 @@ function onPointerUp(): void {
   session.endDrag()
 }
 
+function onPointerUp(event: PointerEvent): void {
+  if (swipeArmed.value) {
+    const direction = swipeTracker.end(event.pointerId, event.clientX, event.clientY, pointerTime())
+    if (direction !== null) {
+      swipeAnswered = true
+      session.answer(direction)
+      return
+    }
+  }
+  endPointer()
+}
+
+function onPointerCancel(event: PointerEvent): void {
+  swipeTracker.cancel(event.pointerId)
+  endPointer()
+}
+
 function onArenaClick(): void {
+  if (swipeAnswered) {
+    swipeAnswered = false
+    return
+  }
   if (fusionTestActive.value) return
   if (didDrag.value) {
     didDrag.value = false
@@ -187,7 +236,7 @@ onBeforeUnmount(() => {
       @pointerdown="onPointerDown"
       @pointermove="onPointerMove"
       @pointerup="onPointerUp"
-      @pointercancel="onPointerUp"
+      @pointercancel="onPointerCancel"
     >
       <!-- Logic: GPU Hardware-Accelerated Bottom Layer (WebGL) -->
       <canvas id="gaborCanvas" ref="gaborCanvas" width="256" height="256" aria-hidden="true"></canvas>
