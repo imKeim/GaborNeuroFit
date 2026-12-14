@@ -409,6 +409,9 @@ async function captureState(browser, url, outDir, state, options) {
         viewport,
         deviceScaleFactor: 1,
         locale: 'ru-RU',
+        // The mobile states emulate a phone's pointer, so `pointer: coarse` (the
+        // rotation shield) and `hover: none` resolve the way they do on the device.
+        hasTouch: Boolean(state.hasTouch),
         // Fixed zone: the dashboard prints session dates, and the reference must
         // not depend on the machine that captured it.
         timezoneId: 'UTC',
