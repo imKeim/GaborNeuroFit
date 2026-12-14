@@ -18,11 +18,13 @@ const FULL_TEXT = 'GaborNeuroFit'
 const FULL_BRAND = `🧿 ${FULL_TEXT}`
 const SHORT_BRAND = '🧿 GNF'
 /**
- * Minimum air between the wordmark and the first circle. It is deliberately a few
- * pixels wider than the CSS padding: the layout rounds to sub-pixels, and an exact
- * match leaves a 1–2 px window where the browser shows an ellipsis.
+ * Minimum air between the wordmark and the first circle. The full name is 139.3 px of
+ * text and the slot is 154 px on a 412 px phone, so a 12 px gap left 2.7 px of slack
+ * (and 14 px left 0.7 px): a font rounding was enough to flip the mark. 16 px puts the
+ * switch at ~418 px, which keeps a 412 px phone on its initials and a 430 px phone on
+ * the full name, both with room to spare (decision 32).
  */
-const BRAND_GAP = 12
+const BRAND_GAP = 16
 
 const titleEl = ref<HTMLElement | null>(null)
 let measureObserver: ResizeObserver | null = null
