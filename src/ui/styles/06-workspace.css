@@ -18,6 +18,10 @@
      * Both dimensions must never be definite at the same time — the aspect-ratio
      * is ignored then and the field takes the aspect of the workspace, which
      * stretches the square bitmaps into ellipses.
+     *
+     * The fallback below is the pre-container-query formula and keeps the shape safe
+     * in a browser without `cqw`: `100dvh - 420px` reserves a desktop chrome height,
+     * which is why it is only the fallback now (decision 31).
      */
     width: 100%;
     height: auto;
@@ -39,6 +43,37 @@
     transform: translateZ(0);
     
     transition: box-shadow 0.28s cubic-bezier(0.25, 0.8, 0.25, 1), opacity 0.3s ease, filter 0.3s ease;
+}
+
+/*
+ * @clinical The largest square the workspace can actually hold.
+ *
+ * The field is the stimulus: its side sets the angular size of the Gabor patch, so it
+ * is measured from the real box around it instead of from a guessed chrome height.
+ * The workspace is the leftover height after the header and the dock, and a container
+ * query reads both of its sides. Only `width` is written, so the aspect-ratio derives
+ * the other side and a non-square field is structurally impossible; the 420 px cap is
+ * the calibrated reference of 1280×900, and the 8 px margin is the phone frame.
+ *
+ * The former `100dvh - 420px` term reserved a *desktop* chrome height. On a 360×640
+ * phone that collapsed the field to 220 px while 140 px of the workspace sat empty,
+ * and on a 1280×720 laptop it kept the field at 300 px. Both are now the largest
+ * square that fits (decision 31).
+ */
+@supports (width: 1cqw) {
+    #workspace {
+        container-type: size;
+    }
+
+    #container {
+        width: min(420px, 100cqw - 8px, 100cqh - 8px);
+        /*
+         * The cap repeated as a maximum, so the field cannot outgrow the calibrated
+         * reference even if an inline width ever arrives from the calibration fit.
+         */
+        max-width: 420px;
+        max-height: 420px;
+    }
 }
 
 /*

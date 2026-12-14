@@ -11,6 +11,7 @@ const { t } = useI18n()
 
 const gaborCanvas = ref<HTMLCanvasElement | null>(null)
 const overlayCanvas = ref<HTMLCanvasElement | null>(null)
+const containerEl = ref<HTMLElement | null>(null)
 const dragging = ref(false)
 const didDrag = ref(false)
 let dragOriginX = 0
@@ -124,6 +125,8 @@ function onResize(): void {
   session.resize()
 }
 
+let arenaObserver: ResizeObserver | null = null
+
 function onPointerDown(event: PointerEvent): void {
   if (fusionTestActive.value) {
     fusionDragging = true
@@ -203,10 +206,24 @@ function onArenaClick(): void {
 onMounted(() => {
   attach()
   window.addEventListener('resize', onResize)
+  /**
+   * The canvas buffer must follow the field's real box, and the box is now sized by
+   * the workspace it sits in (container-query units), so its own size can settle a
+   * frame after the window resize event: on a resize that grows the field the window
+   * listener measures the old side and the bitmap stays smaller than the CSS box.
+   * Observing the element closes that gap for every cause — window resize, the
+   * calibration fit's inline sizing, a dock that reflows.
+   */
+  if (typeof ResizeObserver !== 'undefined' && containerEl.value) {
+    arenaObserver = new ResizeObserver(() => session.resize())
+    arenaObserver.observe(containerEl.value)
+  }
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', onResize)
+  arenaObserver?.disconnect()
+  arenaObserver = null
   session.detachArena()
 })
 </script>
@@ -216,6 +233,7 @@ onBeforeUnmount(() => {
   <main id="workspace" role="main" aria-label="Visual Stimulation Arena">
     <div
       id="container"
+      ref="containerEl"
       :data-app-mode="snapshot.mode"
       :data-paused="String(snapshot.gate === 'paused')"
       :data-curtain-active="String(snapshot.curtainActive)"
