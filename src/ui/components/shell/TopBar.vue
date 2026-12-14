@@ -32,9 +32,8 @@ let measureFrame = 0
 let brandIsCompact = false
 
 /**
- * The initials keep the large display size of the full wordmark (`brand-compact` in
- * CSS): the brand is short, not smaller. Only the decision is measured at the
- * wordmark's natural size, or the compact font would feed back into the threshold.
+ * The initials are short, not small: the wordmark keeps its display size in both
+ * states, so the decision is measured at the size the brand actually renders at.
  */
 function setBrand(compact: boolean): void {
   const heading = titleEl.value
