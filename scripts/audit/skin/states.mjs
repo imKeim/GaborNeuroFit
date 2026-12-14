@@ -289,12 +289,16 @@ export const STATES = [
         name: 'mobile-portrait',
         description: 'Phone, portrait 390x844, idle',
         viewport: MOBILE_PORTRAIT,
+        // A phone reports a coarse pointer: the shield media query keys off it, and
+        // desktop-only rules (`hover: hover`) must not dress the phone reference.
+        hasTouch: true,
         steps: [],
     },
     {
         name: 'mobile-landscape',
         description: 'Phone, landscape 844x390: rotation blocker must cover the app',
         viewport: MOBILE_LANDSCAPE,
+        hasTouch: true,
         steps: [],
     },
 ];
