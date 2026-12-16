@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useSession } from '../../../app/useSession'
 import { SESSION_CAPABILITIES } from '../../../core/session/session-gate'
 import { createSwipeTracker } from '../../gestures/swipe'
+import { createEdgeHold, resolveEdgeNudge } from '../../gestures/edge-nudge'
 
 const session = useSession()
 const { snapshot, hud, settings, fusionTestActive, feedback, containerLevel } = session
@@ -95,6 +96,21 @@ const swipeArmed = computed(() => {
 const swipeTracker = createSwipeTracker()
 
 /**
+ * Border nudge pad of the synoptophore: a tap in the outer quarter of the arena
+ * shifts the target one logical pixel (corners on both axes), a hold repeats at
+ * 20 Hz after 250 ms, and the middle half keeps the regular drag. The legacy build
+ * kept the same edge-hold in `main:src/controller/interaction.ts` (decision 34).
+ */
+const edgeHold = createEdgeHold(({ dx, dy }) => {
+  if (canDrag.value) session.moveTarget(dx, dy)
+})
+
+/** A hold must not outlive the alignment: pause, mode swap, lock switch or finish. */
+watch(canDrag, (allowed) => {
+  if (!allowed) edgeHold.stop()
+})
+
+/**
  * A resolved swipe already answered the trial. Chromium does not raise a click after
  * a touch that travelled, Safari does, and the click would otherwise fall through to
  * `primary()`. The flag is cleared on the next press, so a browser that raises no
@@ -141,8 +157,12 @@ function onPointerDown(event: PointerEvent): void {
   didDrag.value = false
   dragOriginX = event.clientX
   dragOriginY = event.clientY
+  const element = event.currentTarget as HTMLElement
   session.beginDrag()
-  ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
+  element.setPointerCapture(event.pointerId)
+  edgeHold.stop()
+  const nudge = resolveEdgeNudge(element.getBoundingClientRect(), event.clientX, event.clientY)
+  if (nudge) edgeHold.start(nudge)
 }
 
 function onPointerMove(event: PointerEvent): void {
@@ -157,6 +177,9 @@ function onPointerMove(event: PointerEvent): void {
   const ratio = 256 / Math.max(1, element.clientWidth)
   const dx = Math.round((event.clientX - dragOriginX) * ratio)
   const dy = Math.round((event.clientY - dragOriginY) * ratio)
+  // A border hold owns the gesture until the finger travels 8 logical pixels:
+  // micro-movement of a held thumb must not overwrite the repeated steps.
+  if (edgeHold.move(dx, dy)) return
   if (Math.abs(dx) > 1 || Math.abs(dy) > 1) didDrag.value = true
   session.dragTo(dx, dy)
 }
@@ -167,6 +190,7 @@ function endPointer(): void {
     fusionDragging = false
     return
   }
+  edgeHold.stop()
   if (!dragging.value) return
   dragging.value = false
   session.endDrag()
@@ -222,6 +246,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', onResize)
+  edgeHold.stop()
   arenaObserver?.disconnect()
   arenaObserver = null
   session.detachArena()
