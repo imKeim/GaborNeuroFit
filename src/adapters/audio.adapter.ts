@@ -56,10 +56,10 @@ export function createAudioAdapter(settings: () => SettingsV2): AudioPort {
                     playReset(muted);
                     break;
                 case 'uiClick':
-                    playUiClick();
+                    playUiClick(muted);
                     break;
                 case 'saved':
-                    playSaved();
+                    playSaved(muted);
                     break;
             }
         },

@@ -53,14 +53,20 @@ describe('audio adapter', () => {
         expect(audioEngine.playSuccess).toHaveBeenCalledWith(false, 0.4, false, 0);
     });
 
-    it('keeps the UI click audible regardless of mute', () => {
-        createAudioAdapter(settingsWith((s) => ({ ...s, system: { ...s.system, muted: true } }))).play('uiClick');
-        expect(audioEngine.playUiClick).toHaveBeenCalled();
+    it('passes the mute flag to the interface click and the saved confirmation', () => {
+        const audio = createAudioAdapter(settingsWith((s) => ({ ...s, system: { ...s.system, muted: true } })));
+        audio.play('uiClick');
+        audio.play('saved');
+        expect(audioEngine.playUiClick).toHaveBeenCalledWith(true);
+        expect(audioEngine.playSaved).toHaveBeenCalledWith(true);
     });
 
-    it('routes the saved confirmation', () => {
-        createAudioAdapter(settingsWith((s) => s)).play('saved');
-        expect(audioEngine.playSaved).toHaveBeenCalledTimes(1);
+    it('plays the interface cues when the sound is on', () => {
+        const audio = createAudioAdapter(settingsWith((s) => s));
+        audio.play('uiClick');
+        audio.play('saved');
+        expect(audioEngine.playUiClick).toHaveBeenCalledWith(false);
+        expect(audioEngine.playSaved).toHaveBeenCalledWith(false);
     });
 
     it('maps every award cue', () => {

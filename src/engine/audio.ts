@@ -538,8 +538,10 @@ export function playGoldAward(isMuted: boolean): void {
  * Used for systemic confirmations like Pause and Mute. The top of the sweep stays
  * below the old 1200 Hz so it reads clearly without a piercing edge when the same
  * confirmation fires on many controls in a row.
+ * @param {boolean} isMuted - Global sound suppression flag: mute silences controls too.
  */
-export function playUiClick(): void {
+export function playUiClick(isMuted: boolean): void {
+    if (isMuted) return;
     try {
         initAudio();
         // @ts-ignore
@@ -571,10 +573,12 @@ export function playUiClick(): void {
 
 /**
  * @description Two-note "saved" confirmation for the green export action.
- * UI feedback follows the same rule as the tick: it stays audible regardless of the
- * clinical mute flag, because it confirms the control, not the stimulus.
+ * Interface feedback follows the same rule as the tick: the mute flag silences it
+ * along with every clinical cue (decision 33).
+ * @param {boolean} isMuted - Global sound suppression flag.
  */
-export function playSaved(): void {
+export function playSaved(isMuted: boolean): void {
+    if (isMuted) return;
     try {
         initAudio();
         const ctx = audioCtx;
