@@ -61,6 +61,19 @@ const calibrators = computed(() =>
  */
 const calibratorMin = computed(() => (mode.value === 'synoptophore' ? 0 : 127))
 
+/**
+ * The RDS stereogram is binocularly symmetric, so the lazy-eye side does not
+ * change its field; showing that pill in the normal RDS sheet would be a dead
+ * control. Keep the row hidden there, but show it during the L/R calibration test
+ * (also when started from RDS) because the card does attenuate by lazy eye.
+ * Gabor and Synoptophore leave `display` untouched so calibration-mode CSS keeps
+ * governing those layouts.
+ */
+const lazySideDisplay = computed(() => {
+  if (mode.value !== 'rds') return undefined
+  return fusionTestActive.value ? 'flex' : 'none'
+})
+
 /** `main:updateCalibrationLabels`: the anchors are relative to the 127 midpoint. */
 function signedCalibration(value: number): string {
   return (value - 127 > 0 ? '+' : '') + (value - 127)
@@ -198,7 +211,7 @@ onBeforeUnmount(() => {
                                     </div>
                                 </div>
                             </div>
-                            <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.03); padding-bottom: 8px; margin-bottom: 8px;">
+                            <div class="settings-row" :style="{ display: lazySideDisplay }" style="flex-direction: column; align-items: flex-start; gap: 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.03); padding-bottom: 8px; margin-bottom: 8px;">
                                 <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
                                     <span class="settings-label" data-i18n="lblSettingLazySide" style="color: #cbd5e1;">{{ t('lblSettingLazySide') }}</span>
                                     <div id="select-lazy-side" class="pill-group" :style="{ pointerEvents: anaglyphPanelActive ? 'auto' : 'none' }">

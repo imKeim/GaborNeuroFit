@@ -461,7 +461,9 @@ test.describe('settings sheet: everyday-logic walkthrough', () => {
         expect(await isVisible('#accordion-content-6')).toBe(true);
         await openAccordion(page, 4);
         expect(await isVisible('#select-red-side')).toBe(true);
-        expect(await isVisible('#select-lazy-side')).toBe(true);
+        // RDS is binocularly symmetric: the lazy-eye pill is not applicable to
+        // the stereogram and stays hidden in the normal sheet.
+        expect(await isVisible('#select-lazy-side')).toBe(false);
 
         await page.click('#btn-close-settings');
         // Drop the URL override and prove the chosen mode is in the saved tree.
@@ -606,6 +608,30 @@ test.describe('settings sheet: everyday-logic walkthrough', () => {
         // Positive control: a setting the RDS engine really reads does change the frame.
         expect(calibrated).not.toBe(redLeft);
         expect(redRight, 'flipping the red filter must swap which eye gets which channel').not.toBe(redLeft);
+    });
+
+    test('RDS hides the lazy-eye control in the normal sheet and shows it for the L/R test', async ({ page }) => {
+        await boot(page, 'rds');
+        await openSheet(page);
+        await openAccordion(page, 4);
+
+        const lazy = page.locator('#select-lazy-side');
+        await expect(lazy).toBeHidden();
+        await expect(page.locator('#select-red-side')).toBeVisible();
+
+        await page.click('#btn-fusion-test');
+        await expect(page.locator('#settings-modal')).toHaveClass(/calibration-mode/);
+        await expect(lazy).toBeVisible();
+        const right = lazy.locator('.pill-btn[data-value="right"]');
+        await expect(right).toBeEnabled();
+        await right.click();
+        await expect(right).toHaveClass(/active/);
+        await expect(right).toHaveAttribute('aria-pressed', 'true');
+        expect(((await stored(page)) as Record<string, any>).hardware.lazyEyeSide).toBe('right');
+
+        await page.click('#btn-fusion-test');
+        await expect(page.locator('#settings-modal')).not.toHaveClass(/calibration-mode/);
+        await expect(lazy).toBeHidden();
     });
 
     test('L/R calibration card follows both eye sides, including from Stereogram settings', async ({ browser }) => {
