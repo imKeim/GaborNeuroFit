@@ -10,7 +10,7 @@
  * Pure by design: no framework, no imports, no side effects.
  *
  * @copyright (C) 2026 Pavel Korotkov
- * @license GNU GPL v3
+ * @license GNU AGPL v3
  */
 
 /** The mutually exclusive lifecycle states of a session. */

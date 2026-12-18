@@ -4,7 +4,7 @@
  * `applyPresetTemplate` exactly; changing it changes therapy, not layout.
  *
  * @copyright (C) 2026 Pavel Korotkov
- * @license GNU GPL v3
+ * @license GNU AGPL v3
  */
 
 import type { GaborPreset, AppMode } from '../types/clinical';

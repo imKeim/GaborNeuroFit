@@ -9,7 +9,7 @@
  * (higher SVG y). Stereopsis and vergence use the same convention.
  *
  * @copyright (C) 2026 Pavel Korotkov
- * @license GNU GPL v3
+ * @license GNU AGPL v3
  */
 
 import type { GaborSession, RdsSession, SessionCore, SynoptophoreSession } from '../types/sessions';

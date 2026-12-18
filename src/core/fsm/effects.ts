@@ -5,7 +5,7 @@
  * every transition testable without timers, DOM or audio.
  *
  * @copyright (C) 2026 Pavel Korotkov
- * @license GNU GPL v3
+ * @license GNU AGPL v3
  */
 
 import type { AppMode } from '../types/clinical';

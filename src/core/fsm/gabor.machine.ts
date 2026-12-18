@@ -7,7 +7,7 @@
  * advancing --900ms--> cueing
  *
  * @copyright (C) 2026 Pavel Korotkov
- * @license GNU GPL v3
+ * @license GNU AGPL v3
  */
 
 import type { Effect } from './effects';

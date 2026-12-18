@@ -5,7 +5,7 @@
  * global state machines (FSM), and relational local databases.
  *
  * @copyright (C) 2026 Pavel Korotkov
- * @license GNU GPL v3
+ * @license GNU AGPL v3
  */
 
 // ============================================================================

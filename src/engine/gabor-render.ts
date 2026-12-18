@@ -5,7 +5,7 @@
  * lateral inhibition crowding flankers, and real-time sRGB anaglyph color channel routing.
  *
  * @copyright (C) 2026 Pavel Korotkov
- * @license GNU GPL v3
+ * @license GNU AGPL v3
  */
 
 import type { AppState } from '../types/clinical';

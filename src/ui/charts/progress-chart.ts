@@ -10,7 +10,7 @@
  * of its modality.
  *
  * @copyright (C) 2026 Pavel Korotkov
- * @license GNU GPL v3
+ * @license GNU AGPL v3
  */
 
 /** @description Physiological constant: 16 px shift is 1 prism diopter at 50-70 cm. */

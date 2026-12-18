@@ -5,7 +5,7 @@
  * owns repository access and refresh semantics.
  *
  * @copyright (C) 2026 Pavel Korotkov
- * @license GNU GPL v3
+ * @license GNU AGPL v3
  */
 
 import { computed, ref, type ComputedRef, type Ref } from 'vue';

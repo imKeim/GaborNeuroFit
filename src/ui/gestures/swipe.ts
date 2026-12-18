@@ -5,7 +5,7 @@
  * feeds it is a tiny tracker, so the whole gesture can be tested without a browser.
  *
  * @copyright (C) 2026 Pavel Korotkov
- * @license GNU GPL v3
+ * @license GNU AGPL v3
  */
 
 /** The direction a swipe resolves to. */

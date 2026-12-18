@@ -5,7 +5,7 @@
  * vergence phases. Contains no runtime state and no framework imports.
  *
  * @copyright (C) 2026 Pavel Korotkov
- * @license GNU GPL v3
+ * @license GNU AGPL v3
  */
 
 /**

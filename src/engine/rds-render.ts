@@ -5,7 +5,7 @@
  * frame-perfect 18Hz boiling static noise, entirely isolating binocular depth extraction.
  *
  * @copyright (C) 2026 Pavel Korotkov
- * @license GNU GPL v3
+ * @license GNU AGPL v3
  */
 
 import type { AppState } from '../types/clinical';

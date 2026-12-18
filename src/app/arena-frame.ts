@@ -18,7 +18,7 @@
  * - `synoptophore`  → `drawSynoptophore(1)`: static vergence targets
  *
  * @copyright (C) 2026 Pavel Korotkov
- * @license GNU GPL v3
+ * @license GNU AGPL v3
  */
 
 import type { AppMode } from '../core/types/clinical';

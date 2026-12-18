@@ -5,7 +5,7 @@
  * service-worker strategies to ensure 100% offline clinical capability.
  *
  * @copyright (C) 2026 Pavel Korotkov
- * @license GNU GPL v3
+ * @license GNU AGPL v3
  */
 
 import { defineConfig } from 'vite';

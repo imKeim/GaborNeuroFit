@@ -12,7 +12,7 @@
  * with the owner, because it touches the runtime and the ports.
  *
  * @copyright (C) 2026 Pavel Korotkov
- * @license GNU GPL v3
+ * @license GNU AGPL v3
  */
 
 import { ref, type Ref } from 'vue';

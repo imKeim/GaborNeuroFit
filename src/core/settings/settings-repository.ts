@@ -5,7 +5,7 @@
  * treated as "no settings yet" and replaced by a migration or defaults.
  *
  * @copyright (C) 2026 Pavel Korotkov
- * @license GNU GPL v3
+ * @license GNU AGPL v3
  */
 
 import type { StoragePort } from '../../ports/storage.port';

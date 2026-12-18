@@ -11,8 +11,8 @@
 <p align="center">
   <!-- Automated GitHub Actions Build & Deploy Status -->
   <a href="https://github.com/imKeim/GaborNeuroFit/actions/workflows/deploy.yml"><img src="https://github.com/imKeim/GaborNeuroFit/actions/workflows/deploy.yml/badge.svg" alt="Build & Deploy Status"></a>
-  <!-- GNU GPL v3 License -->
-  <a href="https://www.gnu.org/licenses/gpl-3.0"><img src="https://img.shields.io/badge/License-GPLv3-blue.svg" alt="License: GPL v3"></a>
+  <!-- GNU AGPL v3 License -->
+  <a href="https://www.gnu.org/licenses/agpl-3.0"><img src="https://img.shields.io/badge/License-AGPLv3-blue.svg" alt="License: AGPL v3"></a>
   
   <!-- Framework & State -->
   <img src="https://img.shields.io/badge/Vue_3-4FC08D?style=flat&logo=vuedotjs&logoColor=white" alt="Vue 3">

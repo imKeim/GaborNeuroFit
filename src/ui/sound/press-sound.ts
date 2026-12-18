@@ -4,7 +4,7 @@
  * control the same confirmation without wiring 140 handlers by hand.
  *
  * @copyright (C) 2026 Pavel Korotkov
- * @license GNU GPL v3
+ * @license GNU AGPL v3
  */
 
 /** Everything the interface treats as a pressable control. */

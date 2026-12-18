@@ -5,7 +5,7 @@
  * missing state is a compile error rather than a runtime surprise.
  *
  * @copyright (C) 2026 Pavel Korotkov
- * @license GNU GPL v3
+ * @license GNU AGPL v3
  */
 
 import type { Effect } from './effects';

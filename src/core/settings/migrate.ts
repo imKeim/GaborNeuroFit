@@ -8,7 +8,7 @@
  * stored string is exactly false". Do not simplify them without an ADR.
  *
  * @copyright (C) 2026 Pavel Korotkov
- * @license GNU GPL v3
+ * @license GNU AGPL v3
  */
 
 import type { Language } from '../types/clinical';

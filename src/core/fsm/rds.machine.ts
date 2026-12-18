@@ -9,7 +9,7 @@
  * accepted, so there is no separate exposure phase to get out of sync.
  *
  * @copyright (C) 2026 Pavel Korotkov
- * @license GNU GPL v3
+ * @license GNU AGPL v3
  */
 
 import type { Effect } from './effects';

@@ -9,7 +9,7 @@
  * envelope grows (Ricco's area summation) so the stimulus remains detectable.
  *
  * @copyright (C) 2026 Pavel Korotkov
- * @license GNU GPL v3
+ * @license GNU AGPL v3
  */
 
 export type RandomSource = () => number;

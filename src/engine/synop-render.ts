@@ -5,7 +5,7 @@
  * treating strabismus (squint) by training sensory fusion and motor vergence reserves.
  *
  * @copyright (C) 2026 Pavel Korotkov
- * @license GNU GPL v3
+ * @license GNU AGPL v3
  */
 
 import { drawFusionLockFrame } from './gabor-render';

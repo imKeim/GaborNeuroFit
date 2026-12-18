@@ -8,7 +8,7 @@
  * pure decision plus a small timer owner so the gesture is testable without a browser.
  *
  * @copyright (C) 2026 Pavel Korotkov
- * @license GNU GPL v3
+ * @license GNU AGPL v3
  */
 
 /** The fraction of each arena side that starts an edge nudge instead of a drag. */

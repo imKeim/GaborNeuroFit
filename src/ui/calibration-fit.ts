@@ -10,7 +10,7 @@
  * notified through `onResize` after any geometry change.
  *
  * @copyright (C) 2026 Pavel Korotkov
- * @license GNU GPL v3
+ * @license GNU AGPL v3
  */
 
 /**

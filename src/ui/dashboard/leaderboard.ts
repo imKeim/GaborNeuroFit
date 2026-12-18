@@ -6,7 +6,7 @@
  * the reference rows, because the dashboard screenshot is compared pixel by pixel.
  *
  * @copyright (C) 2026 Pavel Korotkov
- * @license GNU GPL v3
+ * @license GNU AGPL v3
  */
 
 import type { GaborSession, RdsSession, SynoptophoreSession } from '../../core/types/sessions';

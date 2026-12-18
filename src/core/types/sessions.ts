@@ -4,7 +4,7 @@
  * shared by the core and the storage adapters.
  *
  * @copyright (C) 2026 Pavel Korotkov
- * @license GNU GPL v3
+ * @license GNU AGPL v3
  */
 
 import type { EyeSide, FlashDurationMode, GaborPreset } from './clinical';

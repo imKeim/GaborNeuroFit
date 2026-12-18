@@ -15,7 +15,7 @@
  * `preventDefault`, and none of them outlive the reveal.
  *
  * @copyright (C) 2026 Pavel Korotkov
- * @license GNU GPL v3
+ * @license GNU AGPL v3
  */
 
 /** The 220 ms the sheet needs to lay the opened panel out before the reveal moves. */

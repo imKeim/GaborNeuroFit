@@ -5,7 +5,7 @@
  * serialized without data loss or foreign key collisions.
  *
  * @copyright (C) 2026 Pavel Korotkov
- * @license GNU GPL v3
+ * @license GNU AGPL v3
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';

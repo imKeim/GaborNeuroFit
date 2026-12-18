@@ -9,7 +9,7 @@
  * 20 arcseconds. The 1..8 px range maps onto five clinical stages.
  *
  * @copyright (C) 2026 Pavel Korotkov
- * @license GNU GPL v3
+ * @license GNU AGPL v3
  */
 
 export const MIN_DISPARITY = 1;

@@ -8,7 +8,7 @@
  * therefore accepted as an exact alias set; anything else is refused outright.
  *
  * @copyright (C) 2026 Pavel Korotkov
- * @license GNU GPL v3
+ * @license GNU AGPL v3
  */
 
 import type { EyeSide, GaborPreset } from '../types/clinical';
