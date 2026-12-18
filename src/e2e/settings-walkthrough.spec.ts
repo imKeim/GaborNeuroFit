@@ -6,11 +6,10 @@ import { test, expect, type Browser, type Page } from '@playwright/test';
  * The table-driven cases visit every settings group in its own mode, prove that
  * an enabled alternative pill becomes the single active value and survives a
  * reload, and the special cases walk the language, presets, accordions, sliders,
- * nudges, timer and calibration button. The audit cases at the bottom assert what
- * a person expects from the label/help; the divergences found on 19.12.2026 are
- * marked `test.fail(...)` so the suite stays green while the findings wait for the
- * owner's verdict. Once a divergence is fixed, Playwright reports an unexpected
- * pass and the marker comes off.
+ * nudges, timer and calibration button. The audit cases at the bottom pin the
+ * everyday-logic behaviour fixed by the 19.12.2026 audit wave: boiling noise
+ * switch, red-filter routing in stereograms and the L/R card, the 3D accordion,
+ * custom-view 3D preservation, help wording and the clean protocol block.
  */
 
 type Mode = 'gabor' | 'synoptophore' | 'rds';
@@ -153,14 +152,6 @@ async function overlayHash(page: Page): Promise<number> {
     });
 }
 
-const DETERMINISTIC_RANDOM = () => {
-    let seed = 1234567;
-    Math.random = () => {
-        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-        return seed / 4294967296;
-    };
-};
-
 /** One frozen active RDS frame; deterministic seed and fake clock keep it repeatable. */
 async function captureRdsFrame(browser: Browser, hardware: Record<string, unknown>): Promise<number> {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
@@ -193,6 +184,43 @@ async function captureRdsFrame(browser: Browser, hardware: Record<string, unknow
     const hash = await overlayHash(page);
     await context.close();
     return hash;
+}
+
+/** Three deterministic active RDS frames 70 ms apart. */
+async function captureRdsNoiseFrames(browser: Browser, dynamic: boolean): Promise<number[]> {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    await page.addInitScript(
+        ({ dynamic: boiling, seed }) => {
+            let state = seed;
+            Math.random = () => {
+                state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+                return state / 4294967296;
+            };
+            localStorage.setItem(
+                'gnf.settings.v2',
+                JSON.stringify({
+                    version: 2,
+                    system: { lang: 'en', mode: 'rds' },
+                    rds: { autoAdvance: false, dynamic: boiling },
+                })
+            );
+        },
+        { dynamic, seed: 12345 }
+    );
+    await page.clock.install();
+    await page.goto('/?mode=rds');
+    await page.clock.runFor(600);
+    await page.locator('#btn-start').click({ force: true });
+    await page.clock.runFor(220);
+    await expect(page.locator('#container')).toHaveAttribute('data-cross-state', 'white-halo');
+    const hashes = [await overlayHash(page)];
+    for (let step = 0; step < 2; step += 1) {
+        await page.clock.runFor(70);
+        hashes.push(await overlayHash(page));
+    }
+    await context.close();
+    return hashes;
 }
 
 /** Frozen L/R calibration card with deterministic hardware settings. */
@@ -549,35 +577,16 @@ test.describe('settings sheet: everyday-logic walkthrough', () => {
         await expect(readout).toHaveAttribute('aria-label', /15:00/);
     });
 
-    // ================= Everyday-logic findings (expected failures) =================
+    // ================= Everyday-logic audit regressions =================
 
-    test('RDS "Dynamic Stereogram (Boiling Noise)" off stops the boiling', async ({ page }) => {
-        test.fail(
-            true,
-            'Finding 19.12.2026: the RDS renderer never reads rds.dynamic; noise reshuffles every 55 ms with the switch off.'
-        );
-        await page.addInitScript(DETERMINISTIC_RANDOM);
-        await page.clock.install();
-        await page.goto('/');
-        await page.evaluate(() =>
-            localStorage.setItem(
-                'gnf.settings.v2',
-                JSON.stringify({ version: 2, system: { lang: 'en', mode: 'rds' }, rds: { autoAdvance: false, dynamic: false } })
-            )
-        );
-        await page.goto('/?mode=rds');
-        await page.clock.runFor(600);
-        await page.locator('#btn-start').click({ force: true });
-        await page.clock.runFor(220);
-        await expect(page.locator('#container')).toHaveAttribute('data-cross-state', 'white-halo');
+    test('RDS "Dynamic Stereogram (Boiling Noise)" switch controls the boiling', async ({ browser }) => {
+        const still = await captureRdsNoiseFrames(browser, false);
+        expect(still[1], 'a resting stereogram with boiling noise off must keep its dots').toBe(still[0]);
+        expect(still[2]).toBe(still[0]);
 
-        const first = await overlayHash(page);
-        await page.clock.runFor(70);
-        const second = await overlayHash(page);
-        await page.clock.runFor(70);
-        const third = await overlayHash(page);
-        expect(second, 'a resting stereogram with boiling noise off must keep its dots').toBe(first);
-        expect(third).toBe(first);
+        const boiling = await captureRdsNoiseFrames(browser, true);
+        expect(boiling[1], 'with boiling noise on the dots must keep changing').not.toBe(boiling[0]);
+        expect(boiling[2]).not.toBe(boiling[1]);
     });
 
     test('RDS red-filter and lazy-eye sides change the stereogram', async ({ browser }) => {

@@ -131,6 +131,8 @@ export function createArenaRenderer(deps: ArenaDeps): ArenaRenderer {
     let loopStart = 0;
     let flankerPhase = 0;
     let rdsNoiseAt = 0;
+    /** A new RDS trial always draws one fresh field, even with boiling noise off. */
+    let rdsFreshNoise = false;
 
     /**
      * Built on every call and reads `arena.value` at that moment: `attach` replaces
@@ -147,6 +149,7 @@ export function createArenaRenderer(deps: ArenaDeps): ArenaRenderer {
 
     function renderIdle(): void {
         stopLoop();
+        rdsFreshNoise = false;
         if (mode.value === 'rds') {
             // The resting RDS frame lives on the transparent overlay. Clear the WebGL
             // canvas underneath too so a Gabor patch from the outgoing mode can never
@@ -319,6 +322,7 @@ export function createArenaRenderer(deps: ArenaDeps): ArenaRenderer {
 
     function prepareRdsTrial(): void {
         renderPort().resize();
+        rdsFreshNoise = true;
         const side: EyeSide = Math.random() < 0.5 ? 'left' : 'right';
         rds.targetSide.value = side;
 
@@ -393,7 +397,7 @@ export function createArenaRenderer(deps: ArenaDeps): ArenaRenderer {
     function startRdsLoop(): void {
         stopLoop();
         loopStart = clock.now();
-        rdsNoiseAt = 0;
+        rdsNoiseAt = loopStart;
 
         const tick = (): void => {
             frameHandle = 0;
@@ -416,8 +420,15 @@ export function createArenaRenderer(deps: ArenaDeps): ArenaRenderer {
                 rds.driftY.value = Math.round(bounce(elapsed, 7100 * coefficient, amplitudeY));
             }
 
-            const reshuffle = now - rdsNoiseAt >= RDS_NOISE_INTERVAL;
-            if (reshuffle) rdsNoiseAt = now;
+            // The switch controls the whole boiling animation: with it off the
+            // trial keeps the single field prepared on its first frame. A resumed
+            // loop (sheet closed, pause lifted) must not reshuffle mid-trial either.
+            const reshuffle =
+                rdsFreshNoise || (settings.value.rds.dynamic && now - rdsNoiseAt >= RDS_NOISE_INTERVAL);
+            if (reshuffle) {
+                rdsFreshNoise = false;
+                rdsNoiseAt = now;
+            }
             drawRds(reshuffle, false);
 
             frameHandle = requestAnimationFrame(tick);
