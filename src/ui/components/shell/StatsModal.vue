@@ -325,6 +325,7 @@ async function onFile(event: Event): Promise<void> {
     aria-modal="true"
     aria-labelledby="statsTitle"
     tabindex="-1"
+    @click.self="session.closeOverlay()"
   >
     <div class="modal-content">
       <h2 id="statsTitle" data-i18n="statsTitle">{{ t('statsTitle') }}</h2>

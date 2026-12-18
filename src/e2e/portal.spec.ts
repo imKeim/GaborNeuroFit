@@ -133,4 +133,28 @@ test.describe('dialog portal: mask, trap and focus return', () => {
         await expect(body(page)).not.toHaveClass(/modal-is-open/);
         await expect(page.locator('#btn-stats')).toBeFocused();
     });
+
+    test('clicking the dimmed backdrop closes each sheet like OK', async ({ page }) => {
+        await page.goto('/');
+
+        for (const [button, modal] of [
+            ['#btn-info', '#info-modal'],
+            ['#btn-settings', '#settings-modal'],
+            ['#btn-stats', '#stats-modal'],
+        ] as const) {
+            await page.click(button);
+            await expect(page.locator(modal)).toHaveClass(/modal-open/);
+            await page.locator(modal).click({ position: { x: 8, y: 8 } });
+            await expect(page.locator(modal)).not.toHaveClass(/modal-open/);
+            await expect(wrapper(page)).not.toHaveAttribute('inert', '');
+            await expect(body(page)).not.toHaveClass(/modal-is-open/);
+            await expect(page.locator(button)).toBeFocused();
+        }
+
+        // A click inside the sheet content must not dismiss it.
+        await page.click('#btn-stats');
+        await page.locator('#stats-modal .modal-content').click({ position: { x: 24, y: 24 } });
+        await expect(page.locator('#stats-modal')).toHaveClass(/modal-open/);
+        await page.click('#btn-close-stats');
+    });
 });

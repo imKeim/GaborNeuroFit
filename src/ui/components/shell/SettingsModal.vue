@@ -90,6 +90,12 @@ function toggleAccordion(id: number): void {
   })
 }
 
+/** A click on the dimmed backdrop closes the sheet like OK, except during L/R alignment. */
+function onBackdropClick(): void {
+  if (fusionTestActive.value) return
+  session.closeOverlay()
+}
+
 /**
  * `main:src/controller/settings.ts → updateVisibilityPanels`: a monocular preset
  * with 3D off makes the whole 3D group a dead end, so its header is dimmed,
@@ -190,7 +196,8 @@ watch(
             ref="root"
             class="modal"
             :class="{ 'modal-open': open, 'modal-clear-backdrop': fusionTestActive, 'calibration-mode': fusionTestActive }"
-            role="dialog" aria-modal="true" aria-labelledby="settingsTitle" tabindex="-1">
+            role="dialog" aria-modal="true" aria-labelledby="settingsTitle" tabindex="-1"
+            @click.self="onBackdropClick">
             <div class="modal-content">
                 <h2 id="settingsTitle" data-i18n="settingsTitle">{{ t('settingsTitle') }}</h2>
 

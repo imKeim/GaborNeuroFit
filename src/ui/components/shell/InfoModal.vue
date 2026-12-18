@@ -43,6 +43,7 @@ watch(
     aria-modal="true"
     aria-labelledby="modalTitle"
     tabindex="-1"
+    @click.self="session.closeOverlay()"
   >
     <div class="modal-content">
       <h2 id="modalTitle" data-i18n="modalTitle">{{ t('modalTitle') }}</h2>
