@@ -5,13 +5,42 @@ updates:
   - package-ecosystem: "npm"
     # Target directory for package.json
     directory: "/"
+    # Keep dependency PRs on the working branch until they reach main through a PR
+    target-branch: "dev"
     # Frequency of scanning iterations
     schedule:
       interval: "monthly"
-      day: "monday"
+    # Limit open PRs so major bumps stay visible without flooding the queue
+    open-pull-requests-limit: 5
     # Enforce Conventional Commits specification for PRs
     commit-message:
       prefix: "chore(deps)"
     # Auto-tag Pull Requests for streamlined repository filtering
     labels:
       - "dependencies"
+    # Group routine minor and patch bumps; major versions stay separate
+    groups:
+      npm-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  # Keep GitHub Actions workflows on current major action versions
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    target-branch: "dev"
+    schedule:
+      interval: "monthly"
+    commit-message:
+      prefix: "chore(ci)"
+    labels:
+      - "dependencies"
+    groups:
+      actions-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
