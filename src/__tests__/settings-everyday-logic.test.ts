@@ -67,41 +67,33 @@ describe('everyday logic: labels versus behaviour', () => {
         vi.unstubAllGlobals();
     });
 
-    it(
-        'keeps the Gabor level when the 85% window fires with Auto Stage Progression off',
-        { fails: true },
-        () => {
-            const result = applyGaborTrial({
-                isCorrect: true,
-                level: 1,
-                contrast: 0.5,
-                streak: 0,
-                staircaseStreak: 0,
-                history: Array.from({ length: 19 }, () => 1),
-                allowStageAdvance: false,
-                allowLowContrast: false,
-            });
-            expect(result.level).toBe(1);
-        }
-    );
+    it('keeps the Gabor level when the 85% window fires with Auto Stage Progression off', () => {
+        const result = applyGaborTrial({
+            isCorrect: true,
+            level: 1,
+            contrast: 0.5,
+            streak: 0,
+            staircaseStreak: 0,
+            history: Array.from({ length: 19 }, () => 1),
+            allowStageAdvance: false,
+            allowLowContrast: false,
+        });
+        expect(result.level).toBe(1);
+    });
 
-    it(
-        'keeps the Gabor level when three correct answers hit the contrast floor with Auto Stage Progression off',
-        { fails: true },
-        () => {
-            const result = applyGaborTrial({
-                isCorrect: true,
-                level: 1,
-                contrast: 0.05,
-                streak: 0,
-                staircaseStreak: 2,
-                history: [],
-                allowStageAdvance: false,
-                allowLowContrast: false,
-            });
-            expect(result.level).toBe(1);
-        }
-    );
+    it('keeps the Gabor level when three correct answers hit the contrast floor with Auto Stage Progression off', () => {
+        const result = applyGaborTrial({
+            isCorrect: true,
+            level: 1,
+            contrast: 0.05,
+            streak: 0,
+            staircaseStreak: 2,
+            history: [],
+            allowStageAdvance: false,
+            allowLowContrast: false,
+        });
+        expect(result.level).toBe(1);
+    });
 
     it(
         'does not auto-advance Gabor after a wrong answer when the help promises "after a correct answer"',

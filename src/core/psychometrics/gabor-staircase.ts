@@ -73,8 +73,9 @@ export function applyGaborTrial(input: GaborTrialInput): GaborTrialResult {
     let staircaseStreak = input.staircaseStreak;
     let scoreDelta = 0;
 
-    // Macro advancement: 85% over the last 20 trials.
-    if (history.length >= WINDOW_ADVANCE) {
+    // Macro advancement: 85% over the last 20 trials. The Auto Stage Progression
+    // switch owns both directions: with it off the stage neither rises nor drops.
+    if (input.allowStageAdvance && history.length >= WINDOW_ADVANCE) {
         const sample = history.slice(-WINDOW_ADVANCE);
         const correct = sample.reduce((sum, value) => sum + value, 0);
         if (correct / WINDOW_ADVANCE >= ADVANCE_ACCURACY && level < MAX_LEVEL) {
@@ -118,7 +119,7 @@ export function applyGaborTrial(input: GaborTrialInput): GaborTrialResult {
 
         if (staircaseStreak >= 3) {
             if (contrast <= minContrast) {
-                if (level < MAX_LEVEL) {
+                if (input.allowStageAdvance && level < MAX_LEVEL) {
                     level += 1;
                     contrast = REENTRY_ADVANCE;
                 }
