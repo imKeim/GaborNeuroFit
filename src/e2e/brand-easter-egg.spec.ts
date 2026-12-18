@@ -44,7 +44,7 @@ test.describe('header nazar and author card', () => {
 
         await page.hover('#btn-brand');
         await expect(page.locator('#mode-status-bar')).toHaveClass(/hint-mode/);
-        await expect(page.locator('#status-hint')).toHaveText(/author/i);
+        await expect(page.locator('#status-hint')).toHaveText(/author, version and license/i);
 
         const trigger = page.locator('#btn-brand');
         const card = page.locator('#brand-about');
@@ -55,7 +55,7 @@ test.describe('header nazar and author card', () => {
         await expect(card).toContainText('GaborNeuroFit');
         await expect(card).toContainText('v2.0.0');
         await expect(card).toContainText('Pavel Korotkov');
-        await expect(card.locator('a')).toHaveAttribute('href', 'https://github.com/imKeim/GaborNeuroFit');
+        await expect(card.locator('a')).toHaveAttribute('href', 'https://github.com/imKeim/GaborNeuroFit/tree/dev');
 
         await page.keyboard.press('Escape');
         await expect(card).toHaveCount(0);
@@ -96,6 +96,26 @@ test.describe('header nazar and author card', () => {
         expect(ring.titleOverflow).toBe('visible');
         expect(ring.titleBox.left).toBe(ring.buttonBox.left);
         expect(ring.titleBox.top).toBe(ring.buttonBox.top);
+    });
+
+    test('the author card plays its exit animation when clicked away', async ({ page }) => {
+        await page.goto('/');
+        await page.click('#btn-brand');
+        const card = page.locator('#brand-about');
+        await expect(card).toBeVisible();
+
+        const leaving = await page.evaluate(async () => {
+            document.getElementById('score-board')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+            await new Promise((resolve) => requestAnimationFrame(resolve));
+            const element = document.getElementById('brand-about');
+            return element
+                ? { present: true, className: element.className, animationName: getComputedStyle(element).animationName }
+                : { present: false, className: '', animationName: '' };
+        });
+        expect(leaving.present).toBe(true);
+        expect(leaving.className).toContain('brand-about-leave-active');
+        expect(leaving.animationName).toBe('brand-about-out');
+        await expect(card).toHaveCount(0);
     });
 
     test('the author card fits both the phone header and the narrow mark-only width', async ({ page }) => {

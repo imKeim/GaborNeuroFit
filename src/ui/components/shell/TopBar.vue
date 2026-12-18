@@ -204,28 +204,30 @@ function leave(): void {
       <span ref="nameEl" class="brand-name">GaborNeuroFit</span>
     </h1>
 
-    <div
-      v-if="aboutOpen"
-      id="brand-about"
-      ref="aboutEl"
-      class="brand-about"
-      role="dialog"
-      aria-modal="false"
-      :aria-label="t('brandAboutLabel')"
-    >
-      <div class="brand-about__head">
-        <span class="brand-about__name">GaborNeuroFit</span>
-        <span class="brand-about__version">v{{ APP_VERSION }}</span>
+    <Transition name="brand-about">
+      <div
+        v-if="aboutOpen"
+        id="brand-about"
+        ref="aboutEl"
+        class="brand-about"
+        role="dialog"
+        aria-modal="false"
+        :aria-label="t('brandAboutLabel')"
+      >
+        <div class="brand-about__head">
+          <span class="brand-about__name">GaborNeuroFit</span>
+          <span class="brand-about__version">v{{ APP_VERSION }}</span>
+        </div>
+        <p class="brand-about__text">{{ t('brandAboutText') }}</p>
+        <p class="brand-about__egg">{{ t('brandAboutEgg') }}</p>
+        <a
+          class="brand-about__link"
+          href="https://github.com/imKeim/GaborNeuroFit/tree/dev"
+          target="_blank"
+          rel="noopener noreferrer"
+        >{{ t('brandAboutSource') }}</a>
       </div>
-      <p class="brand-about__text">{{ t('brandAboutText') }}</p>
-      <p class="brand-about__egg">{{ t('brandAboutEgg') }}</p>
-      <a
-        class="brand-about__link"
-        href="https://github.com/imKeim/GaborNeuroFit"
-        target="_blank"
-        rel="noopener noreferrer"
-      >{{ t('brandAboutSource') }}</a>
-    </div>
+    </Transition>
 
     <nav id="top-controls" aria-label="Application Tools">
       <TimerCapsule />
