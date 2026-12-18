@@ -23,6 +23,8 @@ vi.mock('../engine/audio', () => ({
     playReset: vi.fn(),
     playUiClick: vi.fn(),
     playSaved: vi.fn(),
+    playTimerClick: vi.fn(),
+    playTimerBell: vi.fn(),
 }));
 
 const settingsWith = (patch: (settings: SettingsV2) => SettingsV2): (() => SettingsV2) => {
@@ -67,6 +69,20 @@ describe('audio adapter', () => {
         audio.play('saved');
         expect(audioEngine.playUiClick).toHaveBeenCalledWith(false);
         expect(audioEngine.playSaved).toHaveBeenCalledWith(false);
+    });
+
+    it('routes the Pomodoro button click and expiry bell with the mute flag', () => {
+        const muted = createAudioAdapter(settingsWith((s) => ({ ...s, system: { ...s.system, muted: true } })));
+        muted.play('timerClick');
+        muted.play('timerEnd');
+        expect(audioEngine.playTimerClick).toHaveBeenCalledWith(true);
+        expect(audioEngine.playTimerBell).toHaveBeenCalledWith(true);
+
+        const live = createAudioAdapter(settingsWith((s) => s));
+        live.play('timerClick');
+        live.play('timerEnd');
+        expect(audioEngine.playTimerClick).toHaveBeenLastCalledWith(false);
+        expect(audioEngine.playTimerBell).toHaveBeenLastCalledWith(false);
     });
 
     it('maps every award cue', () => {
@@ -161,6 +177,65 @@ describe('render adapter without a canvas', () => {
             adapter.fusionTest('gabor');
             adapter.resize();
         }).not.toThrow();
+    });
+
+    it('clears the overlay before every Gabor fusion-lock stroke', () => {
+        const calls: string[] = [];
+        const target: Record<string, unknown> = {};
+        const overlayCtx = new Proxy(target, {
+            get(object, prop) {
+                if (typeof prop === 'symbol') return undefined;
+                if (prop in object) return object[prop];
+                const method = (..._args: unknown[]): void => {
+                    calls.push(String(prop));
+                };
+                object[prop as string] = method;
+                return method;
+            },
+            set(object, prop, value) {
+                if (typeof prop !== 'symbol') object[prop as string] = value;
+                return true;
+            },
+        }) as unknown as CanvasRenderingContext2D;
+        const gaborCanvas = {
+            width: 256,
+            height: 256,
+            getContext: () => null,
+        } as unknown as HTMLCanvasElement;
+        const overlayCanvas = { width: 256, height: 256 } as unknown as HTMLCanvasElement;
+        const live = createRenderAdapter({
+            gaborCanvas,
+            overlayCanvas,
+            overlayCtx,
+            settings: () => ({ ...DEFAULT_SETTINGS, gabor: { ...DEFAULT_SETTINGS.gabor, fusionLock: true } }),
+        });
+        const frame = {
+            angleDeg: 20,
+            contrast: 0.5,
+            flankerContrast: 0.5,
+            frequency: 0.08,
+            sigma: 30,
+            offsetX: 0,
+            offsetY: 0,
+            flankerPhaseOffset: 0,
+            aspectRatio: 1,
+            hideCentral: false,
+        };
+
+        live.gabor(frame);
+        live.gabor(frame);
+
+        const clears = calls.flatMap((name, index) => (name === 'clearRect' ? [index] : []));
+        const strokes = calls.flatMap((name, index) => (name === 'stroke' ? [index] : []));
+        expect(clears).toHaveLength(2);
+        expect(strokes).toHaveLength(10);
+        // Every paint starts from an empty overlay, so repeating the lock frame can
+        // never fill in its anti-aliased edges and thicken the drawn border.
+        expect(clears[0]).toBeLessThan(strokes[0]);
+        expect(clears[1]).toBeGreaterThan(strokes[4]);
+        expect(clears[1]).toBeLessThan(strokes[5]);
+        expect(calls[clears[0]]).toBe('clearRect');
+        expect(calls[clears[1]]).toBe('clearRect');
     });
 });
 

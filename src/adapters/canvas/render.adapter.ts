@@ -84,8 +84,16 @@ export function createRenderAdapter(options: RenderAdapterOptions): RenderPort {
                 frame.aspectRatio,
                 frame.hideCentral
             );
-            if (overlayCanvas && overlayCtx && settings().gabor.fusionLock) {
-                drawFusionLockFrame(overlayCanvas, overlayCtx, gaborCanvas.width / 256);
+            if (overlayCanvas && overlayCtx) {
+                // A live loop (flicker, dynamic crowding) and repeated re-flashes call
+                // this over and over. Stroke only blends, so an uncleared overlay makes
+                // the anti-aliased edges of the fusion-lock frame accumulate coverage
+                // and the frame visibly thickens. One clear per painted patch keeps it
+                // the same weight as the idle frame.
+                overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+                if (settings().gabor.fusionLock) {
+                    drawFusionLockFrame(overlayCanvas, overlayCtx, gaborCanvas.width / 256);
+                }
             }
         },
 
