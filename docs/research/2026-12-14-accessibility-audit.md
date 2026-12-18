@@ -58,17 +58,24 @@
 
 ## Гейт
 
-`src/e2e/accessibility.spec.ts` прогоняет axe по семи состояниям и падает на любом нарушении из набора WCAG 2.1 A/AA. Три правила отложены и перечислены в разделе решений владельца.
+`src/e2e/accessibility.spec.ts` прогоняет axe по семи состояниям и падает на любом нарушении из набора WCAG 2.1 A/AA. Осталось два отложенных правила; правило `aria-hidden-focus` включено с 18.12.2026 после перехода портала на `inert`.
 
-- `color-contrast` ждёт решения по палитре.
-- `aria-hidden-focus` — известное исключение портала: фон маскируется, а `Tab` заперт внутри диалога, что проверяют тесты диалогов.
+- `color-contrast` ждёт переноса утверждённой палитры в CSS; выбран вариант B из `docs/decisions/ADR-0009-accessibility-palette.md`.
 - `meta-viewport` — клинический замок масштаба; на десктопе `Ctrl`+зум работает независимо от него.
+
+## Обновление 18.12.2026: невидимый слой
+
+- **Портал.** `src/ui/portal.ts` больше не прячет фон через `aria-hidden`: пока открыт любой диалог, `#app-wrapper` получает `inert`, поэтому его кнопки выпадают из порядка фокуса и дерева доступности. Ловушка `Tab`, возврат фокуса и закрытие по `Escape` сохранены; `portal.spec.ts` проверяет `inert` и недоступность фоновой кнопки, а при стопке окон атрибут держится до закрытия последнего. Из `PENDING_RULES` в `accessibility.spec.ts` правило `aria-hidden-focus` убрано.
+- **Озвучка исхода.** В `ScoreBoard.vue` добавлен визуально скрытый live-регион `#outcome-announcer` (`role="status"`, `aria-live="polite"`, `aria-atomic="true"`), телепортированный в `body` вне `#app-wrapper`, чтобы его не глушил `inert`. Пока идёт импульс обратной связи, он объявляет «Ответ верный» / «Ответ неверный» (`answerCorrect` / `answerIncorrect`), затем очищается, чтобы тот же исход следующей попытки снова озвучился. Счётчики по-прежнему озвучивает `#score-text`.
+- **Эталон стилей.** В `docs/research/skin/css-ref/*.styles.json` во всех 16 состояниях добавлен один скрытый узел `body > span#outcome-announcer`; остальные вычисленные значения не сдвинулись, `audit:styles` 16/16.
+- **Палитра.** Владелец посмотрел живьём варианты A/B и внешнюю обводку «ПАУЗЫ», выбрал вариант B («тёмные плашки») и внешнюю острую обводку 4 px; решение записано в `docs/decisions/ADR-0009-accessibility-palette.md`.
 
 ## Файлы
 
-- `src/e2e/accessibility.spec.ts` — гейт по семи состояниям.
+- `src/e2e/accessibility.spec.ts` — гейт по семи состояниям и проверка live-региона исхода.
+- `src/ui/portal.ts` — `inert` на `#app-wrapper` под открытыми диалогами.
 - `src/ui/components/settings/*` — `aria-pressed` у пилюль.
 - `src/ui/components/shell/StatsModal.vue` — роли вкладок и панелей.
-- `src/ui/components/shell/ScoreBoard.vue` — область живого региона.
+- `src/ui/components/shell/ScoreBoard.vue` — область живого региона и `#outcome-announcer`.
 - `src/ui/components/shell/ModeStatusBar.vue` — статус-бар и подсказка.
 - `src/ui/components/shell/TopBar.vue` — подписи кнопок шапки из словаря.
