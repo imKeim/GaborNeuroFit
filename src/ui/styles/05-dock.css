@@ -218,18 +218,18 @@
     filter: none;
 }
 
-#container.paused-state #cross {
-    /* Keep: ties `[data-cross-state="dimmed"]`; module 07 would win by order. */
+#container.paused-state[data-cross-state] #cross {
+    /* The state attribute lifts this above module 07's dimmed cross by specificity. */
     /* Hidden states delay the visibility flip so the 150 ms opacity fade is seen. */
     --cross-visibility-delay: 0.15s;
-    opacity: 0 !important;
+    opacity: 0;
     visibility: hidden;
 }
 
-#container.paused-state.calibration-active #cross {
-    /* Keep: must beat the paused cross lock above while the L/R test is open. */
+#container.paused-state.calibration-active[data-cross-state] #cross {
+    /* Higher specificity than the paused lock above while the L/R test is open. */
     --cross-visibility-delay: 0s;
-    opacity: 1 !important;
+    opacity: 1;
     visibility: visible;
 }
 

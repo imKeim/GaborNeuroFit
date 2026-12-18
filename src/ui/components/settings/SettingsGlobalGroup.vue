@@ -66,7 +66,7 @@ const rds = computed(() => settings.value.rds)
                         <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
                                 <span class="settings-label" data-i18n="lblSettingMonoAudio" style="color: #cbd5e1;">{{ t('lblSettingMonoAudio') }}</span>
-                                <div id="select-mono-audio" class="pill-group" style="max-width: 45%;">
+                                <div id="select-mono-audio" class="pill-group" style="--pill-group-max: 45%;">
                                     <button type="button" class="pill-btn" data-value="true" :aria-pressed="String(pillActive(hydrated, settings.system.monoAudio, 'true'))" :class="{ active: pillActive(hydrated, settings.system.monoAudio, 'true') }" @click="setSystem({ monoAudio: true })" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
                                     <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, settings.system.monoAudio, 'false'))" :class="{ active: pillActive(hydrated, settings.system.monoAudio, 'false') }" @click="setSystem({ monoAudio: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>

@@ -179,7 +179,7 @@ onBeforeUnmount(() => {
                         <div class="settings-row" id="row-anaglyph-toggle" data-visible-in="gabor" v-show="visibleInMode(mode, 'gabor')" style="flex-direction: column; align-items: flex-start; gap: 4px;">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
                                 <span class="settings-label" data-i18n="lblSettingAnaglyph">{{ t('lblSettingAnaglyph') }}</span>
-                                <div id="select-anaglyph" class="pill-group" style="max-width: 45%;">
+                                <div id="select-anaglyph" class="pill-group" style="--pill-group-max: 45%;">
                                     <button type="button" class="pill-btn" data-value="true" :aria-pressed="String(pillActive(hydrated, settings.hardware.anaglyph, 'true'))" :class="{ active: pillActive(hydrated, settings.hardware.anaglyph, 'true') }" @click="setHardware({ anaglyph: true })" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
                                     <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, settings.hardware.anaglyph, 'false'))" :class="{ active: pillActive(hydrated, settings.hardware.anaglyph, 'false') }" @click="setHardware({ anaglyph: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
@@ -235,7 +235,7 @@ onBeforeUnmount(() => {
                             <div class="settings-row" id="row-fusion-lock" data-visible-in="gabor" v-show="visibleInMode(mode, 'gabor')" style="flex-direction: column; align-items: flex-start; gap: 4px;">
                                 <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
                                     <span class="settings-label" data-i18n="lblSettingFusionLock">{{ t('lblSettingFusionLock') }}</span>
-                                    <div id="select-fusion-lock" class="pill-group" style="max-width: 45%;" :style="{ pointerEvents: anaglyphPanelActive ? 'auto' : 'none' }">
+                                    <div id="select-fusion-lock" class="pill-group" style="--pill-group-max: 45%;" :style="{ pointerEvents: anaglyphPanelActive ? 'auto' : 'none' }">
                                         <button type="button" class="pill-btn" data-value="true" :aria-pressed="String(pillActive(hydrated, gabor.fusionLock, 'true'))" :class="{ active: pillActive(hydrated, gabor.fusionLock, 'true') }" :disabled="!anaglyphPanelActive" @click="setGabor({ fusionLock: true })" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
                                         <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, gabor.fusionLock, 'false'))" :class="{ active: pillActive(hydrated, gabor.fusionLock, 'false') }" :disabled="!anaglyphPanelActive" @click="setGabor({ fusionLock: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                     </div>

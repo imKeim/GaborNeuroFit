@@ -157,7 +157,7 @@ function choosePreset(preset: GaborPreset): void {
                         <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px;">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
                                 <span class="settings-label" data-i18n="lblSettingFlash">{{ t('lblSettingFlash') }}</span>
-                                <div id="select-flash-duration" class="pill-group" style="max-width: 65%;">
+                                <div id="select-flash-duration" class="pill-group" style="--pill-group-max: 65%;">
                                     <button type="button" class="pill-btn" data-value="adaptive" :aria-pressed="String(pillActive(hydrated, gabor.flashDuration, 'adaptive'))" :class="{ active: pillActive(hydrated, gabor.flashDuration, 'adaptive') }" @click="setGabor({ flashDuration: 'adaptive' })" data-i18n="optFlashAdaptive">{{ t('optFlashAdaptive') }}</button>
                                     <button type="button" class="pill-btn" data-value="100" :aria-pressed="String(pillActive(hydrated, gabor.flashDuration, '100'))" :class="{ active: pillActive(hydrated, gabor.flashDuration, '100') }" @click="setGabor({ flashDuration: '100' })">100</button>
                                     <button type="button" class="pill-btn" data-value="200" :aria-pressed="String(pillActive(hydrated, gabor.flashDuration, '200'))" :class="{ active: pillActive(hydrated, gabor.flashDuration, '200') }" @click="setGabor({ flashDuration: '200' })">200</button>
@@ -169,7 +169,7 @@ function choosePreset(preset: GaborPreset): void {
                         <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px;">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
                                 <span class="settings-label" data-i18n="lblSettingStageAdvance">{{ t('lblSettingStageAdvance') }}</span>
-                                <div id="select-stage-advance" class="pill-group" style="max-width: 45%;">
+                                <div id="select-stage-advance" class="pill-group" style="--pill-group-max: 45%;">
                                     <button type="button" class="pill-btn" data-value="true" :aria-pressed="String(pillActive(hydrated, gabor.stageAdvance, 'true'))" :class="{ active: pillActive(hydrated, gabor.stageAdvance, 'true') }" @click="setGabor({ stageAdvance: true })" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
                                     <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, gabor.stageAdvance, 'false'))" :class="{ active: pillActive(hydrated, gabor.stageAdvance, 'false') }" @click="setGabor({ stageAdvance: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
@@ -179,7 +179,7 @@ function choosePreset(preset: GaborPreset): void {
                         <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px;">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
                                 <span class="settings-label" data-i18n="lblSettingStatic">{{ t('lblSettingStatic') }}</span>
-                                <div id="select-static" class="pill-group" style="max-width: 45%;">
+                                <div id="select-static" class="pill-group" style="--pill-group-max: 45%;">
                                     <button type="button" class="pill-btn" data-value="true" :aria-pressed="String(pillActive(hydrated, gabor.static, 'true'))" :class="{ active: pillActive(hydrated, gabor.static, 'true') }" @click="setGabor({ static: true }, 'static')" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
                                     <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, gabor.static, 'false'))" :class="{ active: pillActive(hydrated, gabor.static, 'false') }" @click="setGabor({ static: false }, 'static')" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
@@ -189,7 +189,7 @@ function choosePreset(preset: GaborPreset): void {
                         <div class="settings-row" id="row-flicker" style="flex-direction: column; align-items: flex-start; gap: 4px;" :style="{ opacity: flickerRowEnabled ? '1' : '0.5' }">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
                                 <span class="settings-label" data-i18n="lblSettingFlicker">{{ t('lblSettingFlicker') }}</span>
-                                <div id="select-flicker" class="pill-group" style="max-width: 45%;" :style="{ pointerEvents: flickerRowEnabled ? 'auto' : 'none' }">
+                                <div id="select-flicker" class="pill-group" style="--pill-group-max: 45%;" :style="{ pointerEvents: flickerRowEnabled ? 'auto' : 'none' }">
                                     <button type="button" class="pill-btn" data-value="true" :aria-pressed="String(pillActive(hydrated, gabor.flicker, 'true'))" :class="{ active: pillActive(hydrated, gabor.flicker, 'true') }" :disabled="!flickerRowEnabled" @click="setGabor({ flicker: true }, 'flicker')" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
                                     <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, gabor.flicker, 'false'))" :class="{ active: pillActive(hydrated, gabor.flicker, 'false') }" :disabled="!flickerRowEnabled" @click="setGabor({ flicker: false }, 'flicker')" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
@@ -203,7 +203,7 @@ function choosePreset(preset: GaborPreset): void {
                         <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px;">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
                                 <span class="settings-label" data-i18n="lblSettingPermanentCross">{{ t('lblSettingPermanentCross') }}</span>
-                                <div id="select-permanent-cross" class="pill-group" style="max-width: 45%;">
+                                <div id="select-permanent-cross" class="pill-group" style="--pill-group-max: 45%;">
                                     <button type="button" class="pill-btn" data-value="true" :aria-pressed="String(pillActive(hydrated, gabor.permanentCross, 'true'))" :class="{ active: pillActive(hydrated, gabor.permanentCross, 'true') }" @click="setGabor({ permanentCross: true })" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
                                     <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, gabor.permanentCross, 'false'))" :class="{ active: pillActive(hydrated, gabor.permanentCross, 'false') }" @click="setGabor({ permanentCross: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
@@ -213,7 +213,7 @@ function choosePreset(preset: GaborPreset): void {
                         <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px;">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
                                 <span class="settings-label" data-i18n="lblSettingLowContrast">{{ t('lblSettingLowContrast') }}</span>
-                                <div id="select-low-contrast" class="pill-group" style="max-width: 45%;">
+                                <div id="select-low-contrast" class="pill-group" style="--pill-group-max: 45%;">
                                     <button type="button" class="pill-btn" data-value="true" :aria-pressed="String(pillActive(hydrated, gabor.lowContrast, 'true'))" :class="{ active: pillActive(hydrated, gabor.lowContrast, 'true') }" @click="setGabor({ lowContrast: true })" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
                                     <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, gabor.lowContrast, 'false'))" :class="{ active: pillActive(hydrated, gabor.lowContrast, 'false') }" @click="setGabor({ lowContrast: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
@@ -223,7 +223,7 @@ function choosePreset(preset: GaborPreset): void {
                         <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px;">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
                                 <span class="settings-label" data-i18n="lblSettingDynamicLevelDrift">{{ t('lblSettingDynamicLevelDrift') }}</span>
-                                <div id="select-dynamic-level-drift" class="pill-group" style="max-width: 45%;">
+                                <div id="select-dynamic-level-drift" class="pill-group" style="--pill-group-max: 45%;">
                                     <button type="button" class="pill-btn" data-value="true" :aria-pressed="String(pillActive(hydrated, gabor.dynamicLevelDrift, 'true'))" :class="{ active: pillActive(hydrated, gabor.dynamicLevelDrift, 'true') }" @click="setGabor({ dynamicLevelDrift: true })" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
                                     <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, gabor.dynamicLevelDrift, 'false'))" :class="{ active: pillActive(hydrated, gabor.dynamicLevelDrift, 'false') }" @click="setGabor({ dynamicLevelDrift: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
@@ -233,7 +233,7 @@ function choosePreset(preset: GaborPreset): void {
                         <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px;">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
                                 <span class="settings-label" data-i18n="lblSettingDensityVariance">{{ t('lblSettingDensityVariance') }}</span>
-                                <div id="select-density-variance" class="pill-group" style="max-width: 45%;">
+                                <div id="select-density-variance" class="pill-group" style="--pill-group-max: 45%;">
                                     <button type="button" class="pill-btn" data-value="true" :aria-pressed="String(pillActive(hydrated, gabor.densityVariance, 'true'))" :class="{ active: pillActive(hydrated, gabor.densityVariance, 'true') }" @click="setGabor({ densityVariance: true })" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
                                     <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, gabor.densityVariance, 'false'))" :class="{ active: pillActive(hydrated, gabor.densityVariance, 'false') }" @click="setGabor({ densityVariance: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
@@ -243,7 +243,7 @@ function choosePreset(preset: GaborPreset): void {
                         <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px;">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
                                 <span class="settings-label" data-i18n="lblSettingShapeVariance">{{ t('lblSettingShapeVariance') }}</span>
-                                <div id="select-shape-variance" class="pill-group" style="max-width: 45%;">
+                                <div id="select-shape-variance" class="pill-group" style="--pill-group-max: 45%;">
                                     <button type="button" class="pill-btn" data-value="true" :aria-pressed="String(pillActive(hydrated, gabor.shapeVariance, 'true'))" :class="{ active: pillActive(hydrated, gabor.shapeVariance, 'true') }" @click="setGabor({ shapeVariance: true })" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
                                     <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, gabor.shapeVariance, 'false'))" :class="{ active: pillActive(hydrated, gabor.shapeVariance, 'false') }" @click="setGabor({ shapeVariance: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
@@ -253,7 +253,7 @@ function choosePreset(preset: GaborPreset): void {
                         <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px;">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
                                 <span class="settings-label" data-i18n="lblSettingPeripheral">{{ t('lblSettingPeripheral') }}</span>
-                                <div id="select-peripheral" class="pill-group" style="max-width: 45%;">
+                                <div id="select-peripheral" class="pill-group" style="--pill-group-max: 45%;">
                                     <button type="button" class="pill-btn" data-value="true" :aria-pressed="String(pillActive(hydrated, gabor.peripheral, 'true'))" :class="{ active: pillActive(hydrated, gabor.peripheral, 'true') }" @click="setGabor({ peripheral: true }, 'peripheral')" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
                                     <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, gabor.peripheral, 'false'))" :class="{ active: pillActive(hydrated, gabor.peripheral, 'false') }" @click="setGabor({ peripheral: false }, 'peripheral')" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
@@ -263,7 +263,7 @@ function choosePreset(preset: GaborPreset): void {
                         <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px;">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
                                 <span class="settings-label" data-i18n="lblSettingCrowding">{{ t('lblSettingCrowding') }}</span>
-                                <div id="select-crowding" class="pill-group" style="max-width: 45%;">
+                                <div id="select-crowding" class="pill-group" style="--pill-group-max: 45%;">
                                     <button type="button" class="pill-btn" data-value="true" :aria-pressed="String(pillActive(hydrated, gabor.crowding.enabled, 'true'))" :class="{ active: pillActive(hydrated, gabor.crowding.enabled, 'true') }" @click="setCrowding({ enabled: true }, 'crowding')" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
                                     <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, gabor.crowding.enabled, 'false'))" :class="{ active: pillActive(hydrated, gabor.crowding.enabled, 'false') }" @click="setCrowding({ enabled: false }, 'crowding')" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
@@ -273,7 +273,7 @@ function choosePreset(preset: GaborPreset): void {
                         <div class="settings-row" id="row-crowding-mode" style="flex-direction: column; align-items: flex-start; gap: 4px;" :style="{ opacity: gabor.crowding.enabled ? '1' : '0.5' }">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
                                 <span class="settings-label" data-i18n="lblSettingCrowdingMode">{{ t('lblSettingCrowdingMode') }}</span>
-                                <div id="select-crowding-mode" class="pill-group" style="max-width: 65%;" :style="{ pointerEvents: gabor.crowding.enabled ? 'auto' : 'none' }">
+                                <div id="select-crowding-mode" class="pill-group" style="--pill-group-max: 65%;" :style="{ pointerEvents: gabor.crowding.enabled ? 'auto' : 'none' }">
                                     <button type="button" class="pill-btn" data-value="vertical" :aria-pressed="String(pillActive(hydrated, gabor.crowding.mode, 'vertical'))" :class="{ active: pillActive(hydrated, gabor.crowding.mode, 'vertical') }" :disabled="!gabor.crowding.enabled" @click="setCrowding({ mode: 'vertical' })" data-i18n="optCrowdingVertical">{{ t('optCrowdingVertical') }}</button>
                                     <button type="button" class="pill-btn" data-value="horizontal" :aria-pressed="String(pillActive(hydrated, gabor.crowding.mode, 'horizontal'))" :class="{ active: pillActive(hydrated, gabor.crowding.mode, 'horizontal') }" :disabled="!gabor.crowding.enabled" @click="setCrowding({ mode: 'horizontal' })" data-i18n="optCrowdingHorizontal">{{ t('optCrowdingHorizontal') }}</button>
                                     <button type="button" class="pill-btn" data-value="all" :aria-pressed="String(pillActive(hydrated, gabor.crowding.mode, 'all'))" :class="{ active: pillActive(hydrated, gabor.crowding.mode, 'all') }" :disabled="!gabor.crowding.enabled" @click="setCrowding({ mode: 'all' })" data-i18n="optCrowdingAll">{{ t('optCrowdingAll') }}</button>
@@ -284,7 +284,7 @@ function choosePreset(preset: GaborPreset): void {
                         <div class="settings-row" id="row-flanker-distance" style="flex-direction: column; align-items: flex-start; gap: 4px;" :style="{ opacity: gabor.crowding.enabled ? '1' : '0.5' }">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
                                 <span class="settings-label" data-i18n="lblSettingFlankerDistance">{{ t('lblSettingFlankerDistance') }}</span>
-                                <div id="select-flanker-distance" class="pill-group" style="max-width: 55%;" :style="{ pointerEvents: gabor.crowding.enabled ? 'auto' : 'none' }">
+                                <div id="select-flanker-distance" class="pill-group" style="--pill-group-max: 55%;" :style="{ pointerEvents: gabor.crowding.enabled ? 'auto' : 'none' }">
                                     <button type="button" class="pill-btn" data-value="2" :aria-pressed="String(pillActive(hydrated, gabor.crowding.flankerDistance, '2'))" :class="{ active: pillActive(hydrated, gabor.crowding.flankerDistance, '2') }" :disabled="!gabor.crowding.enabled" @click="setCrowding({ flankerDistance: 2 })" data-i18n="optFlankerDistanceClose">{{ t('optFlankerDistanceClose') }}</button>
                                     <button type="button" class="pill-btn" data-value="4" :aria-pressed="String(pillActive(hydrated, gabor.crowding.flankerDistance, '4'))" :class="{ active: pillActive(hydrated, gabor.crowding.flankerDistance, '4') }" :disabled="!gabor.crowding.enabled" @click="setCrowding({ flankerDistance: 4 })" data-i18n="optFlankerDistanceFar">{{ t('optFlankerDistanceFar') }}</button>
                                 </div>
@@ -294,7 +294,7 @@ function choosePreset(preset: GaborPreset): void {
                         <div class="settings-row" id="row-orthogonal" style="flex-direction: column; align-items: flex-start; gap: 4px;" :style="{ opacity: gabor.crowding.enabled ? '1' : '0.5' }">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
                                 <span class="settings-label" data-i18n="lblSettingOrthogonal">{{ t('lblSettingOrthogonal') }}</span>
-                                <div id="select-orthogonal-flankers" class="pill-group" style="max-width: 45%;" :style="{ pointerEvents: gabor.crowding.enabled ? 'auto' : 'none' }">
+                                <div id="select-orthogonal-flankers" class="pill-group" style="--pill-group-max: 45%;" :style="{ pointerEvents: gabor.crowding.enabled ? 'auto' : 'none' }">
                                     <button type="button" class="pill-btn" data-value="true" :aria-pressed="String(pillActive(hydrated, gabor.crowding.orthogonal, 'true'))" :class="{ active: pillActive(hydrated, gabor.crowding.orthogonal, 'true') }" :disabled="!gabor.crowding.enabled" @click="setCrowding({ orthogonal: true })" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
                                     <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, gabor.crowding.orthogonal, 'false'))" :class="{ active: pillActive(hydrated, gabor.crowding.orthogonal, 'false') }" :disabled="!gabor.crowding.enabled" @click="setCrowding({ orthogonal: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
@@ -304,7 +304,7 @@ function choosePreset(preset: GaborPreset): void {
                         <div class="settings-row" id="row-dynamic" style="flex-direction: column; align-items: flex-start; gap: 4px; border-bottom: none; padding-bottom: 0; margin-bottom: 0;" :style="{ opacity: gabor.crowding.enabled ? '1' : '0.5' }">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
                                 <span class="settings-label" data-i18n="lblSettingDynamic">{{ t('lblSettingDynamic') }}</span>
-                                <div id="select-dynamic-flankers" class="pill-group" style="max-width: 45%;" :style="{ pointerEvents: gabor.crowding.enabled ? 'auto' : 'none' }">
+                                <div id="select-dynamic-flankers" class="pill-group" style="--pill-group-max: 45%;" :style="{ pointerEvents: gabor.crowding.enabled ? 'auto' : 'none' }">
                                     <button type="button" class="pill-btn" data-value="true" :aria-pressed="String(pillActive(hydrated, gabor.crowding.dynamic, 'true'))" :class="{ active: pillActive(hydrated, gabor.crowding.dynamic, 'true') }" :disabled="!gabor.crowding.enabled" @click="setCrowding({ dynamic: true })" data-i18n="optAutonextOn">{{ t('optAutonextOn') }}</button>
                                     <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, gabor.crowding.dynamic, 'false'))" :class="{ active: pillActive(hydrated, gabor.crowding.dynamic, 'false') }" :disabled="!gabor.crowding.enabled" @click="setCrowding({ dynamic: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>

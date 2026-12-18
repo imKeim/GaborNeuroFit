@@ -84,15 +84,6 @@
     transform: scale(0.92);
 }
 
-/* 
- * @a11y Reveals focus outline only for keyboard navigation (Tab), 
- * remaining hidden for mouse/touch interactions to preserve aesthetics.
- */
-.control-btn:focus-visible, .action-btn:focus-visible, #btn-start:focus-visible, .tab-btn:focus-visible {
-    outline: 2px solid transparent; 
-    outline-offset: 0;
-}
-
 @media (hover: hover) {
     .control-btn:hover {
         background-color: var(--color-accent-strong-a18);
@@ -109,20 +100,6 @@
         color: var(--color-accent-text);
         background-color: var(--color-border-a25);
         box-shadow: 0 0 8px var(--color-accent-a15);
-    }
-
-    .preset-card:not(.active):hover {
-        border-color: var(--color-accent-a40);
-        /* Keep: the hover background must hold while pressed; `.preset-card:active` is later and normal. */
-        background: var(--color-border-a15) !important;
-        box-shadow: 0 0 12px var(--color-accent-a15);
-    }
-
-    .accordion-header:hover {
-        border-color: var(--color-accent-a40);
-        /* Keep: the hover background must hold while pressed; `.accordion-header:active` is later and normal. */
-        background: var(--color-surface-pressed-a30) !important;
-        box-shadow: 0 0 10px var(--color-accent-a12);
     }
 }
 

@@ -10,7 +10,8 @@
     border-radius: var(--radius-elements);
     border: 1px solid var(--color-border);
     width: fit-content;
-    max-width: 48%;
+    /* Desktop widths come from each row's --pill-group-max; mobile overrides them below. */
+    max-width: var(--pill-group-max, 48%);
     justify-content: flex-end;
     box-sizing: border-box;
     gap: 2px;
@@ -73,8 +74,7 @@
 
     .pill-group {
         width: 100%;
-        /* Keep: beats the inline `max-width: 45–65 %` on every pill group. */
-        max-width: 100% !important;
+        max-width: 100%;
         justify-content: space-between;
     }
 
@@ -165,6 +165,25 @@
 }
 
 /*
+ * Hover backgrounds of preset cards and accordion rows live in the last module so
+ * they outrank the :active rules of this file and of the settings layer by source
+ * order: a pressed hovered card keeps the hover background while held.
+ */
+@media (hover: hover) {
+    .preset-card:not(.active):hover {
+        border-color: var(--color-accent-a40);
+        background: var(--color-border-a15);
+        box-shadow: 0 0 12px var(--color-accent-a15);
+    }
+
+    .accordion-header:hover {
+        border-color: var(--color-accent-a40);
+        background: var(--color-surface-pressed-a30);
+        box-shadow: 0 0 10px var(--color-accent-a12);
+    }
+}
+
+/*
  * @clinical Symmetrical HUD locking and Victory Pacing
  * 1. locked-state: dims the entire top bar and disables pointer events.
  * 2. control-btn:disabled: grays out and dims inactive/disabled HUD buttons.
@@ -229,10 +248,13 @@
 /* 
  * @architecture CSS Transition Preemption
  * Temporarily suspends hardware animations on demand to ensure instant layout updates.
+ * Only the status-bar subtree receives this class; the id-qualified selectors outrank
+ * its id-level and hint-swap transitions by specificity and module order.
  */
-.no-transition, .no-transition * {
-    /* Keep: instant focus-return across id-level transitions. */
-    transition: none !important;
-    animation: none !important;
-    will-change: auto !important;
+#mode-status-bar.no-transition,
+#mode-status-bar.no-transition *,
+#mode-status-bar.no-transition #status-hint {
+    transition: none;
+    animation: none;
+    will-change: auto;
 }

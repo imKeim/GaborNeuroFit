@@ -3,7 +3,7 @@ import { test, expect, type Page } from '@playwright/test';
 /**
  * Task H acceptance: the top button of the calibration bar keeps its whole focus
  * ring. `12-calibration.css` pins `#btn-fusion-test` to the top of the scroll body
- * with `order: -1` and clips that body with `overflow: hidden !important`, so the
+ * with `order: -1` and clips that body with `overflow: hidden`, so the
  * 3 px `:focus-visible` ring used to lose its top side — in `main@a77e82e` too.
  *
  * The fix is inline on the scroll body (`margin-top: -3px; padding-top: 3px`): the

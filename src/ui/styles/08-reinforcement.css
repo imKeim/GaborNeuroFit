@@ -57,28 +57,38 @@
     }
 }
 
-/* Kill the ugly jagged browser-default rectangle outline on mouse clicks globally */
+/* Kill the browser-default rectangle outline and keep one box-shadow keyboard ring */
 button:focus, input:focus, select:focus, [tabindex="0"]:focus {
-    /* Keep: a single box-shadow ring; also stops forced-colors from revealing
-       the transparent 2 px outline that 04-header.css sets on primary controls. */
-    outline: none !important;
+    outline: none;
 }
 
 /* 
  * @a11y Safe, rounded neon halos strictly for keyboard navigation 
  */
-.control-btn:focus-visible, .tab-btn:focus-visible, .dash-btn:focus-visible, .dash-input:focus-visible, .pill-btn:focus-visible, .preset-card:focus-visible, .close-btn:focus-visible, .accordion-header:focus-visible, .nudge-btn:focus-visible, input[type="range"]:focus-visible, input[type="checkbox"]:focus-visible {
-    /* Keep: the keyboard ring must beat `.preset-card.active`'s later shadow. */
-    box-shadow: 0 0 0 3px var(--color-focus-ring) !important;
+.control-btn:focus-visible:not(:disabled),
+.tab-btn:focus-visible:not(:disabled),
+.dash-btn:focus-visible:not(:disabled),
+.dash-input:focus-visible:not(:disabled),
+.pill-btn:focus-visible:not(:disabled),
+.preset-card:focus-visible:not(:disabled),
+.close-btn:focus-visible:not(:disabled),
+.accordion-header:focus-visible:not(:disabled),
+.nudge-btn:focus-visible:not(:disabled),
+input[type="range"]:focus-visible:not(:disabled),
+input[type="checkbox"]:focus-visible:not(:disabled) {
+    /* `:not(:disabled)` outranks `.preset-card.active`'s later shadow. */
+    box-shadow: 0 0 0 3px var(--color-focus-ring);
     outline: none;
     position: relative;
     z-index: var(--z-focus-ring);
 }
 
-.action-btn:focus-visible, #btn-start:focus-visible {
+.action-btn:focus-visible:not(:disabled),
+#btn-start:focus-visible:not(:disabled) {
     /* Merge existing drop shadows with neon rings for primary elevated buttons */
-    /* Keep: the ring must survive the primary trigger's `:active` shadow. */
-    box-shadow: 0 4px 12px var(--color-black-a20), 0 0 0 3px var(--color-focus-ring) !important;
+    /* `:not(:disabled)` ties the primary trigger's `:active` and wins by module order. */
+    box-shadow: 0 4px 12px var(--color-black-a20), 0 0 0 3px var(--color-focus-ring);
+    outline: none;
 }
 
 /*
