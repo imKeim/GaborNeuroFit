@@ -70,6 +70,34 @@ test.describe('header nazar and author card', () => {
         await expect(card).toHaveCount(0);
     });
 
+    test('keyboard focus on the nazar keeps a full unclipped circular ring', async ({ page }) => {
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await page.goto('/');
+        await page.keyboard.press('Tab');
+        await expect(page.locator('#btn-brand')).toBeFocused();
+        const ring = await page.evaluate(() => {
+            const button = document.getElementById('btn-brand')!;
+            const title = document.getElementById('app-title')!;
+            const buttonStyle = getComputedStyle(button);
+            return {
+                focusVisible: button.matches(':focus-visible'),
+                radius: buttonStyle.borderRadius,
+                shadow: buttonStyle.boxShadow,
+                titleOverflow: getComputedStyle(title).overflow,
+                buttonBox: button.getBoundingClientRect().toJSON(),
+                titleBox: title.getBoundingClientRect().toJSON(),
+            };
+        });
+        expect(ring.focusVisible).toBe(true);
+        expect(ring.radius).toBe('50%');
+        expect(ring.shadow).toContain('rgb(102, 170, 255) 0px 0px 0px 3px');
+        // The heading used to clip the 3 px ring at the top/left/bottom because it
+        // overlapped the button box exactly; the ellipsis lives on .brand-name itself.
+        expect(ring.titleOverflow).toBe('visible');
+        expect(ring.titleBox.left).toBe(ring.buttonBox.left);
+        expect(ring.titleBox.top).toBe(ring.buttonBox.top);
+    });
+
     test('the author card fits both the phone header and the narrow mark-only width', async ({ page }) => {
         for (const viewport of [
             { width: 320, height: 568 },
