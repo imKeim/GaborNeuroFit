@@ -8,7 +8,7 @@
  * `moveTarget` and the system actions below, exactly like a controller would.
  *
  * @copyright (C) 2026 Pavel Korotkov
- * @license GNU GPL v3
+ * @license GNU AGPL v3
  */
 
 import { computed, ref, type ComputedRef, type Ref } from 'vue';
@@ -457,8 +457,24 @@ function createFacade(): SessionFacade {
         // a new therapy protocol is a new block, never a continuation of the old one.
         if (enforced.gabor.preset !== settings.value.gabor.preset) rotateSessionId();
 
+        const previousStartLevel = settings.value.gabor.startLevel;
+        const previousStartDisparity = settings.value.rds.startDisparity;
+
         settings.value = enforced;
         settingsRepository.save(enforced);
+
+        // `main:Store.updateState` bound the stage pills to the live stage:
+        // `currentLevel` changed at once, and a new starting disparity set both
+        // `rdsDisparity` and the derived RDS level. The live refs live here, so the
+        // settings write has to carry the new start values into the block.
+        if (enforced.gabor.startLevel !== previousStartLevel) {
+            gaborLevel.value = enforced.gabor.startLevel;
+        }
+        if (enforced.rds.startDisparity !== previousStartDisparity) {
+            rdsDisparity.value = enforced.rds.startDisparity;
+            rdsLevel.value = levelFromDisparity(enforced.rds.startDisparity);
+        }
+
         mechanics.syncTimerWithSettings(enforced);
         if (options.repaint !== false) arenaRenderer.repaintArenaFrame();
     }

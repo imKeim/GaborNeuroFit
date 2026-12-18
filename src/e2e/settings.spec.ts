@@ -85,6 +85,20 @@ test.describe('reactive shell: legacy settings sheet', () => {
         await expect(activePill(page, 'select-mono-audio', 'true')).toHaveClass(/active/);
     });
 
+    test('switches the live stages from the settings pills', async ({ page }) => {
+        await page.goto('/');
+        await openSheet(page);
+
+        await activePill(page, 'select-start-level', '3').click();
+        await expect(page.locator('#current-level')).toHaveText('3');
+        await expect(page.locator('#container')).toHaveAttribute('data-level', '3');
+
+        await page.click('#settings-tab-rds');
+        await activePill(page, 'select-rds-start-disparity', '2').click();
+        await expect(page.locator('#badge-rds-level')).toContainText('4/5');
+        await expect(page.locator('#container')).toHaveAttribute('data-level', '4');
+    });
+
     test('applies a clinical preset to the dependent Gabor rows', async ({ page }) => {
         await page.goto('/');
         await openSheet(page);
