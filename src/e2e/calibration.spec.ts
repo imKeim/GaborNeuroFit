@@ -130,10 +130,9 @@ test.describe('reactive shell: binocular 3D setup and calibration', () => {
     test('repeats the nudge while the button is held', async ({ page }) => {
         await enterBinocular(page);
         await page.click('#accordion-header-4');
+        await expect(page.locator('#accordion-content-4')).toBeVisible();
 
         const plus = nudge(page, 'range-strong-attenuation', 1);
-        // The opened accordion scrolls itself into view, so the box has to be read
-        // after the sheet settles.
         await plus.hover();
         await page.waitForTimeout(300);
         const box = await plus.boundingBox();
@@ -270,7 +269,7 @@ test.describe('reactive shell: binocular 3D setup and calibration', () => {
     test('restores the sheet scroll position after the L/R test', async ({ page }) => {
         await enterBinocular(page);
         await page.click('#accordion-header-4');
-        await page.waitForTimeout(400); // the auto-scroll after opening settles
+        await page.waitForTimeout(400); // let the opened panel settle in place
 
         const body = page.locator('#settings-modal .modal-scroll-body');
         await body.evaluate((element) => {

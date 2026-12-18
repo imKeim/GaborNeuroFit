@@ -80,8 +80,7 @@ test.describe('calibration sheet: the focus ring of the top button', () => {
         await page.evaluate(() => (document.getElementById('btn-fusion-test') as HTMLElement).click());
         await expect(page.locator('#settings-modal')).toHaveClass(/calibration-mode/);
         await expect(page.locator('#container')).toHaveClass(/calibration-active/);
-        // The bar settles when the saved scroll is back at the top (a mid-reveal
-        // offset would shift the button by a fraction of a pixel).
+        // The opened panel expands in place; a restored scroll returns to the top.
         await expect
             .poll(() =>
                 page.evaluate(

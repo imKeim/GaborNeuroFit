@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSession } from '../../../app/useSession'
 import SettingsGaborTab from '../settings/SettingsGaborTab.vue'
@@ -8,7 +8,6 @@ import SettingsHardwareTab from '../settings/SettingsHardwareTab.vue'
 import SettingsRdsTab from '../settings/SettingsRdsTab.vue'
 import SettingsSynopTab from '../settings/SettingsSynopTab.vue'
 import { closeDialog, openDialog } from '../../portal'
-import { revealInView, type ScrollReveal } from '../../scroll-reveal'
 import { useSettingsEditor } from '../../settings/useSettingsEditor'
 import { parseEmoji } from '../../theme/twemoji'
 
@@ -41,7 +40,6 @@ watch(
   () => props.open,
   async (open) => {
     if (!open) {
-      stopReveal()
       closeDialog(root.value)
       return
     }
@@ -73,31 +71,11 @@ const hydrated = ref(false)
  */
 const openAccordion = ref<number | null>(null)
 
-/** The reveal that is scheduled or running; a newer panel or the user takes over. */
-let reveal: ScrollReveal | null = null
-
-function stopReveal(): void {
-  reveal?.cancel()
-  reveal = null
-}
-
 function toggleAccordion(id: number): void {
   // A header dimmed by the reference is a disabled control: the click guard lives
   // in `main` as `pointer-events: none`, so a programmatic click must be refused too.
   if (id === 4 && accordion4Disabled.value) return
-  const wasOpen = openAccordion.value === id
-  openAccordion.value = wasOpen ? null : id
-  // One reveal at a time: the new panel (or the closed one) owns the sheet now.
-  stopReveal()
-  if (wasOpen) return
-  // The reference brings the opened panel into view inside the scroll body only,
-  // so the dialog header never leaves the screen. Its `behavior: 'smooth'` kept
-  // running on top of the wheel, so the movement is driven here instead: same
-  // 220 ms wait, same 12 px gap, and the first user gesture stops it.
-  const header = root.value?.querySelector<HTMLElement>(`#accordion-header-${id}`)
-  const scrollBody = header?.closest<HTMLElement>('.modal-scroll-body')
-  if (!header || !scrollBody) return
-  reveal = revealInView(scrollBody, header)
+  openAccordion.value = openAccordion.value === id ? null : id
 }
 
 /**
@@ -192,9 +170,6 @@ watch(
   { immediate: true, flush: 'post' }
 )
 
-onBeforeUnmount(() => {
-  stopReveal()
-})
 </script>
 
 <template>
