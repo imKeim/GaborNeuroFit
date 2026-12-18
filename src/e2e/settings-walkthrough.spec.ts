@@ -651,10 +651,6 @@ test.describe('settings sheet: everyday-logic walkthrough', () => {
     });
 
     test('help promises match the offered values and auto-next wording in both locales', async ({ page }) => {
-        test.fail(
-            true,
-            'Finding 19.12.2026: RU helpSessionLimit names 25 trials for RDS while the sheet offers 15/30/45 (default 30); RU auto-next help says "after a correct answer" while the machine advances after any answer.'
-        );
         await boot(page, 'gabor');
         await openSheet(page);
 
@@ -668,13 +664,17 @@ test.describe('settings sheet: everyday-logic walkthrough', () => {
 
         const ruLimit = await readHelp('ru', 'helpSessionLimit');
         const enLimit = await readHelp('en', 'helpSessionLimit');
-        expect.soft(rdsOffered).toContain(25);
-        expect.soft(ruLimit).toContain('25');
-        expect.soft(enLimit).toContain('30');
-        expect.soft(rdsOffered).toContain(30);
+        expect(ruLimit).toContain('30');
+        expect(ruLimit).not.toContain('25');
+        expect(enLimit).toContain('30');
+        expect(rdsOffered).toContain(30);
 
         const ruAuto = await readHelp('ru', 'helpAutonext');
-        expect.soft(ruAuto).not.toContain('после верного ответа');
+        expect(ruAuto).not.toContain('после верного ответа');
+        expect(ruAuto).toContain('после ответа');
+        const ruRdsAuto = await readHelp('ru', 'helpRdsAutonext');
+        expect(ruRdsAuto).not.toContain('после верного ответа');
+        expect(ruRdsAuto).toContain('после ответа');
     });
 
     test('switching the Gabor therapy protocol starts a clean block', async ({ page }) => {

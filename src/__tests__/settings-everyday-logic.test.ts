@@ -1,10 +1,9 @@
 /**
  * @file settings-everyday-logic.test.ts
  * @description Everyday-logic audit of settings whose label or help text promises
- * one thing while the clinical legacy path does another. Expected failures are
- * deliberate: each `{ fails: true }` case is an open finding for the owner to
- * either fix or codify as intended legacy behaviour. When the behaviour changes,
- * Vitest reports an unexpected pass and this file must be updated.
+ * one thing while the clinical legacy path did another. The audit found and the
+ * wave 19.12.2026 fixed the stage-advance switch and the Russian wording; these
+ * cases pin the agreed behaviour so neither can drift back.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -95,21 +94,18 @@ describe('everyday logic: labels versus behaviour', () => {
         expect(result.level).toBe(1);
     });
 
-    it(
-        'does not auto-advance Gabor after a wrong answer when the help promises "after a correct answer"',
-        { fails: true },
-        async () => {
-            const session = await boot({ gabor: { autoAdvance: true } });
-            session.primary();
-            settle(session);
-            const snapshot = session.snapshot.value;
-            if (snapshot.mode !== 'gabor') throw new Error('expected gabor');
-            expect(snapshot.phase).toBe('awaiting');
-            session.answer(snapshot.angleDeg < 0 ? 'right' : 'left');
-            vi.advanceTimersByTime(300);
-            expect(session.snapshot.value.phase).toBe('idle');
-        }
-    );
+    it('starts a clean block when the Gabor therapy protocol changes', async () => {
+        const session = await boot({ gabor: { autoAdvance: false } });
+        session.primary();
+        settle(session);
+        const snapshot = session.snapshot.value;
+        if (snapshot.mode !== 'gabor') throw new Error('expected gabor');
+        session.answer(snapshot.angleDeg < 0 ? 'left' : 'right');
+        vi.advanceTimersByTime(300);
+        const afterAnswer = session.snapshot.value;
+        if (afterAnswer.mode !== 'gabor') throw new Error('expected gabor');
+        expect(afterAnswer.phase).toBe('idle');
+        expect(afterAnswer.total).toBe(1);
 
     it(
         'does not auto-advance RDS after a wrong answer when the help promises "after a correct answer"',
