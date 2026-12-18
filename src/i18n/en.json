@@ -1,4 +1,6 @@
 {
+  "answerCorrect": "Correct answer",
+  "answerIncorrect": "Wrong answer",
   "btnAddProfile": "Add",
   "btnClearHistory": "🧹 Clear History",
   "btnDeleteProfile": "Delete Profile",

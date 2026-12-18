@@ -7,9 +7,7 @@
  * Two rules are held back on purpose, both recorded in
  * `docs/research/2026-12-14-accessibility-audit.md`:
  * - `color-contrast` waits for the visual decision on the accent palette;
- * - `aria-hidden-focus` is the legacy portal exception: the background is masked and
- *   Tab is trapped inside the dialog (`src/ui/portal.ts`), which is exercised by the
- *   dialog tests.
+ * - `meta-viewport` is the deliberate clinical lock of `index.html`.
  */
 
 import { test, expect, type Page } from '@playwright/test';
@@ -22,7 +20,7 @@ const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
  * frequency. Desktop zoom is unaffected; an in-app interface scale is the agreed
  * low-vision route, tracked in the audit document.
  */
-const PENDING_RULES = ['color-contrast', 'aria-hidden-focus', 'meta-viewport'];
+const PENDING_RULES = ['color-contrast', 'meta-viewport'];
 
 async function violations(page: Page): Promise<string[]> {
     const { violations: found } = await new AxeBuilder({ page })
@@ -82,6 +80,43 @@ test.describe('accessibility: the shell is operable without sight or hearing', (
         await page.click('#btn-pause');
         await expect(page.locator('#container')).toHaveAttribute('data-paused', 'true');
         await expectClean(page);
+    });
+
+    test('announces the answer outcome in a visually hidden live region', async ({ page }) => {
+        await page.clock.install();
+        await page.addInitScript(() => {
+            localStorage.setItem(
+                'gnf.settings.v2',
+                JSON.stringify({ version: 2, gabor: { static: true, autoAdvance: false } })
+            );
+        });
+        await page.goto('/');
+        await page.clock.runFor(600);
+
+        const announcer = page.locator('#outcome-announcer');
+        await expect(announcer).toHaveAttribute('role', 'status');
+        await expect(announcer).toHaveAttribute('aria-live', 'polite');
+        await expect(announcer).toHaveAttribute('aria-atomic', 'true');
+        await expect(announcer).toHaveText('');
+        const hidden = await announcer.evaluate((element) => {
+            const style = getComputedStyle(element);
+            const rect = element.getBoundingClientRect();
+            return style.position === 'absolute' && rect.width <= 1 && rect.height <= 1;
+        });
+        expect(hidden, 'the announcer must stay visually hidden').toBe(true);
+
+        await page.locator('#btn-start').click({ force: true });
+        await page.clock.runFor(260);
+        await page.click('#btn-left');
+
+        const overlay = page.locator('#flash-overlay');
+        await expect(overlay).toHaveClass(/flash-(success|error)/);
+        const flashClass = await overlay.getAttribute('class');
+        const expected = flashClass?.includes('flash-success') ? 'Correct answer' : 'Wrong answer';
+        await expect(announcer).toHaveText(expected);
+
+        await page.clock.runFor(400);
+        await expect(announcer).toHaveText('');
     });
 
     test.describe('phone portrait', () => {

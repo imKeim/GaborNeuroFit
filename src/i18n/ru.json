@@ -1,4 +1,6 @@
 {
+  "answerCorrect": "Ответ верный",
+  "answerIncorrect": "Ответ неверный",
   "btnAddProfile": "Добавить",
   "btnClearHistory": "🧹 Очистить историю",
   "btnDeleteProfile": "Удалить профиль",

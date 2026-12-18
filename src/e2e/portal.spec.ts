@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 
 /**
  * Task 9 acceptance: the shared dialog portal (`src/ui/portal.ts`) is the single
- * implementation of `main:src/ui/modal.ts` for every modal — background mask,
+ * implementation of `main:src/ui/modal.ts` for every modal — inert background,
  * `body.modal-is-open`, the Tab trap and focus return. These checks run on real
  * Chromium against the real DOM, so removing any of the three breaking pieces fails
  * here instead of being discovered by reading the module.
@@ -34,10 +34,17 @@ test.describe('dialog portal: mask, trap and focus return', () => {
         await page.click('#btn-settings');
         await expect(page.locator('#settings-modal')).toHaveClass(/modal-open/);
 
-        // The background is masked and the dialog owns the focus.
-        await expect(wrapper(page)).toHaveAttribute('aria-hidden', 'true');
+        // The background is inert and the dialog owns the focus.
+        await expect(wrapper(page)).toHaveAttribute('inert', '');
+        await expect(wrapper(page)).not.toHaveAttribute('aria-hidden', 'true');
         await expect(body(page)).toHaveClass(/modal-is-open/);
         await expect.poll(() => focusInside(page, '#settings-modal')).toBe(true);
+        const backgroundFocusable = await page.evaluate(() => {
+            const background = document.getElementById('btn-mute');
+            background?.focus();
+            return document.activeElement === background;
+        });
+        expect(backgroundFocusable, 'a background control must not take focus').toBe(false);
 
         // Tab cycles inside the dialog: no escape to the top bar behind the mask.
         await expectTrap(page, '#settings-modal', 40);
@@ -54,7 +61,7 @@ test.describe('dialog portal: mask, trap and focus return', () => {
         // Closing the sheet drops the mask, the body class and returns to the trigger.
         await page.click('#btn-close-settings');
         await expect(page.locator('#settings-modal')).not.toHaveClass(/modal-open/);
-        await expect(wrapper(page)).not.toHaveAttribute('aria-hidden', 'true');
+        await expect(wrapper(page)).not.toHaveAttribute('inert', '');
         await expect(body(page)).not.toHaveClass(/modal-is-open/);
         await expect(page.locator('#btn-settings')).toBeFocused();
     });
@@ -92,12 +99,12 @@ test.describe('dialog portal: mask, trap and focus return', () => {
 
         await page.click('#btn-stats');
         await expect(page.locator('#stats-modal')).toHaveClass(/modal-open/);
-        await expect(wrapper(page)).toHaveAttribute('aria-hidden', 'true');
+        await expect(wrapper(page)).toHaveAttribute('inert', '');
         await expect(body(page)).toHaveClass(/modal-is-open/);
 
         await page.click('#btn-clear-history');
         await expect(page.locator('#custom-confirm-modal')).toHaveClass(/modal-open/);
-        await expect(wrapper(page)).toHaveAttribute('aria-hidden', 'true');
+        await expect(wrapper(page)).toHaveAttribute('inert', '');
         await expect(body(page)).toHaveClass(/modal-is-open/);
         await expect.poll(() => focusInside(page, '#custom-confirm-modal')).toBe(true);
 
@@ -116,13 +123,13 @@ test.describe('dialog portal: mask, trap and focus return', () => {
         await page.click('#btn-confirm-no');
         await expect(page.locator('#custom-confirm-modal')).not.toHaveClass(/modal-open/);
         await expect(page.locator('#btn-clear-history')).toBeFocused();
-        await expect(wrapper(page)).toHaveAttribute('aria-hidden', 'true');
+        await expect(wrapper(page)).toHaveAttribute('inert', '');
         await expect(body(page)).toHaveClass(/modal-is-open/);
 
         // Closing the last dialog removes the mask and returns to its own trigger.
         await page.click('#btn-close-stats');
         await expect(page.locator('#stats-modal')).not.toHaveClass(/modal-open/);
-        await expect(wrapper(page)).not.toHaveAttribute('aria-hidden', 'true');
+        await expect(wrapper(page)).not.toHaveAttribute('inert', '');
         await expect(body(page)).not.toHaveClass(/modal-is-open/);
         await expect(page.locator('#btn-stats')).toBeFocused();
     });

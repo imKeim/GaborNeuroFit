@@ -11,7 +11,7 @@ import { parseEmoji } from '../../theme/twemoji'
  * and only swap the `modal-open` class, exactly like the reference, so the entrance
  * transition and the z-index ladder of the legacy CSS keep working.
  *
- * The Tab trap, `aria-hidden` on the background and focus restoration belong to the
+ * The Tab trap, the inert background and focus restoration belong to the
  * shared portal (`../../portal`), which is also the single owner of
  * `body.modal-is-open`.
  */

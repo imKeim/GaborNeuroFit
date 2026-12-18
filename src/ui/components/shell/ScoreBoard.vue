@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useSession } from '../../../app/useSession'
 
 const session = useSession()
-const { snapshot, timerRemaining, settings, warning } = session
+const { snapshot, timerRemaining, settings, warning, feedback } = session
 const { t } = useI18n()
 
 /** Physiological constant of `main:src/ui/screen.ts`: 16 px = 1 prism diopter. */
@@ -47,6 +47,19 @@ const contrastPercent = computed(() => {
 const streak = computed(() => {
   const current = snapshot.value
   return current.mode === 'synoptophore' ? 0 : current.streak
+})
+
+/**
+ * The outcome announcement for screen readers. The score line already speaks the
+ * counters; this region names the answer itself ("Correct answer" / "Wrong answer")
+ * while the feedback pulse is alive, then clears so the next trial can repeat the
+ * same word and be announced again. It is teleported outside `#app-wrapper`, which
+ * the portal makes inert while a dialog is open.
+ */
+const outcomeAnnouncement = computed(() => {
+  if (feedback.value === 'success') return t('answerCorrect')
+  if (feedback.value === 'error') return t('answerIncorrect')
+  return ''
 })
 
 const prismX = computed(() => (snapshot.value.mode === 'synoptophore' ? snapshot.value.targetX : 0))
@@ -109,5 +122,16 @@ const progressWidth = computed(() => {
     <div id="synop-progress-container" class="progress-container" aria-hidden="true" :style="{ display: isSynop ? 'block' : 'none' }">
       <div id="synop-progress-bar" class="progress-bar" :style="{ width: progressWidth }"></div>
     </div>
+
+    <!-- Accessibility: answer outcome for screen readers; visually hidden -->
+    <Teleport to="body">
+      <span
+        id="outcome-announcer"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        style="position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); clip-path: inset(50%); white-space: nowrap; border: 0;"
+      >{{ outcomeAnnouncement }}</span>
+    </Teleport>
   </section>
 </template>

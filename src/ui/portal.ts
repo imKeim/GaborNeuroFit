@@ -6,7 +6,9 @@
  *
  * @a11y
  * - Tab is trapped inside the dialog that sits on top of the stack.
- * - The background wrapper gets `aria-hidden="true"` and loses it on close.
+ * - The background wrapper is made `inert` while a dialog is open, so its controls
+ *   leave both the focus order and the accessibility tree instead of being only
+ *   masked with `aria-hidden`.
  * - Focus returns to the element that opened the dialog, without animating the
  *   status bar on the way back.
  *
@@ -41,13 +43,12 @@ function visibleFocusables(root: HTMLElement): HTMLElement[] {
     );
 }
 
-/** @description One owner for the backdrop class and the background mask. */
+/** @description One owner for the backdrop class and the inert background. */
 function syncBackground(): void {
     const open = stack.length > 0;
     document.body.classList.toggle('modal-is-open', open);
     const wrapper = document.getElementById('app-wrapper');
-    if (open) wrapper?.setAttribute('aria-hidden', 'true');
-    else wrapper?.removeAttribute('aria-hidden');
+    wrapper?.toggleAttribute('inert', open);
 }
 
 /**
