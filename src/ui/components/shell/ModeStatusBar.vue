@@ -132,7 +132,7 @@ onBeforeUnmount(() => {
     :class="[swapClass, { 'hint-mode': hintKey !== null, 'status-stacked': stacked }]"
   >
     <div class="status-content">
-      <span><span data-i18n="lblActiveMode">{{ t('lblActiveMode') }}</span>: <strong id="val-active-mode" style="color: #007aff;">{{ modeLabel }}</strong></span>
+      <span><span data-i18n="lblActiveMode">{{ t('lblActiveMode') }}</span>: <strong id="val-active-mode" style="color: var(--color-accent-text);">{{ modeLabel }}</strong></span>
       <span><span data-i18n="lblActiveSpeed">{{ t('lblActiveSpeed') }}</span>: <strong id="val-active-speed">{{ speedLabel }}</strong></span>
     </div>
     <div id="status-hint" aria-live="polite" aria-atomic="true">{{ hintText }}</div>

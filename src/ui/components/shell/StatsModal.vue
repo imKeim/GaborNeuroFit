@@ -379,14 +379,14 @@ async function onFile(event: Event): Promise<void> {
 
           <!-- Progress Chart Descriptive Legend Info -->
           <div class="chart-legend-wrapper">
-            <span data-i18n-html="chartLegend" style="font-size: 11px; color: #8e8e93; font-weight: 300; letter-spacing: 0.2px;" v-html="t('chartLegend')"></span>
+            <span data-i18n-html="chartLegend" style="font-size: 11px; color: var(--color-ink-muted); font-weight: 300; letter-spacing: 0.2px;" v-html="t('chartLegend')"></span>
           </div>
 
           <!-- Chronological Sessions List -->
           <div class="leaderboard-container" tabindex="0">
             <ul v-show="!gaborEmpty" ref="gaborList" id="leaderboard-list" class="leaderboard-list" aria-label="Gabor Sessions List"></ul>
             <div v-if="gaborEmpty" class="chart-legend-wrapper" style="margin-bottom: 0;">
-              <span style="font-size: 11px; color: #8e8e93; font-weight: 300; letter-spacing: 0.2px;">{{ t('noHistory') }}</span>
+              <span style="font-size: 11px; color: var(--color-ink-muted); font-weight: 300; letter-spacing: 0.2px;">{{ t('noHistory') }}</span>
             </div>
           </div>
         </div>
@@ -398,14 +398,14 @@ async function onFile(event: Event): Promise<void> {
 
           <!-- Progress Chart Descriptive Legend Info for Synoptophore -->
           <div class="chart-legend-wrapper">
-            <span data-i18n-html="synopChartLegend" style="font-size: 11px; color: #8e8e93; font-weight: 300; letter-spacing: 0.2px;" v-html="t('synopChartLegend')"></span>
+            <span data-i18n-html="synopChartLegend" style="font-size: 11px; color: var(--color-ink-muted); font-weight: 300; letter-spacing: 0.2px;" v-html="t('synopChartLegend')"></span>
           </div>
 
           <!-- Chronological Synoptophore Sessions List -->
           <div class="leaderboard-container" tabindex="0">
             <ul v-show="!synopEmpty" ref="synopList" id="leaderboard-list-synop" class="leaderboard-list" aria-label="Synoptophore Sessions List"></ul>
             <div v-if="synopEmpty" class="chart-legend-wrapper" style="margin-bottom: 0;">
-              <span style="font-size: 11px; color: #8e8e93; font-weight: 300; letter-spacing: 0.2px;">{{ t('noHistory') }}</span>
+              <span style="font-size: 11px; color: var(--color-ink-muted); font-weight: 300; letter-spacing: 0.2px;">{{ t('noHistory') }}</span>
             </div>
           </div>
         </div>
@@ -417,14 +417,14 @@ async function onFile(event: Event): Promise<void> {
 
           <!-- Progress Chart Descriptive Legend Info for RDS -->
           <div class="chart-legend-wrapper">
-            <span data-i18n-html="rdsChartLegend" style="font-size: 11px; color: #8e8e93; font-weight: 300; letter-spacing: 0.2px;" v-html="t('rdsChartLegend')"></span>
+            <span data-i18n-html="rdsChartLegend" style="font-size: 11px; color: var(--color-ink-muted); font-weight: 300; letter-spacing: 0.2px;" v-html="t('rdsChartLegend')"></span>
           </div>
 
           <!-- Chronological RDS Sessions List -->
           <div class="leaderboard-container" tabindex="0">
             <ul v-show="!rdsEmpty" ref="rdsList" id="leaderboard-list-rds" class="leaderboard-list" aria-label="Stereogram Sessions List"></ul>
             <div v-if="rdsEmpty" class="chart-legend-wrapper" style="margin-bottom: 0;">
-              <span style="font-size: 11px; color: #8e8e93; font-weight: 300; letter-spacing: 0.2px;">{{ t('noHistory') }}</span>
+              <span style="font-size: 11px; color: var(--color-ink-muted); font-weight: 300; letter-spacing: 0.2px;">{{ t('noHistory') }}</span>
             </div>
           </div>
         </div>

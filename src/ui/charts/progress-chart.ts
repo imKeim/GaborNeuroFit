@@ -28,7 +28,7 @@ const PLOT_HEIGHT = HEIGHT - TOP_MARGIN - BOTTOM_MARGIN;
 
 /** @description Centred placeholder of the reference build for < 2 samples. */
 function emptyMarkup(emptyText: string): string {
-    return `<span style="font-size: 11px; color: #8e8e93; text-align: center; padding: 0 10px; font-weight: 300; line-height: 1.45;">${emptyText}</span>`;
+    return `<span style="font-size: 11px; color: var(--color-ink-muted); text-align: center; padding: 0 10px; font-weight: 300; line-height: 1.45;">${emptyText}</span>`;
 }
 
 /** @description Shared skeleton: grid lines, labels, polyline and point circles. */

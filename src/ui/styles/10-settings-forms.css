@@ -31,7 +31,7 @@
     white-space: nowrap;
 }
 
-.tab-btn.active { background: var(--color-border); color: var(--color-accent); }
+.tab-btn.active { background: var(--color-border); color: var(--color-accent-text); }
 
 .accordion-header {
     background: var(--color-surface);
@@ -44,7 +44,7 @@
     align-items: center;
     font-weight: 600;
     font-size: clamp(12px, 3vw, 14px);
-    color: var(--color-accent);
+    color: var(--color-accent-text);
     cursor: pointer;
     user-select: none;
     transition: background 0.15s ease, border-color 0.15s ease;
@@ -60,7 +60,7 @@
 }
 
 .accordion-header:active { background: var(--color-surface-pressed); }
-.accordion-arrow.active { transform: rotate(90deg); color: var(--color-accent); }
+.accordion-arrow.active { transform: rotate(90deg); color: var(--color-accent-text); }
 
 .accordion-content {
     display: none;
@@ -124,7 +124,7 @@
 }
 
 .settings-row select:focus-visible {
-    border-color: var(--color-accent);
-    box-shadow: 0 0 0 3px var(--color-accent-a20);
+    border-color: var(--color-focus-ring);
+    box-shadow: 0 0 0 3px var(--color-focus-ring);
 }
 

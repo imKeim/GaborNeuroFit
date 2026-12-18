@@ -59,12 +59,22 @@
     --color-surface-glass: rgba(44, 52, 64, 0.85); /* score board */
     --color-surface-inset: rgba(11, 15, 24, 0.3); /* settings group, cards */
     --color-surface-inset-deep: rgba(13, 26, 38, 0.2); /* dashed group */
+    /* Dark scoreboard chips of ADR-0009: the tone stays saturated, the backing goes dark */
+    --color-badge-info-bg: #182840;
+    --color-badge-success-bg: #152f2d;
+    --color-badge-warning-bg: #2d2c22;
+    --color-badge-danger-bg: #2d1f2a;
 
     /* Ink */
     --color-ink: #f1f3f9;
     --color-ink-secondary: #cbd5e1;
-    --color-ink-muted: #8e8e93;
+    --color-ink-muted: #a1a1aa;
     --color-ink-inverse: #ffffff;
+
+    /* Text-only accessible tones (ADR-0009): fills, borders and glows keep the base hues */
+    --color-accent-text: #5aa7ff;
+    --color-danger-text: #f87171;
+    --color-focus-ring: #66aaff;
 
     /* Accent — the skin's blue, light to deep */
     --color-accent: #3b90ff;

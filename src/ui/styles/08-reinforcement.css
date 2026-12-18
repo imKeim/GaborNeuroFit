@@ -69,7 +69,7 @@ button:focus, input:focus, select:focus, [tabindex="0"]:focus {
  */
 .control-btn:focus-visible, .tab-btn:focus-visible, .dash-btn:focus-visible, .dash-input:focus-visible, .pill-btn:focus-visible, .preset-card:focus-visible, .close-btn:focus-visible, .accordion-header:focus-visible, .nudge-btn:focus-visible, input[type="range"]:focus-visible, input[type="checkbox"]:focus-visible {
     /* Keep: the keyboard ring must beat `.preset-card.active`'s later shadow. */
-    box-shadow: 0 0 0 3px var(--color-accent-a45) !important;
+    box-shadow: 0 0 0 3px var(--color-focus-ring) !important;
     outline: none;
     position: relative;
     z-index: var(--z-focus-ring);
@@ -78,7 +78,7 @@ button:focus, input:focus, select:focus, [tabindex="0"]:focus {
 .action-btn:focus-visible, #btn-start:focus-visible {
     /* Merge existing drop shadows with neon rings for primary elevated buttons */
     /* Keep: the ring must survive the primary trigger's `:active` shadow. */
-    box-shadow: 0 4px 12px var(--color-black-a20), 0 0 0 3px var(--color-accent-a45) !important;
+    box-shadow: 0 4px 12px var(--color-black-a20), 0 0 0 3px var(--color-focus-ring) !important;
 }
 
 /*

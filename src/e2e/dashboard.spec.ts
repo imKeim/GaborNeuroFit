@@ -270,7 +270,7 @@ test.describe('reactive shell: legacy patient dashboard', () => {
                     const style = getComputedStyle(el);
                     return { size: style.fontSize, color: style.color, weight: style.fontWeight };
                 })
-            ).toEqual({ size: '11px', color: 'rgb(142, 142, 147)', weight: '300' });
+            ).toEqual({ size: '11px', color: 'rgb(161, 161, 170)', weight: '300' });
         }
 
         await seed(page, [gabor('g1', 1, 55)]);

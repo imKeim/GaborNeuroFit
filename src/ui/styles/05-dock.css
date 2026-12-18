@@ -69,25 +69,25 @@
 .badge--success {
     color: var(--color-success);
     border-color: var(--color-success-a30);
-    background: var(--color-success-a12);
+    background: var(--color-badge-success-bg);
 }
 
 .badge--info {
-    color: var(--color-accent);
+    color: var(--color-accent-text);
     border-color: var(--color-accent-a30);
-    background: var(--color-accent-a12);
+    background: var(--color-badge-info-bg);
 }
 
 .badge--warning {
     color: var(--color-warning);
     border-color: var(--color-warning-a30);
-    background: var(--color-warning-a12);
+    background: var(--color-badge-warning-bg);
 }
 
 .badge--danger {
-    color: var(--color-danger);
+    color: var(--color-danger-text);
     border-color: var(--color-danger-a30);
-    background: var(--color-danger-a12);
+    background: var(--color-badge-danger-bg);
 }
 
 .indicators-panel {
@@ -307,7 +307,7 @@
     height: 100%;
     display: flex;
     align-items: center;
-    color: var(--color-accent);
+    color: var(--color-accent-text);
     font-weight: 800;
     letter-spacing: 0.5px;
     pointer-events: none;

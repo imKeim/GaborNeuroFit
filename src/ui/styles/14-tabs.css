@@ -86,7 +86,7 @@
 
 .pill-btn.active {
     background: var(--color-border);
-    color: var(--color-accent);
+    color: var(--color-accent-text);
 }
 
 .pill-btn:active:not(.active) {
@@ -156,7 +156,7 @@
 }
 
 .preset-card.active .preset-card-title {
-    color: var(--color-accent);
+    color: var(--color-accent-text);
 }
 
 .preset-card:active:not(.active) {

@@ -24,7 +24,8 @@
     top: 50%;
     left: 50%;
     color: var(--color-ink-inverse); 
-    -webkit-text-stroke: 1.5px var(--color-surface-raised);
+    -webkit-text-stroke: 4px var(--color-surface-raised);
+    paint-order: stroke fill;
     font-weight: 800;
     font-size: clamp(24px, 5vw, 32px);
     text-transform: uppercase;

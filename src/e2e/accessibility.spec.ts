@@ -4,9 +4,8 @@
  * screen-reader user and a deaf patient. axe checks names, roles, states, landmarks
  * and relationships in the states a user actually meets.
  *
- * Two rules are held back on purpose, both recorded in
+ * One rule is held back on purpose, recorded in
  * `docs/research/2026-12-14-accessibility-audit.md`:
- * - `color-contrast` waits for the visual decision on the accent palette;
  * - `meta-viewport` is the deliberate clinical lock of `index.html`.
  */
 
@@ -20,7 +19,7 @@ const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
  * frequency. Desktop zoom is unaffected; an in-app interface scale is the agreed
  * low-vision route, tracked in the audit document.
  */
-const PENDING_RULES = ['color-contrast', 'meta-viewport'];
+const PENDING_RULES = ['meta-viewport'];
 
 async function violations(page: Page): Promise<string[]> {
     const { violations: found } = await new AxeBuilder({ page })
@@ -47,21 +46,28 @@ test.describe('accessibility: the shell is operable without sight or hearing', (
     test('settings sheet', async ({ page }) => {
         await page.goto('/');
         await page.click('#btn-settings');
-        await expect(page.locator('#settings-modal')).toBeVisible();
+        const modal = page.locator('#settings-modal');
+        await expect(modal).toBeVisible();
+        // Contrast is checked on the settled sheet, not while its fade lowers opacity.
+        await expect(modal).toHaveCSS('opacity', '1');
         await expectClean(page);
     });
 
     test('dashboard sheet', async ({ page }) => {
         await page.goto('/');
         await page.click('#btn-stats');
-        await expect(page.locator('#stats-modal')).toBeVisible();
+        const modal = page.locator('#stats-modal');
+        await expect(modal).toBeVisible();
+        await expect(modal).toHaveCSS('opacity', '1');
         await expectClean(page);
     });
 
     test('handbook sheet', async ({ page }) => {
         await page.goto('/');
         await page.click('#btn-info');
-        await expect(page.locator('#info-modal')).toBeVisible();
+        const modal = page.locator('#info-modal');
+        await expect(modal).toBeVisible();
+        await expect(modal).toHaveCSS('opacity', '1');
         await expectClean(page);
     });
 
@@ -79,6 +85,8 @@ test.describe('accessibility: the shell is operable without sight or hearing', (
         await page.goto('/');
         await page.click('#btn-pause');
         await expect(page.locator('#container')).toHaveAttribute('data-paused', 'true');
+        // Let the watermark finish its fade before evaluating its contrast.
+        await expect(page.locator('#pause-watermark')).toHaveCSS('opacity', '1');
         await expectClean(page);
     });
 

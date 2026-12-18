@@ -42,10 +42,10 @@ const lastConfirm = ref<{ title: string; text: string; yes: string; no: string }
  */
 function resolveHeaderColor(title: string): string {
   const lower = title.toLowerCase()
-  if (title.includes('❌') || lower.includes('danger') || lower.includes('опасно')) return '#ef4444'
-  if (title.includes('🥇') || title.includes('🎯') || title.includes('🏆')) return '#22c55e'
-  if (title.includes('⚠️') || lower.includes('warning') || title.includes('предупреждение')) return '#eab308'
-  return '#3b90ff'
+  if (title.includes('❌') || lower.includes('danger') || lower.includes('опасно')) return 'var(--color-danger-text)'
+  if (title.includes('🥇') || title.includes('🎯') || title.includes('🏆')) return 'var(--color-success)'
+  if (title.includes('⚠️') || lower.includes('warning') || lower.includes('предупреждение')) return 'var(--color-warning)'
+  return 'var(--color-accent-text)'
 }
 
 const alertTitle = (): string =>
@@ -58,9 +58,9 @@ const confirmText = (): string =>
   dialog.value?.kind === 'confirm' ? dialog.value.text : lastConfirm.value?.text ?? ''
 
 /** The reference keeps the static markup colour while the dialog is empty. */
-const alertColor = (): string => (dialog.value?.kind === 'alert' ? resolveHeaderColor(dialog.value.title) : '#eab308')
+const alertColor = (): string => (dialog.value?.kind === 'alert' ? resolveHeaderColor(dialog.value.title) : 'var(--color-warning)')
 const confirmColor = (): string =>
-  dialog.value?.kind === 'confirm' ? resolveHeaderColor(dialog.value.title) : '#ef4444'
+  dialog.value?.kind === 'confirm' ? resolveHeaderColor(dialog.value.title) : 'var(--color-danger-text)'
 
 const confirmYes = (): string =>
   dialog.value?.kind === 'confirm' && dialog.value.yes

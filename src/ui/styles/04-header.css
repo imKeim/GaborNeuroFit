@@ -29,7 +29,7 @@
     margin: 0;
     font-size: 16px;
     font-weight: 700;
-    color: var(--color-accent);
+    color: var(--color-accent-text);
     letter-spacing: 0.5px;
     white-space: nowrap;
     flex: 1 1 auto;
@@ -100,13 +100,13 @@
     }
 
     .tab-btn:not(.active):hover {
-        color: var(--color-accent);
+        color: var(--color-accent-text);
         background-color: var(--color-border-a25);
         box-shadow: 0 0 8px var(--color-accent-a15);
     }
 
     .pill-btn:not(.active):hover {
-        color: var(--color-accent);
+        color: var(--color-accent-text);
         background-color: var(--color-border-a25);
         box-shadow: 0 0 8px var(--color-accent-a15);
     }

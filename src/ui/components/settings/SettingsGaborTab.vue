@@ -42,7 +42,7 @@ function choosePreset(preset: GaborPreset): void {
 <template>
                     <!-- Sub-section: Macro-Presets -->
                     <div id="row-preset-mode" class="settings-row-stack" data-visible-in="gabor" v-show="visibleInMode(mode, 'gabor')">
-                        <span data-i18n="lblSettingPreset" style="font-size: 13px; font-weight: 700; color: #3b90ff; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 4px;">{{ t('lblSettingPreset') }}</span>
+                        <span data-i18n="lblSettingPreset" style="font-size: 13px; font-weight: 700; color: var(--color-accent-text); border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 4px;">{{ t('lblSettingPreset') }}</span>
                         <div id="select-preset-mode" class="preset-grid">
                             <div
                                 class="preset-card"
