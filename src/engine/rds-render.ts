@@ -191,14 +191,21 @@ export function drawRandomDotStereogram(
                 rightDot += (anchor - rightDot) * melt;
             }
 
+            // The red lens decides which physical eye receives the red channel.
+            // Route the two eyes' noise fields through the channels that eye can
+            // actually see; without this the pills are dead in the stereogram.
+            const redLensOnLeft = state.redEyeSide !== 'right';
+            const redDot = redLensOnLeft ? leftDot : rightDot;
+            const cyanDot = redLensOnLeft ? rightDot : leftDot;
+
             const leftR = state.calibratorLeftR;
             const rightG = state.calibratorRightG;
             const rightB = state.calibratorRightB;
 
             // Strict subpixel math preventing UInt8 overflow
-            const rVal = Math.max(0, Math.min(255, Math.round(127 + (leftDot * 2 - 1) * (leftR - 127))));
-            const gVal = Math.max(0, Math.min(255, Math.round(127 + (rightDot * 2 - 1) * (rightG - 127))));
-            const bVal = Math.max(0, Math.min(255, Math.round(127 + (rightDot * 2 - 1) * (rightB - 127))));
+            const rVal = Math.max(0, Math.min(255, Math.round(127 + (redDot * 2 - 1) * (leftR - 127))));
+            const gVal = Math.max(0, Math.min(255, Math.round(127 + (cyanDot * 2 - 1) * (rightG - 127))));
+            const bVal = Math.max(0, Math.min(255, Math.round(127 + (cyanDot * 2 - 1) * (rightB - 127))));
 
             const idx = (py * 256 + px) * 4;
             pixelBuffer[idx] = rVal;

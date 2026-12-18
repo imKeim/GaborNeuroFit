@@ -64,23 +64,30 @@ export function drawFusionTestPattern(canvas: HTMLCanvasElement | null, ctx: Can
     const cx = 128;
     const cy = 128;
 
-    const isLeftStrong = state.lazyEyeSide === 'right';
-    const isRightStrong = state.lazyEyeSide === 'left';
+    // The red lens sits on `redEyeSide`; the other eye sees the cyan channels.
+    // Attenuate whichever channel is actually seen by the strong (non-lazy) eye,
+    // and put each screen-side letter into the channel its physical eye sees.
+    const redIsStrong = state.redEyeSide !== state.lazyEyeSide;
+    const cyanIsStrong = !redIsStrong;
 
     // Symmetrical Calibration Contrast: Always apply the appropriate clinical contrast balancer 
     // during the active alignment test so the user can visually calibrate their eye balance.
     const strongFactor = state.appMode === 'synoptophore' ? state.synopStrongEyeContrastFactor : state.strongEyeContrastFactor;
 
     // Apply linear attenuation towards 127 gray median for the dominant eye channel
-    const leftR_calibrated = Math.round(127 + (leftR - 127) * (isLeftStrong ? strongFactor : 1.0));
-    const rightG_calibrated = Math.round(127 + (rightG - 127) * (isRightStrong ? strongFactor : 1.0));
-    const rightB_calibrated = Math.round(127 + (rightB - 127) * (isRightStrong ? strongFactor : 1.0));
+    const redChannel = Math.round(127 + (leftR - 127) * (redIsStrong ? strongFactor : 1.0));
+    const greenChannel = Math.round(127 + (rightG - 127) * (cyanIsStrong ? strongFactor : 1.0));
+    const blueChannel = Math.round(127 + (rightB - 127) * (cyanIsStrong ? strongFactor : 1.0));
 
-    // Render dissociated letters
-    ctx.fillStyle = `rgb(${leftR_calibrated}, 127, 127)`;
+    const redInk = `rgb(${redChannel}, 127, 127)`;
+    const cyanInk = `rgb(127, ${greenChannel}, ${blueChannel})`;
+    const redLensOnLeft = state.redEyeSide === 'left';
+
+    // Render dissociated letters in the channels visible to the matching eye.
+    ctx.fillStyle = redLensOnLeft ? redInk : cyanInk;
     ctx.fillText('L', cx - 55, cy + 4);
 
-    ctx.fillStyle = `rgb(127, ${rightG_calibrated}, ${rightB_calibrated})`;
+    ctx.fillStyle = redLensOnLeft ? cyanInk : redInk;
     ctx.fillText('R', cx + 55, cy + 4);
 
     // Symmetrical Clinical Lock: Always render the zero-disparity fusion lock frame 

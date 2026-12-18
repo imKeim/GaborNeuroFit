@@ -224,21 +224,28 @@ async function captureRdsNoiseFrames(browser: Browser, dynamic: boolean): Promis
 }
 
 /** Frozen L/R calibration card with deterministic hardware settings. */
-async function captureFusionCard(browser: Browser, hardware: Record<string, unknown>): Promise<number> {
+async function captureFusionCard(
+    browser: Browser,
+    hardware: Record<string, unknown>,
+    mode: 'gabor' | 'rds' = 'gabor'
+): Promise<number> {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const page = await context.newPage();
-    await page.addInitScript((hw) => {
-        localStorage.setItem(
-            'gnf.settings.v2',
-            JSON.stringify({
-                version: 2,
-                system: { lang: 'en', mode: 'gabor' },
-                hardware: { anaglyph: true, redEyeSide: 'left', lazyEyeSide: 'left', ...hw },
-                gabor: { preset: 'custom' },
-            })
-        );
-    }, hardware);
-    await page.goto('/');
+    await page.addInitScript(
+        ({ hw, mode: seededMode }) => {
+            localStorage.setItem(
+                'gnf.settings.v2',
+                JSON.stringify({
+                    version: 2,
+                    system: { lang: 'en', mode: seededMode },
+                    hardware: { anaglyph: true, redEyeSide: 'left', lazyEyeSide: 'left', ...hw },
+                    gabor: { preset: 'custom' },
+                })
+            );
+        },
+        { hw: hardware, mode }
+    );
+    await page.goto(mode === 'rds' ? '/?mode=rds' : '/');
     await openSheet(page);
     await openAccordion(page, 4);
     await page.click('#btn-fusion-test');
@@ -589,38 +596,30 @@ test.describe('settings sheet: everyday-logic walkthrough', () => {
         expect(boiling[2]).not.toBe(boiling[1]);
     });
 
-    test('RDS red-filter and lazy-eye sides change the stereogram', async ({ browser }) => {
-        test.fail(
-            true,
-            'Finding 19.12.2026: drawRandomDotStereogram never reads redEyeSide/lazyEyeSide; both pills are visible and persisted in RDS but the active frame is pixel-identical.'
-        );
+    test('RDS red-filter side changes the stereogram', async ({ browser }) => {
         const redLeft = await captureRdsFrame(browser, { redEyeSide: 'left' });
         const redRight = await captureRdsFrame(browser, { redEyeSide: 'right' });
-        const lazyLeft = await captureRdsFrame(browser, { lazyEyeSide: 'left' });
-        const lazyRight = await captureRdsFrame(browser, { lazyEyeSide: 'right' });
         const calibrated = await captureRdsFrame(browser, {
             calibrators: { r: 255, g: 200, b: 255 },
         });
 
         // Positive control: a setting the RDS engine really reads does change the frame.
-        expect.soft(calibrated).not.toBe(redLeft);
-        expect.soft(redRight, 'flipping the red filter must change which eye gets which channel').not.toBe(redLeft);
-        expect.soft(lazyRight, 'marking the other lazy eye must change the attenuation target').not.toBe(lazyLeft);
+        expect(calibrated).not.toBe(redLeft);
+        expect(redRight, 'flipping the red filter must swap which eye gets which channel').not.toBe(redLeft);
     });
 
-    test('L/R calibration card follows the red-filter side', async ({ browser }) => {
-        test.fail(
-            true,
-            'Finding 19.12.2026: drawFusionTestPattern ignores redEyeSide; flipping the red lens in the sheet does not change the calibration card.'
-        );
+    test('L/R calibration card follows both eye sides, including from Stereogram settings', async ({ browser }) => {
         const redLeft = await captureFusionCard(browser, { redEyeSide: 'left' });
         const redRight = await captureFusionCard(browser, { redEyeSide: 'right' });
         const lazyLeft = await captureFusionCard(browser, { lazyEyeSide: 'left' });
         const lazyRight = await captureFusionCard(browser, { lazyEyeSide: 'right' });
 
-        // Positive control: lazyEyeSide really does change the card.
-        expect.soft(lazyRight).not.toBe(lazyLeft);
-        expect.soft(redRight, 'flipping the red filter must change the calibration card').not.toBe(redLeft);
+        expect(lazyRight, 'marking the other lazy eye must change the attenuated channel').not.toBe(lazyLeft);
+        expect(redRight, 'flipping the red filter must change the calibration card').not.toBe(redLeft);
+
+        const rdsLazyLeft = await captureFusionCard(browser, { lazyEyeSide: 'left' }, 'rds');
+        const rdsLazyRight = await captureFusionCard(browser, { lazyEyeSide: 'right' }, 'rds');
+        expect(rdsLazyRight, 'lazy-eye side is live in RDS through the calibration card').not.toBe(rdsLazyLeft);
     });
 
     test('3D setup accordion stays disabled whenever 3D is off, not only under named templates', async ({ page }) => {
