@@ -678,10 +678,6 @@ test.describe('settings sheet: everyday-logic walkthrough', () => {
     });
 
     test('switching the Gabor therapy protocol starts a clean block', async ({ page }) => {
-        test.fail(
-            true,
-            'Finding 19.12.2026: changing the protocol rotates the session id but keeps score/total/level from the old protocol; the mode switch resets them while the protocol switch does not.'
-        );
         await boot(page, 'gabor');
         await page.evaluate(() => {
             const settings = JSON.parse(localStorage.getItem('gnf.settings.v2') ?? '{}');

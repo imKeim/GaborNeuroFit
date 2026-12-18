@@ -35,7 +35,7 @@ function onPresetKey(event: KeyboardEvent, preset: GaborPreset): void {
 /** `main:src/controller/settings.ts:404`: an already active card is inert. */
 function choosePreset(preset: GaborPreset): void {
   if (settings.value.gabor.preset === preset) return
-  update(applyPreset(settings.value, preset))
+  update(applyPreset(settings.value, preset), { newBlock: true })
 }
 </script>
 

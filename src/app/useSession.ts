@@ -48,6 +48,12 @@ export interface SettingsWriteOptions {
      * opts out: the frame selected before the swap belongs to the outgoing mode.
      */
     readonly repaint?: boolean;
+    /**
+     * The user picked a different protocol card: the therapy block starts over even
+     * when the new card is Custom. Manual edits inside a template stay in the current
+     * block (the auto-switch to Custom is not a protocol change by itself).
+     */
+    readonly newBlock?: boolean;
 }
 
 export interface SessionFacade {
@@ -467,7 +473,11 @@ function createFacade(): SessionFacade {
         // `main:Store.updateState` rotates the id when `presetMode` really changes:
         // a new therapy protocol is a new block, never a continuation of the old one.
         const presetChanged = enforced.gabor.preset !== settings.value.gabor.preset;
-        if (presetChanged) rotateSessionId();
+        const blockReset =
+            presetChanged &&
+            options.repaint !== false &&
+            (options.newBlock === true || enforced.gabor.preset !== 'custom');
+        if (presetChanged && !blockReset) rotateSessionId();
 
         const previousStartLevel = settings.value.gabor.startLevel;
         const previousStartDisparity = settings.value.rds.startDisparity;
@@ -491,6 +501,28 @@ function createFacade(): SessionFacade {
         }
 
         mechanics.syncTimerWithSettings(enforced);
+
+        // A therapy protocol change is a new block: counters, history, stage and
+        // timer start over. The sheet keeps its pause; a change made during a live
+        // block starts the first trial of the new protocol as soon as it closes.
+        if (blockReset) {
+            const wasPaused = paused.value;
+            // Force the machine back to idle before resetting the state refs; a bare
+            // reset would leave the runtime in its old phase and swallow the START.
+            mechanics.abortTrial();
+            mechanics.resetSessionState();
+            arenaRenderer.renderIdle();
+            if (wasPaused) {
+                paused.value = true;
+                drivers.pause();
+            }
+            if (ui.overlay !== null) {
+                if (wasMidTrial && !wasPausedBeforeOverlay) restartAfterOverlay = true;
+            } else if (wasMidTrial && !wasPaused) {
+                mechanics.primary();
+            }
+            return;
+        }
 
         // A stimulus-affecting switch mid-trial drops the old patch at once: the
         // cross/stage/protocol must never look new while the old Gabor patch stays.

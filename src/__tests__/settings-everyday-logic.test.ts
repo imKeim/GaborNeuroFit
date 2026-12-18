@@ -107,19 +107,68 @@ describe('everyday logic: labels versus behaviour', () => {
         expect(afterAnswer.phase).toBe('idle');
         expect(afterAnswer.total).toBe(1);
 
-    it(
-        'does not auto-advance RDS after a wrong answer when the help promises "after a correct answer"',
-        { fails: true },
-        async () => {
-            const session = await boot({ mode: 'rds', rds: { autoAdvance: true } });
-            session.primary();
-            settle(session);
-            const snapshot = session.snapshot.value;
-            if (snapshot.mode !== 'rds') throw new Error('expected rds');
-            expect(snapshot.phase).toBe('awaiting');
-            session.answer(snapshot.targetSide === 'left' ? 'right' : 'left');
-            vi.advanceTimersByTime(300);
-            expect(session.snapshot.value.phase).toBe('idle');
-        }
-    );
+        session.openOverlay('settings');
+        session.updateSettings({
+            ...session.settings.value,
+            gabor: {
+                ...session.settings.value.gabor,
+                preset: 'blitz',
+                flashDuration: '100',
+                dynamicLevelDrift: true,
+                densityVariance: true,
+                shapeVariance: true,
+            },
+        });
+        const after = session.snapshot.value;
+        if (after.mode !== 'gabor') throw new Error('expected gabor');
+        expect(after.total).toBe(0);
+        expect(after.phase).toBe('idle');
+        expect(after.gate).toBe('paused');
+        session.closeOverlay();
+        expect(session.snapshot.value.gate).toBe('running');
+    });
+
+    it('keeps the block counters when a manual tweak turns the template into Custom', async () => {
+        const session = await boot({ gabor: { autoAdvance: false } });
+        session.primary();
+        settle(session);
+        const snapshot = session.snapshot.value;
+        if (snapshot.mode !== 'gabor') throw new Error('expected gabor');
+        session.answer(snapshot.angleDeg < 0 ? 'left' : 'right');
+        vi.advanceTimersByTime(300);
+        expect(session.snapshot.value.phase).toBe('idle');
+
+        session.openOverlay('settings');
+        session.updateSettings({
+            ...session.settings.value,
+            gabor: { ...session.settings.value.gabor, preset: 'custom', flashDuration: '350' },
+        });
+        const after = session.snapshot.value;
+        if (after.mode !== 'gabor') throw new Error('expected gabor');
+        expect(after.total).toBe(1);
+    });
+
+    it('auto-advances Gabor after a wrong answer too, matching the corrected help text', async () => {
+        const session = await boot({ gabor: { autoAdvance: true } });
+        session.primary();
+        settle(session);
+        const snapshot = session.snapshot.value;
+        if (snapshot.mode !== 'gabor') throw new Error('expected gabor');
+        expect(snapshot.phase).toBe('awaiting');
+        session.answer(snapshot.angleDeg < 0 ? 'right' : 'left');
+        vi.advanceTimersByTime(300);
+        expect(session.snapshot.value.phase).toBe('advancing');
+    });
+
+    it('auto-advances RDS after a wrong answer too, matching the corrected help text', async () => {
+        const session = await boot({ mode: 'rds', rds: { autoAdvance: true } });
+        session.primary();
+        settle(session);
+        const snapshot = session.snapshot.value;
+        if (snapshot.mode !== 'rds') throw new Error('expected rds');
+        expect(snapshot.phase).toBe('awaiting');
+        session.answer(snapshot.targetSide === 'left' ? 'right' : 'left');
+        vi.advanceTimersByTime(300);
+        expect(session.snapshot.value.phase).toBe('advancing');
+    });
 });

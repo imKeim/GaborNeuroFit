@@ -1,10 +1,10 @@
-import { useSession } from '../../app/useSession'
+import { useSession, type SettingsWriteOptions } from '../../app/useSession'
 import { resolveConflicts, type SettingTrigger } from '../../core/settings/conflicts'
 import { detectPreset } from '../../core/settings/presets'
 import type { SettingsV2 } from '../../core/settings/schema'
 
 export interface SettingsEditorApi {
-  update(next: SettingsV2): void
+  update(next: SettingsV2, options?: SettingsWriteOptions): void
   setSystem(patch: Partial<SettingsV2['system']>): void
   setGabor(patch: Partial<SettingsV2['gabor']>, trigger?: SettingTrigger): void
   setCrowding(patch: Partial<SettingsV2['gabor']['crowding']>, trigger?: SettingTrigger): void
@@ -21,8 +21,8 @@ export function useSettingsEditor(): SettingsEditorApi {
   const session = useSession()
   const { settings, mode } = session
 
-  function update(next: SettingsV2): void {
-    session.updateSettings(next)
+  function update(next: SettingsV2, options?: SettingsWriteOptions): void {
+    session.updateSettings(next, options)
   }
 
   function setSystem(patch: Partial<SettingsV2['system']>): void {
