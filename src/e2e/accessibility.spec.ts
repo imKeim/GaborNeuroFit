@@ -240,6 +240,68 @@ test.describe('accessibility: the shell is operable without sight or hearing', (
         await expect(visibleOutcome).toContainText(expected);
     });
 
+    test('gives the outcome pill even air for check and cross in RU and EN', async ({ page }) => {
+        for (const viewport of [
+            { width: 1280, height: 900, chipHeight: 26, iconSize: 16 },
+            { width: 390, height: 844, chipHeight: 24, iconSize: 14 },
+        ]) {
+            await page.setViewportSize(viewport);
+            for (const locale of ['ru', 'en'] as const) {
+                await page.goto('/');
+                await page.evaluate(
+                    (lang) =>
+                        localStorage.setItem(
+                            'gnf.settings.v2',
+                            JSON.stringify({ version: 2, system: { lang } })
+                        ),
+                    locale
+                );
+                await page.reload();
+                await expect(page.locator('html')).toHaveAttribute('lang', locale);
+
+                const chips = await page.evaluate(() =>
+                    Array.from(document.querySelectorAll('.outcome-measure .outcome-state')).map((chip) => {
+                        const layer = chip.querySelector('.outcome-state__layer')!;
+                        const icon = layer.querySelector('.outcome-state__icon')!;
+                        const label = layer.querySelector('.outcome-state__label')!;
+                        const chipRect = chip.getBoundingClientRect();
+                        const iconRect = icon.getBoundingClientRect();
+                        const labelRect = label.getBoundingClientRect();
+                        const layerStyle = getComputedStyle(layer);
+                        const pathBox = icon.querySelector('path')!.getBBox();
+                        const scale = iconRect.width / 36;
+                        return {
+                            text: label.textContent ?? '',
+                            width: chipRect.width,
+                            height: chipRect.height,
+                            iconBox: iconRect.width,
+                            padLeft: parseFloat(layerStyle.paddingLeft),
+                            padRight: parseFloat(layerStyle.paddingRight),
+                            gap: parseFloat(layerStyle.gap),
+                            leftInkAir: iconRect.left + pathBox.x * scale - chipRect.left,
+                            rightAir: chipRect.right - labelRect.right,
+                        };
+                    })
+                );
+
+                expect(chips.map((chip) => chip.text)).toEqual(
+                    locale === 'ru' ? ['Ответ верный', 'Ответ неверный'] : ['Correct answer', 'Wrong answer']
+                );
+                for (const chip of chips) {
+                    expect(chip.height).toBeCloseTo(viewport.chipHeight, 1);
+                    expect(chip.iconBox).toBeCloseTo(viewport.iconSize, 1);
+                    expect(chip.padLeft).toBe(11);
+                    expect(chip.padRight).toBe(11);
+                    expect(chip.gap).toBe(6);
+                    expect(chip.leftInkAir).toBeGreaterThanOrEqual(11.9);
+                    expect(chip.rightAir).toBeGreaterThanOrEqual(11.9);
+                    expect(Math.abs(chip.leftInkAir - chip.rightAir)).toBeLessThan(1);
+                    expect(chip.width).toBeLessThan(160);
+                }
+            }
+        }
+    });
+
     test('shows the visual preparation frame for Gabor and RDS only', async ({ page }) => {
         await page.clock.install();
         await page.goto('/');

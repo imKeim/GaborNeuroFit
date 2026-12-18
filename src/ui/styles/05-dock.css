@@ -118,10 +118,11 @@
     display: inline-flex;
     align-items: center;
     /* The icon + word group is centred inside the fixed-width pill, so a short
-       "Ответ верный" keeps equal air on both sides. */
+       "Ответ верный" keeps equal air on both sides. The 11 px padding leaves the
+       cross's corner arms visibly clear of the pill curve in both RU and EN. */
     justify-content: center;
-    gap: 5px;
-    padding: 0 9px;
+    gap: 6px;
+    padding: 0 11px;
     border: 1px solid transparent;
     border-radius: inherit;
     opacity: 0;
