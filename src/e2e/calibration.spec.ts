@@ -230,15 +230,17 @@ test.describe('reactive shell: binocular 3D setup and calibration', () => {
         await page.click('#accordion-header-4');
         await expect(content).toBeVisible();
 
-        // Turning 3D off inside the open group dims the panel but keeps the header:
-        // the preset is `custom`, which the reference never locks.
+        // Turning 3D off inside the open group locks the group again: the Custom
+        // preset must not leave a dimmed, dead panel open behind a live header.
         await pill(page, 'select-anaglyph', 'false').click();
         await expect(pill(page, 'select-anaglyph', 'false')).toHaveClass(/active/);
         await expect(panel).toHaveCSS('opacity', '0.4');
         await expect(strongSlider(page)).toBeDisabled();
         await expect(page.locator('#btn-fusion-test')).toBeDisabled();
-        await expect(header).toHaveCSS('opacity', '1');
-        await expect(content).toBeVisible();
+        await expect(header).toHaveCSS('opacity', '0.35');
+        await expect(header).toHaveCSS('pointer-events', 'none');
+        await expect(header).toHaveAttribute('tabindex', '-1');
+        await expect(content).toBeHidden();
     });
 
     test('closes the sheet and the L/R test while a range slider has focus', async ({ page }) => {

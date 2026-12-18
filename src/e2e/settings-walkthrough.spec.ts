@@ -623,10 +623,6 @@ test.describe('settings sheet: everyday-logic walkthrough', () => {
     });
 
     test('3D setup accordion stays disabled whenever 3D is off, not only under named templates', async ({ page }) => {
-        test.fail(
-            true,
-            'Finding 19.12.2026: with the Custom preset and anaglyph off the accordion opens while the whole panel inside is inert (opacity 0.4, 19 disabled controls).'
-        );
         await boot(page, 'gabor');
         await openSheet(page);
         await openAccordion(page, 2);
@@ -635,6 +631,7 @@ test.describe('settings sheet: everyday-logic walkthrough', () => {
 
         const header = page.locator('#accordion-header-4');
         await expect(header).toHaveCSS('pointer-events', 'none');
+        await expect(header).toHaveCSS('opacity', '0.35');
         await expect(header).toHaveAttribute('tabindex', '-1');
     });
 

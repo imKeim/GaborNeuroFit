@@ -97,15 +97,14 @@ function onBackdropClick(): void {
 }
 
 /**
- * `main:src/controller/settings.ts → updateVisibilityPanels`: a monocular preset
- * with 3D off makes the whole 3D group a dead end, so its header is dimmed,
- * unfocusable and the panel is collapsed.
+ * The 3D group is a dead end whenever the active session does not run dichoptic
+ * channels at all: Gabor with 3D off locks the whole group, no matter whether the
+ * preset is a named monocular template or a manual tree that happens to have 3D
+ * off. Synoptophore and RDS always require dichoptic channels, so they keep it.
  */
-const accordion4Disabled = computed(() => {
-  const preset = settings.value.gabor.preset
-  const monocular = preset === 'occlusion' || preset === 'blitz'
-  return !settings.value.hardware.anaglyph && monocular && mode.value !== 'synoptophore' && mode.value !== 'rds'
-})
+const accordion4Disabled = computed(
+  () => !settings.value.hardware.anaglyph && mode.value !== 'synoptophore' && mode.value !== 'rds'
+)
 
 watch(accordion4Disabled, (disabled) => {
   if (disabled && openAccordion.value === 4) openAccordion.value = null
