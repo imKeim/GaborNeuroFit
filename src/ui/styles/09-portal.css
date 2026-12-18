@@ -66,6 +66,7 @@
     color: var(--color-ink-secondary);
     line-height: 1.45;
     text-align: center;
+    margin-top: 0;
     margin-bottom: 12px;
     padding: 0 4px;
     min-height: 0;
@@ -206,6 +207,14 @@
     min-height: 0; 
     overflow-y: auto;
     overscroll-behavior: contain;
+    /*
+     * The 3 px focus ring of the first control hangs above its box, and the scroll
+     * clip line used to cut that top side (the dashboard's profile select). The
+     * negative margin moves the clip line 4 px up while the padding returns the
+     * content, so nothing inside moves and the whole ring stays visible.
+     */
+    padding-top: 4px;
+    margin-top: -4px;
     padding-left: 8px;
     padding-right: 8px;
     scroll-padding-top: 12px;

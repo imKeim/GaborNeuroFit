@@ -90,6 +90,42 @@ test.describe('accessibility: the shell is operable without sight or hearing', (
         await expectClean(page);
     });
 
+    test('keeps the focus ring of the top dashboard control inside the scroll body', async ({ page }) => {
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await page.goto('/');
+        await page.click('#btn-stats');
+        const modal = page.locator('#stats-modal');
+        await expect(modal).toBeVisible();
+        await expect(modal).toHaveCSS('opacity', '1');
+
+        let focused = false;
+        for (let press = 0; press < 80; press++) {
+            await page.keyboard.press('Tab');
+            focused = await page.evaluate(() => document.activeElement?.id === 'select-active-profile');
+            if (focused) break;
+        }
+        expect(focused, 'the profile select must be reachable with Tab').toBe(true);
+        // The select transitions its border and ring for 200 ms.
+        await page.waitForTimeout(250);
+
+        const geometry = await page.evaluate(() => {
+            const body = document.querySelector('#stats-modal .modal-scroll-body') as HTMLElement;
+            const select = document.getElementById('select-active-profile') as HTMLElement;
+            const bodyBox = body.getBoundingClientRect();
+            const selectBox = select.getBoundingClientRect();
+            const style = getComputedStyle(select);
+            return {
+                clipGap: selectBox.top - bodyBox.top,
+                focusVisible: select.matches(':focus-visible'),
+                boxShadow: style.boxShadow,
+            };
+        });
+        expect(geometry.focusVisible).toBe(true);
+        expect(geometry.boxShadow).toContain('rgb(102, 170, 255) 0px 0px 0px 3px');
+        // The ring hangs 3 px above the control; the scroll clip line must sit above it.
+        expect(geometry.clipGap).toBeGreaterThanOrEqual(3);
+    });
+
     test('announces the answer outcome in a visually hidden live region', async ({ page }) => {
         await page.clock.install();
         await page.addInitScript(() => {

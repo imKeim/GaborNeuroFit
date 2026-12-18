@@ -25,7 +25,9 @@
 #settings-modal.calibration-mode .modal-scroll-body {
     /* Kept by decision 17: the explicit clip is part of the focus-ring fix; not a cascade necessity. */
     overflow: hidden !important;
+    margin-top: 0;
     margin-bottom: 0;
+    padding-top: 0;
     padding-right: 0;
 }
 
