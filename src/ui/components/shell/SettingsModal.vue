@@ -8,6 +8,7 @@ import SettingsHardwareTab from '../settings/SettingsHardwareTab.vue'
 import SettingsRdsTab from '../settings/SettingsRdsTab.vue'
 import SettingsSynopTab from '../settings/SettingsSynopTab.vue'
 import { closeDialog, openDialog } from '../../portal'
+import { revealInView } from '../../scroll-reveal'
 import { useSettingsEditor } from '../../settings/useSettingsEditor'
 import { parseEmoji } from '../../theme/twemoji'
 
@@ -75,7 +76,18 @@ function toggleAccordion(id: number): void {
   // A header dimmed by the reference is a disabled control: the click guard lives
   // in `main` as `pointer-events: none`, so a programmatic click must be refused too.
   if (id === 4 && accordion4Disabled.value) return
-  openAccordion.value = openAccordion.value === id ? null : id
+  const wasOpen = openAccordion.value === id
+  openAccordion.value = wasOpen ? null : id
+  if (wasOpen) return
+  // Wait for Vue to lay out the expanded panel, then jump the opened header to the
+  // top of the scroll body at once — no smooth animation and no 220 ms delay.
+  const header = root.value?.querySelector<HTMLElement>(`#accordion-header-${id}`)
+  const body = header?.closest<HTMLElement>('.modal-scroll-body')
+  if (!header || !body) return
+  void nextTick(() => {
+    if (!props.open || openAccordion.value !== id) return
+    revealInView(body, header)
+  })
 }
 
 /**
