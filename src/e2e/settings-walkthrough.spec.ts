@@ -636,10 +636,6 @@ test.describe('settings sheet: everyday-logic walkthrough', () => {
     });
 
     test('visiting the Stereogram tab does not silently enable 3D in the Custom Gabor preset', async ({ page }) => {
-        test.fail(
-            true,
-            'Finding 19.12.2026: RDS pins anaglyph=true in the saved tree; returning to a Custom Gabor preset keeps it on, changing the Gabor stimulus.'
-        );
         await boot(page, 'gabor');
         await openSheet(page);
         await openAccordion(page, 2);

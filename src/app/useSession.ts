@@ -144,6 +144,9 @@ function createFacade(): SessionFacade {
     const loadedSettings = settingsRepository.load();
     const mode = ref<AppMode>(readInitialMode(loadedSettings));
     const settings = ref<SettingsV2>(restorePresetForMode(loadedSettings, mode.value));
+    /** The Custom Gabor preset's own 3D choice, kept while another mode forces 3D. */
+    let customGaborAnaglyph: boolean | null =
+        loadedSettings.gabor.preset === 'custom' ? loadedSettings.hardware.anaglyph : null;
 
     const audio = createAudioAdapter(() => settings.value);
     const repository = createRepositoryAdapter();
@@ -572,6 +575,15 @@ function createFacade(): SessionFacade {
         }
 
         const wasMidTrial = activePhase.value !== 'idle' && activePhase.value !== 'completed';
+        const enteringGabor = mode.value !== 'gabor' && next === 'gabor';
+
+        if (mode.value === 'gabor' && next !== 'gabor') {
+            // RDS pins 3D in the saved tree; remember the user's own choice for a
+            // Custom Gabor preset so merely visiting another mode cannot flip it.
+            customGaborAnaglyph = settings.value.gabor.preset === 'custom' ? settings.value.hardware.anaglyph : null;
+        }
+        const preferredGaborAnaglyph =
+            enteringGabor && customGaborAnaglyph !== null ? customGaborAnaglyph : settings.value.hardware.anaglyph;
 
         if (fusionTest.value) {
             fusionTest.value = false;
@@ -585,23 +597,36 @@ function createFacade(): SessionFacade {
 
         drivers.dispose();
         arenaRenderer.stopLoop();
+        // Swap the reactive mode before the settings write: `updateSettings` pins
+        // RDS's 3D only while RDS is the active mode, and the returning Gabor write
+        // must be free to restore the Custom preset's own anaglyph value.
+        mode.value = next;
 
         // Mid-transition the selected frame still belongs to the outgoing mode, so the
         // write must not paint; the swap below ends in `renderIdle()` for the new mode.
-        if (settings.value.system.mode !== next || (next === 'rds' && !settings.value.hardware.anaglyph)) {
+        const targetHardware =
+            next === 'rds'
+                ? { ...settings.value.hardware, anaglyph: true }
+                : enteringGabor
+                  ? { ...settings.value.hardware, anaglyph: preferredGaborAnaglyph }
+                  : settings.value.hardware;
+        if (
+            settings.value.system.mode !== next ||
+            (next === 'rds' && !settings.value.hardware.anaglyph) ||
+            (enteringGabor && settings.value.hardware.anaglyph !== preferredGaborAnaglyph)
+        ) {
             updateSettings(
                 {
                     ...settings.value,
                     system: { ...settings.value.system, mode: next },
-                    hardware: next === 'rds' ? { ...settings.value.hardware, anaglyph: true } : settings.value.hardware,
+                    hardware: targetHardware,
                 },
                 { repaint: false }
             );
         }
 
-        mode.value = next;
-        // After the swap, not before: `updateSettings` pins `anaglyph` while RDS is
-        // still the active mode, which would undo the template's `anaglyph=false`.
+        // After the swap: `updateSettings` pins `anaglyph` while RDS is still the
+        // active mode, which would undo the template's `anaglyph=false`.
         if (next === 'gabor') reapplyActivePreset(false);
 
         mechanics.resetSessionState();
