@@ -260,6 +260,19 @@ export function createArenaRenderer(deps: ArenaDeps): ArenaRenderer {
         gaborState.offsetY.value = stimulus.offsetY;
     }
 
+    /**
+     * A persistent Gabor patch (static, 10 Hz flicker or dynamic crowding) stays
+     * painted through the answer, the 300 ms feedback, the 900 ms auto-advance and
+     * the next cueing until the next stimulus replaces it or the block closes.
+     * The loop owns every frame while that patch is on the arena; stopping it in
+     * feedback/advancing/cueing froze a still-visible patch mid-cycle.
+     */
+    function gaborLoopVisible(): boolean {
+        const phase = gaborState.phase.value;
+        if (phase === 'idle' || phase === 'completed') return false;
+        return isStatic() || phase === 'exposing';
+    }
+
     function drawGaborFrame(centralContrast: number, phaseOffset: number): void {
         renderPort().gabor({
             angleDeg: gaborState.angleDeg.value,
@@ -292,7 +305,7 @@ export function createArenaRenderer(deps: ArenaDeps): ArenaRenderer {
             const central = gabor.flicker ? gaborState.contrast.value * Math.sin(elapsed * FLICKER_FREQUENCY) : gaborState.contrast.value;
             drawGaborFrame(central, flankerPhase);
 
-            const visible = gaborState.phase.value === 'exposing' || (gaborState.phase.value === 'awaiting' && isStatic());
+            const visible = gaborLoopVisible();
             if (visible && !paused.value) frameHandle = requestAnimationFrame(tick);
         };
         frameHandle = requestAnimationFrame(tick);
@@ -462,7 +475,7 @@ export function createArenaRenderer(deps: ArenaDeps): ArenaRenderer {
             return;
         }
         if (mode.value === 'gabor') {
-            if (gaborState.phase.value === 'exposing' || (gaborState.phase.value === 'awaiting' && isStatic())) startGaborLoop();
+            if (gaborLoopVisible()) startGaborLoop();
             return;
         }
         if (synop.phase.value === 'aligning' || synop.phase.value === 'pulling') startSynopLoop();

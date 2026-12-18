@@ -89,7 +89,13 @@ describe('arena frame after a resize', () => {
         expect(selectArenaFrame(input({ phase: 'awaiting', gaborStatic: true, gaborAnimated: true }))).toBe('live');
         // Dynamic crowding animates the flanks only: the loop is alive during the flash.
         expect(selectArenaFrame(input({ phase: 'exposing', gaborStatic: false, gaborAnimated: true }))).toBe('live');
-        // Outside the ticking phases the patch is static again.
-        expect(selectArenaFrame(input({ phase: 'feedback', gaborStatic: true, gaborAnimated: true }))).toBe('gabor');
+        // A persistent patch stays on the arena after the answer and through the
+        // next cueing: its loop keeps ticking there instead of freezing mid-cycle.
+        for (const phase of ['feedback', 'advancing', 'cueing'] as const) {
+            expect(selectArenaFrame(input({ phase, gaborStatic: true, gaborAnimated: true }))).toBe('live');
+        }
+        // A timed flash that already cleared the arena owns no loop there.
+        expect(selectArenaFrame(input({ phase: 'feedback', gaborStatic: false, gaborAnimated: true }))).toBe('idle');
+        expect(selectArenaFrame(input({ phase: 'advancing', gaborStatic: false, gaborAnimated: true }))).toBe('idle');
     });
 });

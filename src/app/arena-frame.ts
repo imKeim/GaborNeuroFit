@@ -60,14 +60,15 @@ function gaborPatchOnArena(input: ArenaFrameInput): boolean {
  * A running loop repaints itself; a repaint here would only double-draw. Only the
  * phases the loop actually keeps ticking are delegated: the synoptophore flicker
  * while aligning or pulling, the RDS noise/drift loop while awaiting, and the
- * Gabor loop while exposing (or while a static patch is up, where it keeps
- * flickering).
+ * Gabor loop while exposing or while a persistent patch is up (it keeps flickering
+ * through feedback, auto-advance and the next cueing until replaced or closed).
  */
 function loopOwnsFrame(input: ArenaFrameInput): boolean {
     if (input.mode === 'synoptophore') return input.synopFlicker && (input.phase === 'aligning' || input.phase === 'pulling');
     if (input.mode === 'rds') return input.phase === 'awaiting';
     if (!input.gaborAnimated) return false;
-    return input.phase === 'exposing' || (input.gaborStatic && input.phase === 'awaiting');
+    if (input.gaborStatic) return input.phase !== 'idle' && input.phase !== 'completed';
+    return input.phase === 'exposing';
 }
 
 export function selectArenaFrame(input: ArenaFrameInput): ArenaFrame {
