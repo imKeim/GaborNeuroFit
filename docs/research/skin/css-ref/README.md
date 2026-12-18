@@ -78,3 +78,9 @@ node scripts/audit/skin/capture.mjs --url http://127.0.0.1:5199/ --out C:\Temp\c
 показало изменения только у `color`, `background-color`, `border-*-color` и
 `text-decoration-color` (унаследованный `currentColor`). Геометрия, типографика,
 тени и прочие свойства не сдвинулись.
+
+18.12.2026 (кольцо фокуса у Default Patient, `44a7cbb`): пересняты все 16
+`*.styles.json` — у `.modal-scroll-body` изменились только `height`, `margin-top`
+и `padding-top` (+4 px к высоте и клипу сверху); контент модалок не сдвинулся.
+После `76668b0` (удаление всех `!important`) эталон не переснимался: `audit:styles`
+зелёный без расхождений.

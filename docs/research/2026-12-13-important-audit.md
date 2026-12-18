@@ -135,6 +135,19 @@ leave the baseline untouched.
   on the `ba5299c` stand: preset `rgba(43,53,74,.15)`, accordion `rgba(26,35,58,.3)`
   — the hover values.
 
+## Обновление 18.12.2026: курс на ноль
+
+Решение 13.12.2026 оставить 13 `!important` отменено владельцем: `!important` объявлен
+блокером («грязная вёрстка»). В `76668b0` удалены все оставшиеся 13, счёт в
+`src/ui/styles` — **0**; новый тест `src/__tests__/styles-no-important.test.ts` роняет
+`npm test` при любом появлении `!important` в CSS-модулях. Способы замены и проверки
+описаны в `docs/decisions/ADR-0010-no-important-css.md`: hover-правила перенесены в
+конец `14-tabs.css`, крест паузы получил `[data-cross-state]`, фокус — `:not(:disabled)`
+и `outline: none` без важности, калибровочный `overflow: hidden` уже выигрывал
+id-селектором, padding списка истории — специфичностью, ширина групп пилюль — кастомным
+свойством `--pill-group-max`, `no-transition` — id-селекторами. `audit:styles` 16/16 без
+пересъёмки эталона: вычисленные стили не сдвинулись. Keep-list ниже — история операции 2.
+
 ## Keep list (final)
 
 Every survivor carries a one-line reason next to it in the source.
