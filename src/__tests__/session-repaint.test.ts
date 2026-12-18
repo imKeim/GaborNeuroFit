@@ -149,19 +149,20 @@ describe('session facade: the arena follows a settings write', () => {
         expect(card[0].fillStyle).toBe('rgb(200, 127, 127)');
     });
 
-    it('does not repaint the outgoing frame in the middle of a mode swap', async () => {
+    it('clears the outgoing Gabor canvas when entering RDS and paints only the new idle once', async () => {
         const { session, gabor } = await boot();
         expect(session.mode.value).toBe('gabor');
 
         gabor.log.length = 0;
         session.setMode('rds');
-        // The write inside `setMode` still runs against the Gabor phase: painting it
-        // here would flash the mode the user is leaving.
-        expect(paints(gabor.log)).toEqual([]);
+        // The settings write inside `setMode` does not repaint the outgoing frame;
+        // the resting RDS frame also clears the WebGL canvas beneath it, so no old
+        // Gabor patch can survive under the stereogram overlay.
+        expect(paints(gabor.log)).toEqual(['clearRect', 'fillRect']);
 
         gabor.log.length = 0;
         session.setMode('gabor');
-        // …and the new mode does get its frame, exactly once (idle, not twice).
+        // …and the returning Gabor mode gets its idle frame exactly once.
         expect(paints(gabor.log)).toEqual(['clearRect', 'fillRect']);
     });
 });

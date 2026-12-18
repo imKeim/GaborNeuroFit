@@ -214,6 +214,49 @@ describe('session liveness: an interruption never freezes the block', () => {
         expect(phase(session)).toBe('cueing');
     });
 
+    it('restarts a fresh trial in the new mode after a mid-game mode switch', async () => {
+        const session = await boot();
+        session.primary();
+        settle(session);
+        expect(phase(session)).toBe('awaiting');
+
+        session.openOverlay('settings');
+        expect(gate(session)).toBe('paused');
+        session.setMode('rds');
+        // The open sheet shows only the new mode's idle frame; the old patch is gone.
+        expect(phase(session)).toBe('idle');
+        expect(total(session)).toBe(0);
+
+        session.closeOverlay();
+        expect(gate(session)).toBe('running');
+        expect(session.snapshot.value.mode).toBe('rds');
+        // Closing the sheet starts the first stereogram trial without another click.
+        expect(phase(session)).toBe('cueing');
+        settle(session);
+        expect(phase(session)).toBe('awaiting');
+    });
+
+    it('restarts a fresh trial after a mid-game Gabor protocol switch', async () => {
+        const session = await boot({ gabor: { preset: 'occlusion', autoAdvance: false } });
+        session.primary();
+        settle(session);
+        expect(phase(session)).toBe('awaiting');
+
+        session.openOverlay('settings');
+        session.updateSettings({
+            ...session.settings.value,
+            gabor: { ...session.settings.value.gabor, preset: 'flicker', static: true, flicker: true, fusionLock: true },
+        });
+        expect(phase(session)).toBe('idle');
+        expect(gate(session)).toBe('paused');
+
+        session.closeOverlay();
+        expect(gate(session)).toBe('running');
+        expect(phase(session)).toBe('cueing');
+        settle(session);
+        expect(phase(session)).toBe('awaiting');
+    });
+
     it('leaves the shell running after the calibration test closes with OK', async () => {
         const session = await boot();
         session.openOverlay('settings');

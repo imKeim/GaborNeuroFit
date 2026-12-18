@@ -159,6 +159,8 @@ function createFacade(): SessionFacade {
     const fusionTest = ref(false);
     let wasPausedBeforeFusion = false;
     let wasPausedBeforeOverlay = false;
+    /** A mode/protocol/stage change mid-game starts a fresh trial when the sheet closes. */
+    let restartAfterOverlay = false;
     const milestone = ref<'none' | 'mastered' | 'limit'>('none');
 
     // --- Legacy dialogs ---
@@ -461,10 +463,14 @@ function createFacade(): SessionFacade {
 
         // `main:Store.updateState` rotates the id when `presetMode` really changes:
         // a new therapy protocol is a new block, never a continuation of the old one.
-        if (enforced.gabor.preset !== settings.value.gabor.preset) rotateSessionId();
+        const presetChanged = enforced.gabor.preset !== settings.value.gabor.preset;
+        if (presetChanged) rotateSessionId();
 
         const previousStartLevel = settings.value.gabor.startLevel;
         const previousStartDisparity = settings.value.rds.startDisparity;
+        const startLevelChanged = enforced.gabor.startLevel !== previousStartLevel;
+        const startDisparityChanged = enforced.rds.startDisparity !== previousStartDisparity;
+        const wasMidTrial = activePhase.value !== 'idle' && activePhase.value !== 'completed';
 
         settings.value = enforced;
         settingsRepository.save(enforced);
@@ -473,15 +479,32 @@ function createFacade(): SessionFacade {
         // `currentLevel` changed at once, and a new starting disparity set both
         // `rdsDisparity` and the derived RDS level. The live refs live here, so the
         // settings write has to carry the new start values into the block.
-        if (enforced.gabor.startLevel !== previousStartLevel) {
+        if (startLevelChanged) {
             gaborLevel.value = enforced.gabor.startLevel;
         }
-        if (enforced.rds.startDisparity !== previousStartDisparity) {
+        if (startDisparityChanged) {
             rdsDisparity.value = enforced.rds.startDisparity;
             rdsLevel.value = levelFromDisparity(enforced.rds.startDisparity);
         }
 
         mechanics.syncTimerWithSettings(enforced);
+
+        // A stimulus-affecting switch mid-trial drops the old patch at once: the
+        // cross/stage/protocol must never look new while the old Gabor patch stays.
+        // Counters/history stay (a starting-stage change preserves the block); the
+        // new trial starts immediately, or right after the settings sheet closes.
+        const restartTrial =
+            options.repaint !== false &&
+            wasMidTrial &&
+            ((mode.value === 'gabor' && (presetChanged || startLevelChanged)) ||
+                (mode.value === 'rds' && startDisparityChanged));
+        if (restartTrial) {
+            if (ui.overlay !== null && !wasPausedBeforeOverlay) restartAfterOverlay = true;
+            mechanics.abortTrial();
+            if (ui.overlay === null) mechanics.primary();
+            return;
+        }
+
         if (options.repaint !== false) arenaRenderer.repaintArenaFrame();
     }
 
@@ -548,6 +571,8 @@ function createFacade(): SessionFacade {
             return;
         }
 
+        const wasMidTrial = activePhase.value !== 'idle' && activePhase.value !== 'completed';
+
         if (fusionTest.value) {
             fusionTest.value = false;
             wasPausedBeforeFusion = false;
@@ -586,6 +611,11 @@ function createFacade(): SessionFacade {
             drivers.pause();
         }
         arenaRenderer.renderIdle();
+
+        // Switching mode mid-game resets the block and, once the settings sheet closes,
+        // starts the new mode's first trial right away instead of leaving a stale
+        // patch or an idle field under a changed cross.
+        if (wasMidTrial && ui.overlay !== null && !wasPausedBeforeOverlay) restartAfterOverlay = true;
     }
 
     function openOverlay(name: 'settings' | 'stats' | 'info'): void {
@@ -604,6 +634,8 @@ function createFacade(): SessionFacade {
     function closeOverlay(): void {
         const wasOpen = ui.overlay !== null;
         const wasFusion = fusionTest.value;
+        const shouldRestart = restartAfterOverlay;
+        restartAfterOverlay = false;
         if (wasFusion) toggleFusionTest();
         ui.close();
         if (wasOpen && !wasFusion) audio.play('uiClick');
@@ -613,6 +645,9 @@ function createFacade(): SessionFacade {
             // Opening the sheet stopped the arena loop; resuming the machine does not
             // restart it, so the frame would stay frozen under a running-trial label.
             arenaRenderer.resumeLoop();
+            if (shouldRestart && gate.value === 'running' && activePhase.value === 'idle') {
+                mechanics.primary();
+            }
         }
         wasPausedBeforeOverlay = false;
     }

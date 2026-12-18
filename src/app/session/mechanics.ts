@@ -109,6 +109,8 @@ export interface SessionMechanics {
     toggleTimer(): void;
     resetTimer(): void;
     resetSessionState(): void;
+    /** Aborts the live trial/patch without touching counters; runtime returns to idle. */
+    abortTrial(): void;
     resetSessionProgress(): void;
     evaluateGaborMilestone(): void;
     evaluateRdsMilestone(): void;
@@ -239,6 +241,18 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
         // dispatch swallowed. Callers that must keep a pause re-apply it themselves.
         deps.driver()?.resume();
         deps.resetSessionId();
+    }
+
+    /**
+     * Drops the current trial and clears its patch/feedback without zeroing the block's
+     * counters. Used when a mid-game settings change re-rolls the stimulus (stage,
+     * starting disparity or Gabor protocol): the old patch must never survive with a
+     * different cross or protocol, and the next trial is built from the new settings.
+     */
+    function abortTrial(): void {
+        deps.driver()?.abort();
+        hints.resetHintState();
+        arena.renderIdle();
     }
 
     /**
@@ -515,6 +529,7 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
         toggleTimer: timer.toggle,
         resetTimer: timer.reset,
         resetSessionState,
+        abortTrial,
         resetSessionProgress,
         evaluateGaborMilestone,
         evaluateRdsMilestone,

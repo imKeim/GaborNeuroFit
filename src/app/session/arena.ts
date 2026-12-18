@@ -148,6 +148,10 @@ export function createArenaRenderer(deps: ArenaDeps): ArenaRenderer {
     function renderIdle(): void {
         stopLoop();
         if (mode.value === 'rds') {
+            // The resting RDS frame lives on the transparent overlay. Clear the WebGL
+            // canvas underneath too so a Gabor patch from the outgoing mode can never
+            // survive hidden behind the dots (or leak when the overlay is cleared).
+            renderPort().idle('rds', false);
             renderPort().rds({
                 disparity: 0,
                 dotSize: settings.value.rds.dotSize,
