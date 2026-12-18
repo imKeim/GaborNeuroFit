@@ -5,6 +5,7 @@ import { useSession } from '../../../app/useSession'
 import { SESSION_CAPABILITIES } from '../../../core/session/session-gate'
 import { createSwipeTracker } from '../../gestures/swipe'
 import { createEdgeHold, resolveEdgeNudge } from '../../gestures/edge-nudge'
+import { startHeld } from '../../halo-hold'
 
 const session = useSession()
 const { snapshot, hud, settings, fusionTestActive, feedback, containerLevel } = session
@@ -14,6 +15,7 @@ const gaborCanvas = ref<HTMLCanvasElement | null>(null)
 const overlayCanvas = ref<HTMLCanvasElement | null>(null)
 const containerEl = ref<HTMLElement | null>(null)
 const dragging = ref(false)
+const pressing = ref(false)
 const didDrag = ref(false)
 let dragOriginX = 0
 let dragOriginY = 0
@@ -75,6 +77,17 @@ const synopState = computed(() => {
   if (current.mode !== 'synoptophore') return 'idle'
   return current.phase === 'aligning' ? 'align' : current.phase
 })
+
+/** Gabor and RDS have a 180 ms pre-stimulus cue; the synoptophore's cue charge is a pull tick. */
+const cueing = computed(() => {
+  const current = snapshot.value
+  if (current.gate !== 'running') return false
+  if (current.mode !== 'gabor' && current.mode !== 'rds') return false
+  return current.phase === 'cueing'
+})
+
+/** The rotating halo follows the pre-stimulus cue and both press-and-hold surfaces. */
+const haloActive = computed(() => cueing.value || pressing.value || startHeld.value)
 
 const canDrag = computed(() => {
   const caps = SESSION_CAPABILITIES[snapshot.value.gate]
@@ -144,6 +157,7 @@ function onResize(): void {
 let arenaObserver: ResizeObserver | null = null
 
 function onPointerDown(event: PointerEvent): void {
+  if (event.isPrimary) pressing.value = true
   if (fusionTestActive.value) {
     fusionDragging = true
     fusionLastY = event.clientY
@@ -197,6 +211,7 @@ function endPointer(): void {
 }
 
 function onPointerUp(event: PointerEvent): void {
+  if (event.isPrimary) pressing.value = false
   if (swipeArmed.value) {
     const direction = swipeTracker.end(event.pointerId, event.clientX, event.clientY, pointerTime())
     if (direction !== null) {
@@ -209,8 +224,13 @@ function onPointerUp(event: PointerEvent): void {
 }
 
 function onPointerCancel(event: PointerEvent): void {
+  if (event.isPrimary) pressing.value = false
   swipeTracker.cancel(event.pointerId)
   endPointer()
+}
+
+function releaseArenaPress(): void {
+  pressing.value = false
 }
 
 function onArenaClick(): void {
@@ -230,6 +250,9 @@ function onArenaClick(): void {
 onMounted(() => {
   attach()
   window.addEventListener('resize', onResize)
+  window.addEventListener('pointerup', releaseArenaPress)
+  window.addEventListener('pointercancel', releaseArenaPress)
+  window.addEventListener('blur', releaseArenaPress)
   /**
    * The canvas buffer must follow the field's real box, and the box is now sized by
    * the workspace it sits in (container-query units), so its own size can settle a
@@ -246,6 +269,10 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', onResize)
+  window.removeEventListener('pointerup', releaseArenaPress)
+  window.removeEventListener('pointercancel', releaseArenaPress)
+  window.removeEventListener('blur', releaseArenaPress)
+  releaseArenaPress()
   edgeHold.stop()
   arenaObserver?.disconnect()
   arenaObserver = null
@@ -255,7 +282,7 @@ onBeforeUnmount(() => {
 
 <template>
   <!-- Section: Clinical Foveation Workspace -->
-  <main id="workspace" role="main" aria-label="Visual Stimulation Arena">
+  <main id="workspace" role="main" aria-label="Visual Stimulation Arena" :class="{ 'halo-active': haloActive }">
     <div
       id="container"
       ref="containerEl"
@@ -274,6 +301,7 @@ onBeforeUnmount(() => {
         'success-pulse': feedback === 'success',
         'error-shake': feedback === 'error',
         'calibration-active': fusionTestActive,
+        cueing,
       }"
       @click="onArenaClick"
       @pointerdown="onPointerDown"
@@ -292,8 +320,13 @@ onBeforeUnmount(() => {
       <div id="pause-watermark" :class="{ active: snapshot.gate === 'paused' && !fusionTestActive }" data-i18n="pauseWatermark" aria-hidden="true">{{ t('pauseWatermark') }}</div>
 
       <div id="cross" class="cross-dimmed" aria-hidden="true">
-        <div class="cross-line-h"></div>
-        <div class="cross-line-v"></div>
+        <!-- One vector glyph: the pale outline is a single stroke under the whole
+             plus, so the dark core can never be cut by a sibling's outline, and
+             the fixed 2.4 px core stays crisp at every stage and browser zoom. -->
+        <svg class="cross-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path class="cross-glyph__halo" d="M12 4.8V19.2M4.8 12H19.2" vector-effect="non-scaling-stroke" />
+          <path class="cross-glyph__core" d="M12 4.8V19.2M4.8 12H19.2" vector-effect="non-scaling-stroke" />
+        </svg>
       </div>
     </div>
   </main>

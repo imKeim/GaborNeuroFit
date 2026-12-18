@@ -279,6 +279,7 @@ describe('session liveness: completion is never a trap', () => {
 
     it('resets a block the fatigue timer closed mid-trial and starts the next trial', async () => {
         const session = await boot({ gabor: { timerLimitMinutes: 1 } });
+        session.toggleTimer();
         session.primary();
         settle(session);
         expect(phase(session)).toBe('awaiting');
@@ -304,6 +305,7 @@ describe('session liveness: completion is never a trap', () => {
      */
     it('keeps the block runnable when the dashboard resets after a timer close', async () => {
         const session = await boot({ gabor: { timerLimitMinutes: 1 } });
+        session.toggleTimer();
         session.primary();
         settle(session);
         vi.advanceTimersByTime(60_000);

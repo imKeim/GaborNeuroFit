@@ -302,6 +302,28 @@ describe('hint presenter', () => {
             expect(hints.feedback.value).toBe('none');
             expect(clock.pendingCount).toBe(0);
         });
+
+        it('keeps the last visible outcome after the pulse and clears it on reset', () => {
+            const { clock, hints } = createPresenter();
+
+            expect(hints.lastOutcome.value).toBe('none');
+            hints.pulseFeedback('success');
+            expect(hints.lastOutcome.value).toBe('success');
+
+            clock.advance(360);
+            expect(hints.feedback.value).toBe('none');
+            expect(hints.lastOutcome.value).toBe('success');
+
+            hints.pulseFeedback('error');
+            expect(hints.lastOutcome.value).toBe('error');
+
+            hints.resetHintState();
+            expect(hints.lastOutcome.value).toBe('none');
+
+            // A pending pulse timer may only clear `feedback`, never revive the old outcome.
+            clock.advance(360);
+            expect(hints.lastOutcome.value).toBe('none');
+        });
     });
 
     describe('reset', () => {

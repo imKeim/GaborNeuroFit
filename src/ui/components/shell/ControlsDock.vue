@@ -1,14 +1,60 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ModeStatusBar from './ModeStatusBar.vue'
 import { useSession } from '../../../app/useSession'
+import { startHeld } from '../../halo-hold'
 
 const session = useSession()
 const { snapshot, hud } = session
 const { t } = useI18n()
 
 const isSynop = computed(() => snapshot.value.mode === 'synoptophore')
+
+/** Soft rainbow fingertip reply on the answer button; it fades before the next stimulus. */
+const answerGlow = ref<'left' | 'right' | null>(null)
+let answerGlowTimer = 0
+
+function onAnswer(direction: 'left' | 'right'): void {
+  answerGlow.value = direction
+  if (answerGlowTimer !== 0) window.clearTimeout(answerGlowTimer)
+  answerGlowTimer = window.setTimeout(() => {
+    answerGlow.value = null
+    answerGlowTimer = 0
+  }, 240)
+  session.answer(direction)
+}
+
+/** The Start press lights the Arena halo while held; the click still runs on release. */
+function releaseStartHold(): void {
+  startHeld.value = false
+}
+
+function onStartPointerDown(event: PointerEvent): void {
+  if (!event.isPrimary || hud.value.primary.disabled) return
+  startHeld.value = true
+}
+
+watch(
+  () => hud.value.primary.disabled,
+  (disabled) => {
+    if (disabled) releaseStartHold()
+  }
+)
+
+onMounted(() => {
+  window.addEventListener('pointerup', releaseStartHold)
+  window.addEventListener('pointercancel', releaseStartHold)
+  window.addEventListener('blur', releaseStartHold)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('pointerup', releaseStartHold)
+  window.removeEventListener('pointercancel', releaseStartHold)
+  window.removeEventListener('blur', releaseStartHold)
+  if (answerGlowTimer !== 0) window.clearTimeout(answerGlowTimer)
+  releaseStartHold()
+})
 
 /**
  * Legacy enablement of the side buttons (`main:src/ui/view-controller.ts`): the
@@ -43,6 +89,7 @@ const startClasses = computed(() => ({
       data-hint="hintBtnStart"
       :class="startClasses"
       :disabled="hud.primary.disabled"
+      @pointerdown="onStartPointerDown"
       @click="session.primary()"
     >{{ t(hud.primary.labelKey) }}</button>
 
@@ -51,12 +98,13 @@ const startClasses = computed(() => ({
       <button
         type="button"
         class="action-btn"
+        :class="{ 'answer-glow': answerGlow === 'left' }"
         id="btn-left"
         data-hint="hintBtnLeft"
         :aria-label="t('leftBtn')"
         :style="{ display: isSynop ? 'none' : 'flex' }"
         :disabled="sideDisabled"
-        @click="session.answer('left')"
+        @click="onAnswer('left')"
       >
         <span>◀</span>
         <div class="btn-label" data-i18n="leftBtn">{{ t('leftBtn') }}</div>
@@ -77,12 +125,13 @@ const startClasses = computed(() => ({
       <button
         type="button"
         class="action-btn"
+        :class="{ 'answer-glow': answerGlow === 'right' }"
         id="btn-right"
         data-hint="hintBtnRight"
         :aria-label="t('rightBtn')"
         :style="{ display: isSynop ? 'none' : 'flex' }"
         :disabled="sideDisabled"
-        @click="session.answer('right')"
+        @click="onAnswer('right')"
       >
         <span>▶</span>
         <div class="btn-label" data-i18n="rightBtn">{{ t('rightBtn') }}</div>

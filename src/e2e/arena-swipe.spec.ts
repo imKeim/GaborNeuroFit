@@ -54,7 +54,7 @@ test.describe('arena swipe answers', () => {
 
         // Exactly one attempt: a swipe that also fell through to `primary()` would have
         // re-exposed the stimulus, and a double answer would have counted twice.
-        await expect(score(page)).toHaveText(/Total: 1$/);
+        await expect(score(page)).toHaveText(/Total: 1\b/);
     });
 
     test('a rightward flick answers as well', async ({ page }) => {
@@ -63,7 +63,7 @@ test.describe('arena swipe answers', () => {
 
         await flick(page, 0.25, 0.75);
 
-        await expect(score(page)).toHaveText(/Total: 1$/);
+        await expect(score(page)).toHaveText(/Total: 1\b/);
     });
 
     test('a slow drag is not an answer', async ({ page }) => {
@@ -152,6 +152,6 @@ test.describe('arena swipe on a touch screen', () => {
         }
         await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 
-        await expect(page.locator('#score-text')).toHaveText(/Total: 1$/);
+        await expect(page.locator('#score-text')).toHaveText(/Total: 1\b/);
     });
 });

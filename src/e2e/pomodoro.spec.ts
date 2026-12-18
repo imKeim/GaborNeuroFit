@@ -45,6 +45,8 @@ test.describe('Pomodoro timer close', () => {
         await expect(container(page)).toHaveAttribute('data-app-mode', 'synoptophore');
         await expect(start(page)).toHaveText(/Start Alignment/);
 
+        // The timer is controlled explicitly from the top-bar capsule: start it first.
+        await page.click('#btn-timer-toggle');
         await start(page).click({ force: true });
         await expect(start(page)).toHaveText(/Lock Fusion/, { timeout: 3000 });
 
@@ -86,5 +88,75 @@ test.describe('Pomodoro timer close', () => {
         await page.click('#btn-start', { force: true });
         await expect(start(page)).toHaveText(/Lock Fusion/, { timeout: 3000 });
         await expect(container(page)).toHaveAttribute('data-session-completed', 'false');
+    });
+
+    test('shows timer control captions in the status hint line instead of native tooltips', async ({ page }) => {
+        await page.addInitScript(() => {
+            localStorage.setItem(
+                'gnf.settings.v2',
+                JSON.stringify({ version: 2, system: { lang: 'en' }, gabor: { timerLimitMinutes: 2 } }),
+            );
+        });
+        await page.goto('/');
+
+        const toggle = page.locator('#btn-timer-toggle');
+        const reset = page.locator('#btn-timer-reset');
+        const hint = page.locator('#status-hint');
+        const bar = page.locator('#mode-status-bar');
+
+        expect(await toggle.getAttribute('title')).toBeNull();
+        expect(await reset.getAttribute('title')).toBeNull();
+
+        await toggle.hover();
+        await expect(bar).toHaveClass(/hint-mode/);
+        await expect(hint).toHaveText('Start timer');
+
+        await reset.hover();
+        await expect(hint).toHaveText('Reset timer');
+
+        await page.mouse.move(2, 2);
+        await expect(bar).not.toHaveClass(/hint-mode/);
+
+        await toggle.focus();
+        await expect(hint).toHaveText('Start timer');
+    });
+
+    test('the top-bar timer capsule starts, pauses and resets from its round controls', async ({ page }) => {
+        await page.clock.install();
+        await page.addInitScript(() => {
+            localStorage.setItem(
+                'gnf.settings.v2',
+                JSON.stringify({ version: 2, system: { lang: 'en' }, gabor: { timerLimitMinutes: 2 } }),
+            );
+        });
+        await page.goto('/');
+        await page.clock.runFor(200);
+
+        const capsule = page.locator('#timer-capsule');
+        const toggle = page.locator('#btn-timer-toggle');
+        const reset = page.locator('#btn-timer-reset');
+        await expect(capsule).toContainText('02:00');
+        await expect(capsule).not.toHaveClass(/timer-capsule--active/);
+        await expect(toggle).toHaveAttribute('aria-label', 'Start timer');
+
+        await toggle.click();
+        await expect(capsule).toHaveClass(/timer-capsule--active/);
+        await expect(toggle).toHaveAttribute('aria-label', 'Pause timer');
+        await page.clock.runFor(3000);
+        await expect(capsule).toContainText('01:57');
+
+        await toggle.click();
+        await expect(capsule).not.toHaveClass(/timer-capsule--active/);
+        await expect(toggle).toHaveAttribute('aria-label', 'Resume timer');
+        await page.clock.runFor(5000);
+        await expect(capsule).toContainText('01:57');
+
+        await toggle.click();
+        await page.clock.runFor(1000);
+        await expect(capsule).toContainText('01:56');
+        await reset.click();
+        await expect(capsule).toContainText('02:00');
+        await expect(capsule).not.toHaveClass(/timer-capsule--active/);
+        await expect(toggle).toHaveAttribute('aria-label', 'Start timer');
     });
 });

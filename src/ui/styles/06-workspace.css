@@ -2,6 +2,7 @@
    Block: Clinical Workspace (Foveal Arena)
    ========================================================================== */
 #workspace {
+    position: relative;
     flex: 1 1 0%;
     width: 100%;
     display: flex;
@@ -89,6 +90,66 @@
                 0 0 0 2px var(--color-white-a25),
                 0 0 24px var(--color-accent-a25);
     transition: box-shadow 0.1s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+/*
+ * @a11y Rotating rainbow halo for the pre-stimulus cue and press-and-hold,
+ * tinted by the blue accent so it stays in palette. It sits outside the arena,
+ * leaving the grey field and its calibrated stimulus untouched; the synoptophore
+ * pull ticks never take the cue class, but a held press still lights the ring.
+ */
+@property --arena-halo-turn {
+    syntax: '<angle>';
+    inherits: false;
+    initial-value: 0deg;
+}
+
+@supports (width: 1cqw) {
+    #workspace::before {
+        content: '';
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: calc(min(420px, 100cqw - 8px, 100cqh - 8px) + 12px);
+        aspect-ratio: 1 / 1;
+        transform: translate(-50%, -50%);
+        box-sizing: border-box;
+        padding: 4px;
+        border-radius: calc(var(--radius-premium) + 6px);
+        background:
+            linear-gradient(rgba(59, 144, 255, 0.48), rgba(59, 144, 255, 0.48)),
+            conic-gradient(from var(--arena-halo-turn),
+                #ff2e55, #ff8c14, #ffe234, #2eff85,
+                #1fd4ff, #2f66ff, #8a4bff, #ff2fd0, #ff2e55);
+        -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+        -webkit-mask-composite: xor;
+        mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+        mask-composite: exclude;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.22s ease;
+        animation: arenaHaloTurn 3.8s linear infinite;
+    }
+}
+
+@keyframes arenaHaloTurn {
+    to { --arena-halo-turn: 360deg; }
+}
+
+#workspace.halo-active::before {
+    opacity: 0.78;
+    transition: opacity 0.06s ease-out;
+}
+
+#workspace.halo-active #container {
+    box-shadow: 0 8px 16px var(--color-black-a30);
+    transition: box-shadow 0.08s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #workspace::before {
+        animation: none;
+    }
 }
 
 canvas {

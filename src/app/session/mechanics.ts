@@ -100,11 +100,14 @@ export interface MechanicsDeps {
 
 export interface SessionMechanics {
     timerRemaining: Ref<number>;
+    timerActive: Ref<boolean>;
     isTimerRunning(): boolean;
     /** Applies a new settings tree to the idle timer (former `updateSettings` line). */
     syncTimerWithSettings(settings: SettingsV2): void;
     startTimerIfNeeded(): void;
     stopTimer(): void;
+    toggleTimer(): void;
+    resetTimer(): void;
     resetSessionState(): void;
     resetSessionProgress(): void;
     evaluateGaborMilestone(): void;
@@ -161,10 +164,12 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
             arena.stopLoop();
             deps.driver()?.pause();
             arena.renderIdle();
-            audio.play('gold');
+            // The Pomodoro close rings its own kitchen-timer bell, not the gold award fanfare.
+            audio.play('timerEnd');
         },
     });
     const timerRemaining = timer.remaining;
+    const timerActive = timer.active;
 
     // ================= Target =================
     function stepTarget(): void {
@@ -227,8 +232,7 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
         completionReason.value = null;
         arena.resetStimulusReuse();
         arena.stopLoop();
-        timer.stop();
-        timerRemaining.value = settings.value.gabor.timerLimitMinutes * 60;
+        timer.reset();
         // One owner for "the block is cleared": the runtime can never stay paused
         // behind a fresh block. The fatigue timer pauses the runtime without raising
         // the shell flag, so a reset that only trusted the flag left every later
@@ -415,6 +419,10 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
         }
 
         if (gabor.phase.value === 'awaiting') {
+            // A persistent patch (static or 10 Hz flicker) is already on screen until
+            // the answer: its Re-Flash trigger is disabled in the HUD, so a surface
+            // tap or a global hotkey must not restart the cue behind that disabled state.
+            if (settings.value.gabor.static || settings.value.gabor.flicker) return;
             arena.setReuseStimulus(true);
             hints.showHint('hintBtnStart');
             deps.driver()?.dispatch('ABORT');
@@ -499,10 +507,13 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
 
     return {
         timerRemaining,
+        timerActive,
         isTimerRunning: timer.isRunning,
         syncTimerWithSettings: timer.syncWithSettings,
         startTimerIfNeeded: timer.startIfNeeded,
         stopTimer: timer.stop,
+        toggleTimer: timer.toggle,
+        resetTimer: timer.reset,
         resetSessionState,
         resetSessionProgress,
         evaluateGaborMilestone,

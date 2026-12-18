@@ -37,6 +37,19 @@ const dotSizeValue = (fallback: 2 | 4 | 6) =>
 const flankerDistanceValue = (fallback: 2 | 4) =>
     z.unknown().optional().transform((value): 2 | 4 => (value === 4 ? 4 : fallback));
 
+/**
+ * Pomodoro duration in minutes. The legacy `0` meant "off"; the shell now has a
+ * dedicated toggle in the top bar, so an old zero maps to the default duration and
+ * the timer still starts paused/off. One minute is kept for migration and tests.
+ */
+const timerLimitValue = (fallback: number) =>
+    z.unknown().optional().transform((value): number => {
+        if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+        const rounded = Math.round(value);
+        if (rounded <= 0) return fallback;
+        return Math.min(15, Math.max(1, rounded));
+    });
+
 const DEFAULTS = {
     version: 2 as const,
     system: {
@@ -60,7 +73,7 @@ const DEFAULTS = {
         flashDuration: 'adaptive' as 'adaptive' | '100' | '200' | '350',
         autoAdvance: true,
         stageAdvance: true,
-        timerLimitMinutes: 0,
+        timerLimitMinutes: 10,
         permanentCross: false,
         lowContrast: false,
         dynamicLevelDrift: false,
@@ -152,7 +165,7 @@ const gaborSchema = z
         flashDuration: choice(['adaptive', '100', '200', '350'] as const, DEFAULTS.gabor.flashDuration),
         autoAdvance: flag(DEFAULTS.gabor.autoAdvance),
         stageAdvance: flag(DEFAULTS.gabor.stageAdvance),
-        timerLimitMinutes: quantity(DEFAULTS.gabor.timerLimitMinutes, 0, 15, 'integer'),
+        timerLimitMinutes: timerLimitValue(DEFAULTS.gabor.timerLimitMinutes),
         permanentCross: flag(DEFAULTS.gabor.permanentCross),
         lowContrast: flag(DEFAULTS.gabor.lowContrast),
         dynamicLevelDrift: flag(DEFAULTS.gabor.dynamicLevelDrift),

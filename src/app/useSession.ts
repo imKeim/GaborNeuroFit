@@ -72,9 +72,15 @@ export interface SessionFacade {
     /** Anti-cheat warning of the synoptophore (`#score-text`), null when idle. */
     warning: Ref<string | null>;
     feedback: Ref<'none' | 'success' | 'error'>;
+    /** Last answered outcome for the visible scoreboard word; cleared on reset. */
+    lastOutcome: Ref<'none' | 'success' | 'error'>;
     /** Why the session closed: the award dialog of `main:src/controller/*` reads it. */
     completionReason: Ref<'limit' | 'mastered' | 'timer' | null>;
     timerRemaining: Ref<number>;
+    /** Top-bar Pomodoro capsule: true while the countdown is live. */
+    timerActive: Ref<boolean>;
+    toggleTimer(): void;
+    resetTimer(): void;
     fusionTestActive: Ref<boolean>;
     updateSettings(next: SettingsV2, options?: SettingsWriteOptions): void;
     toggleFusionTest(): void;
@@ -148,7 +154,7 @@ function createFacade(): SessionFacade {
     const gate = computed(() => sessionGate({ completed: completed.value, paused: paused.value }));
     // --- Hint presentation ---
     const hintPresenter = createHintPresenter(browserClock);
-    const { hintKey, warning, feedback, hoverHint } = hintPresenter;
+    const { hintKey, warning, feedback, lastOutcome, hoverHint } = hintPresenter;
     const completionReason = ref<'limit' | 'mastered' | 'timer' | null>(null);
     const fusionTest = ref(false);
     let wasPausedBeforeFusion = false;
@@ -621,6 +627,7 @@ function createFacade(): SessionFacade {
      */
     const {
         timerRemaining,
+        timerActive,
         primary,
         answer,
         moveTarget,
@@ -650,8 +657,18 @@ function createFacade(): SessionFacade {
         hoverHint,
         warning,
         feedback,
+        lastOutcome,
         completionReason,
         timerRemaining,
+        timerActive,
+        toggleTimer() {
+            audio.play('timerClick');
+            mechanics.toggleTimer();
+        },
+        resetTimer() {
+            audio.play('timerClick');
+            mechanics.resetTimer();
+        },
         fusionTestActive: computed(() => fusionTest.value),
         updateSettings,
         toggleFusionTest,

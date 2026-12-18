@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSession } from '../../../app/useSession'
+import TimerCapsule from './TimerCapsule.vue'
 
 const session = useSession()
 const { snapshot, hud, settings } = session
@@ -15,8 +16,8 @@ const { t } = useI18n()
  * text, and Twemoji re-renders the 🧿 on the next frame.
  */
 const FULL_TEXT = 'GaborNeuroFit'
-const FULL_BRAND = `🧿 ${FULL_TEXT}`
-const SHORT_BRAND = '🧿 GNF'
+const SHORT_BRAND = 'GNF'
+const APP_VERSION = '2.0.0'
 /**
  * Minimum air between the wordmark and the first circle. The full name is 139.3 px of
  * text and the slot is 154 px on a 412 px phone, so a 12 px gap left 2.7 px of slack
@@ -27,6 +28,9 @@ const SHORT_BRAND = '🧿 GNF'
 const BRAND_GAP = 16
 
 const titleEl = ref<HTMLElement | null>(null)
+const nameEl = ref<HTMLElement | null>(null)
+const brandButtonEl = ref<HTMLButtonElement | null>(null)
+const aboutEl = ref<HTMLElement | null>(null)
 let measureObserver: ResizeObserver | null = null
 let measureFrame = 0
 
@@ -39,36 +43,33 @@ let brandIsCompact = false
  */
 function setBrand(compact: boolean): void {
   const heading = titleEl.value
-  if (!heading) return
+  const name = nameEl.value
+  if (!heading || !name) return
   brandIsCompact = compact
   heading.classList.toggle('brand-compact', compact)
-  heading.textContent = compact ? SHORT_BRAND : FULL_BRAND
+  name.textContent = compact ? SHORT_BRAND : FULL_TEXT
 }
 
 function measureBrand(): void {
   const heading = titleEl.value
-  if (!heading) return
+  const name = nameEl.value
+  if (!heading || !name) return
   // The landscape shield hides the shell: there is no layout to measure and no brand
   // to shorten, so the hidden DOM must not carry the compact class.
   if (heading.clientWidth === 0) return
 
   // Ask the layout itself instead of re-deriving the width: swap the full wordmark in,
-  // read whether it overflows its own box, and put the live text back untouched.
-  // `scrollWidth` already accounts for the device font and the Twemoji image, so the
-  // decision survives letterspacing, zoom and the icon's fixed display size.
-  const logo = heading.querySelector('img')
-  const fullMarkup = `${logo ? logo.outerHTML : '🧿'} ${FULL_TEXT}`
-  const live = heading.innerHTML
+  // read its natural width together with the circular mark, and put the live text back.
+  // `scrollWidth` never reports less than the box, so a range is used instead.
+  const live = name.textContent ?? ''
   const hadCompact = brandIsCompact
   if (hadCompact) heading.classList.remove('brand-compact')
-  heading.innerHTML = fullMarkup
-  // A range over the content, not `scrollWidth`: the latter never reports less than
-  // the box, so the reserved gap would read as a permanent overflow.
+  name.textContent = FULL_TEXT
   const range = document.createRange()
   range.selectNodeContents(heading)
   const needed = range.getBoundingClientRect().width
   const overflowing = needed + BRAND_GAP > heading.clientWidth
-  heading.innerHTML = live
+  name.textContent = live
   if (hadCompact) heading.classList.add('brand-compact')
 
   if (overflowing !== brandIsCompact) setBrand(overflowing)
@@ -96,6 +97,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   cancelAnimationFrame(measureFrame)
   measureObserver?.disconnect()
+  document.removeEventListener('pointerdown', onOutsidePointerDown)
 })
 
 const muted = computed(() => settings.value.system.muted)
@@ -110,12 +112,50 @@ const pauseGlyph = computed(() => (snapshot.value.gate === 'paused' ? '▶️' :
 const overlayOpen = computed(() => session.overlay.value !== null)
 const lockedByOverlay = (disabled: boolean): boolean => disabled && !overlayOpen.value
 
+/** The nazar hides the author card: a small Easter egg for the curious. */
+const aboutOpen = ref(false)
+
+function toggleAbout(): void {
+  aboutOpen.value = !aboutOpen.value
+}
+
+function closeAbout(restoreFocus = false): void {
+  if (!aboutOpen.value) return
+  aboutOpen.value = false
+  if (restoreFocus) brandButtonEl.value?.focus()
+}
+
+function onHeaderKeydown(event: KeyboardEvent): void {
+  if (event.key !== 'Escape' || !aboutOpen.value) return
+  event.preventDefault()
+  event.stopPropagation()
+  closeAbout(true)
+}
+
+function onOutsidePointerDown(event: PointerEvent): void {
+  if (!aboutOpen.value) return
+  const target = event.target as Node | null
+  if (!target) return
+  if (aboutEl.value?.contains(target) || brandButtonEl.value?.contains(target)) return
+  closeAbout()
+}
+
+watch(aboutOpen, (open) => {
+  if (open) document.addEventListener('pointerdown', onOutsidePointerDown)
+  else document.removeEventListener('pointerdown', onOutsidePointerDown)
+})
+
+watch(overlayOpen, (open) => {
+  if (open) closeAbout()
+})
+
 /**
  * Hover policy of `main:src/ui/hint.ts`: the pause button announces what the next
  * press will do, the rest announce their own action, and gameplay controls stay
  * silent on hover (their hints are action-only and shown once per page load).
  */
 const hoverHints = {
+  brand: 'hintBrand',
   mute: 'hintBtnMute',
   info: 'hintBtnInfo',
   stats: 'hintBtnStats',
@@ -139,10 +179,56 @@ function leave(): void {
 
 <template>
   <!-- Section: Top HUD Navigation & Trigger Panel -->
-  <header id="top-bar" role="banner" :class="{ 'locked-state': snapshot.gate === 'completed' }">
-    <h1 id="app-title" ref="titleEl" aria-label="Gabor Neuro Fit">🧿 GaborNeuroFit</h1>
+  <header
+    id="top-bar"
+    role="banner"
+    :class="{ 'locked-state': snapshot.gate === 'completed' }"
+    @keydown.escape="onHeaderKeydown"
+  >
+    <h1 id="app-title" ref="titleEl" aria-label="Gabor Neuro Fit">
+      <button
+        id="btn-brand"
+        ref="brandButtonEl"
+        type="button"
+        class="brand-mark"
+        :aria-label="t('ariaBrand')"
+        aria-haspopup="dialog"
+        :aria-expanded="aboutOpen"
+        :aria-controls="aboutOpen ? 'brand-about' : undefined"
+        @pointerenter="enterMouse(hoverHints.brand)"
+        @pointerleave="leave()"
+        @focusin="enterFocus(hoverHints.brand)"
+        @focusout="leave()"
+        @click="toggleAbout"
+      >🧿</button>
+      <span ref="nameEl" class="brand-name">GaborNeuroFit</span>
+    </h1>
+
+    <div
+      v-if="aboutOpen"
+      id="brand-about"
+      ref="aboutEl"
+      class="brand-about"
+      role="dialog"
+      aria-modal="false"
+      :aria-label="t('brandAboutLabel')"
+    >
+      <div class="brand-about__head">
+        <span class="brand-about__name">GaborNeuroFit</span>
+        <span class="brand-about__version">v{{ APP_VERSION }}</span>
+      </div>
+      <p class="brand-about__text">{{ t('brandAboutText') }}</p>
+      <p class="brand-about__egg">{{ t('brandAboutEgg') }}</p>
+      <a
+        class="brand-about__link"
+        href="https://github.com/imKeim/GaborNeuroFit"
+        target="_blank"
+        rel="noopener noreferrer"
+      >{{ t('brandAboutSource') }}</a>
+    </div>
 
     <nav id="top-controls" aria-label="Application Tools">
+      <TimerCapsule />
       <button
         id="btn-mute"
         type="button"

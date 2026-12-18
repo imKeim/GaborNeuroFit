@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSession } from '../../../app/useSession'
 import { useDashboard } from '../../../app/useDashboard'
@@ -31,6 +31,16 @@ const translate: Translator = (key, named) => t(key, named as Record<string, unk
 const tab = ref<ChartKind>('gabor')
 const newName = ref('')
 const importInput = ref<HTMLInputElement | null>(null)
+
+/** Visible text confirmation of the CSV export, announced through the button's status span. */
+const EXPORT_CONFIRM_MS = 2500
+const exportSaved = ref(false)
+let exportTimer = 0
+
+function clearExportTimer(): void {
+  if (exportTimer !== 0) window.clearTimeout(exportTimer)
+  exportTimer = 0
+}
 
 /** Containers are filled imperatively: the reference renders innerHTML too. */
 const root = ref<HTMLElement | null>(null)
@@ -113,6 +123,8 @@ watch(
   () => props.open,
   async (open) => {
     if (!open) {
+      clearExportTimer()
+      exportSaved.value = false
       closeDialog(root.value)
       return
     }
@@ -254,7 +266,18 @@ function exportCsv(): void {
   document.body.removeChild(link)
   URL.revokeObjectURL(link.href)
   session.uiSound('saved')
+
+  clearExportTimer()
+  exportSaved.value = true
+  exportTimer = window.setTimeout(() => {
+    exportTimer = 0
+    exportSaved.value = false
+    // Restore the Twemoji image of the original label after the text swap.
+    void nextTick(() => parseEmoji(root.value))
+  }, EXPORT_CONFIRM_MS)
 }
+
+onBeforeUnmount(clearExportTimer)
 
 function pickFile(): void {
   session.uiSound('click')
@@ -347,7 +370,10 @@ async function onFile(event: Event): Promise<void> {
 
         <!-- Global Database Backup/Restore & Wipe Grid (Profile Level Actions) -->
         <div class="db-actions-group">
-          <button type="button" id="btn-export-csv" class="dash-btn btn-ghost-green" data-i18n="btnExportCSV" @click="exportCsv">{{ t('btnExportCSV') }}</button>
+          <button type="button" id="btn-export-csv" class="dash-btn btn-ghost-green" data-i18n="btnExportCSV" @click="exportCsv">
+            <template v-if="exportSaved"><span role="status" aria-live="polite">✓ {{ t('exportSaved') }}</span></template>
+            <template v-else>{{ t('btnExportCSV') }}</template>
+          </button>
           <button type="button" id="btn-import-csv" class="dash-btn btn-ghost-blue" data-i18n="btnImportCSV" @click="pickFile">{{ t('btnImportCSV') }}</button>
           <input ref="importInput" type="file" id="input-import-csv" accept=".csv" aria-label="Import CSV" style="display: none;" @change="onFile">
           <button type="button" id="btn-clear-history" class="dash-btn btn-ghost-red" data-i18n="btnClearHistory" @click="clearHistory">{{ t('btnClearHistory') }}</button>

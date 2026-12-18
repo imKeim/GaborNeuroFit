@@ -74,6 +74,9 @@ button:focus, input:focus, select:focus, [tabindex="0"]:focus {
 .close-btn:focus-visible:not(:disabled),
 .accordion-header:focus-visible:not(:disabled),
 .nudge-btn:focus-visible:not(:disabled),
+.timer-round:focus-visible:not(:disabled),
+.brand-mark:focus-visible:not(:disabled),
+.brand-about__link:focus-visible,
 input[type="range"]:focus-visible:not(:disabled),
 input[type="checkbox"]:focus-visible:not(:disabled) {
     /* `:not(:disabled)` outranks `.preset-card.active`'s later shadow. */

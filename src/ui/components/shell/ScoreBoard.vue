@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSession } from '../../../app/useSession'
+import RollingDigits from './RollingDigits.vue'
+import OutcomeGlyph from './OutcomeGlyph.vue'
 
 const session = useSession()
-const { snapshot, timerRemaining, settings, warning, feedback } = session
-const { t } = useI18n()
+const { snapshot, warning, feedback, lastOutcome } = session
+const { t, locale } = useI18n()
 
 /** Physiological constant of `main:src/ui/screen.ts`: 16 px = 1 prism diopter. */
 const PIXELS_PER_PRISM_DIOPTER = 16.0
@@ -39,7 +41,10 @@ watch(warning, (value, previous) => {
   else if (previous !== null) warningAttribute.value = 'false'
 })
 
-const level = computed(() => snapshot.value.level)
+const level = computed(() => {
+  const current = snapshot.value
+  return current.mode === 'synoptophore' ? 1 : current.level
+})
 const contrastPercent = computed(() => {
   const current = snapshot.value
   return current.mode === 'gabor' ? Math.round(current.contrast * 100) : 0
@@ -62,18 +67,85 @@ const outcomeAnnouncement = computed(() => {
   return ''
 })
 
+/**
+ * The outcome chip keeps its last kind mounted while its slot collapses; both
+ * palettes stay stacked inside the chip and crossfade when the answer flips, so
+ * no text/icon/border is ever recreated in one frame.
+ */
+const shownOutcome = ref<'success' | 'error' | null>(null)
+const outcomePulse = ref(false)
+let outcomePulseTimer = 0
+
+function triggerOutcomePulse(): void {
+  if (outcomePulseTimer !== 0) window.clearTimeout(outcomePulseTimer)
+  outcomePulse.value = false
+  void nextTick(() => {
+    outcomePulse.value = true
+    outcomePulseTimer = window.setTimeout(() => {
+      outcomePulse.value = false
+      outcomePulseTimer = 0
+    }, 260)
+  })
+}
+
+watch(lastOutcome, (kind) => {
+  if (kind === 'success' || kind === 'error') {
+    shownOutcome.value = kind
+    triggerOutcomePulse()
+  }
+})
+const outcomeVisible = computed(() => {
+  if (lastOutcome.value === 'none' || warningActive.value || isSynop.value) return false
+  return shownOutcome.value !== null
+})
+
+/**
+ * Fixed slot width = the wider of the two labels in the current language. Both
+ * answers therefore share one pill width: switching correct ↔ wrong never moves
+ * the surrounding chips, only the appear/disappear of the slot animates layout.
+ */
+const outcomeWidth = ref(0)
+const measureEl = ref<HTMLElement | null>(null)
+let measureObserver: ResizeObserver | null = null
+
+function measureOutcomeWidth(): void {
+  const root = measureEl.value
+  if (!root) return
+  const chips = Array.from(root.querySelectorAll<HTMLElement>('.outcome-state'))
+  const widest = Math.max(0, ...chips.map((chip) => chip.getBoundingClientRect().width))
+  if (widest > 0) {
+    const rounded = Math.ceil(widest)
+    if (rounded !== outcomeWidth.value) outcomeWidth.value = rounded
+  }
+}
+
+function scheduleMeasure(): void {
+  void nextTick(measureOutcomeWidth)
+}
+
+watch([() => t('answerCorrect'), () => t('answerIncorrect'), locale], scheduleMeasure)
+
+onMounted(() => {
+  scheduleMeasure()
+  void document.fonts?.ready.then(scheduleMeasure)
+  if (typeof ResizeObserver !== 'undefined' && measureEl.value) {
+    measureObserver = new ResizeObserver(scheduleMeasure)
+    measureObserver.observe(measureEl.value)
+  }
+  window.addEventListener('resize', scheduleMeasure)
+})
+
+onBeforeUnmount(() => {
+  measureObserver?.disconnect()
+  measureObserver = null
+  if (outcomePulseTimer !== 0) window.clearTimeout(outcomePulseTimer)
+  window.removeEventListener('resize', scheduleMeasure)
+})
+
 const prismX = computed(() => (snapshot.value.mode === 'synoptophore' ? snapshot.value.targetX : 0))
 const prismY = computed(() => (snapshot.value.mode === 'synoptophore' ? snapshot.value.targetY : 0))
 const prismSign = (value: number): string => (value > 0 ? '+' : '')
 const prismDelta = (value: number): string => (value / PIXELS_PER_PRISM_DIOPTER).toFixed(2)
-
-const timerVisible = computed(() => settings.value.gabor.timerLimitMinutes > 0)
-const timerText = computed(() => {
-  const seconds = timerRemaining.value
-  const minutes = Math.floor(seconds / 60).toString().padStart(2, '0')
-  const rest = (seconds % 60).toString().padStart(2, '0')
-  return `${minutes}:${rest}`
-})
 
 const progressWidth = computed(() => {
   const current = snapshot.value
@@ -91,31 +163,77 @@ const progressWidth = computed(() => {
     <div id="score-text" aria-live="polite" aria-atomic="true" :data-warning-active="warningAttribute">
       <span v-if="warningActive" style="color: #f59e0b; font-weight: bold;">{{ t(warning!) }}</span>
       <template v-else-if="isSynop">{{ t('lblPrismDeviation') }}</template>
-      <template v-else>{{ t('correctLabel') }}: <strong>{{ snapshot.score }}</strong> / {{ t('totalLabel') }}: <strong>{{ snapshot.total }}</strong></template>
+      <template v-else>
+        {{ t('correctLabel') }}: <strong><RollingDigits :text="snapshot.score" /></strong> / {{ t('totalLabel') }}: <strong><RollingDigits :text="snapshot.total" /></strong>
+      </template>
     </div>
 
-    <!-- View: Gabor Badges -->
-    <div id="indicators" :style="{ display: isGabor ? 'flex' : 'none' }">
-      <span class="badge badge--success"><span><span data-i18n="stage">{{ t('stage') }}</span>: <span id="current-level">{{ level }}</span>/5</span></span>
-      <span class="badge badge--info"><span><span data-i18n="contrast">{{ t('contrast') }}</span>: <span id="current-contrast">{{ contrastPercent }}</span>%</span></span>
-      <span id="badge-gabor-streak" class="badge badge--warning">🔥<strong id="val-gabor-streak">{{ streak }}</strong></span>
-      <span id="badge-timer-gabor" class="badge badge--danger" :style="{ display: timerVisible ? 'inline-block' : 'none' }">🍅<strong id="val-timer-gabor">{{ timerText }}</strong></span>
-    </div>
+    <!-- View: The outcome rides the badge row; its slot expands so the chips slide apart. -->
+    <div id="score-chips">
+      <span
+        class="outcome-slot"
+        :class="{ 'outcome-slot--visible': outcomeVisible }"
+        :style="{ '--outcome-width': `${outcomeWidth}px` }"
+      >
+        <span ref="measureEl" class="outcome-measure" aria-hidden="true">
+          <span class="outcome-state outcome-state--success">
+            <span class="outcome-state__layer outcome-state__layer--success">
+              <OutcomeGlyph kind="check" />
+              <span class="outcome-state__label">{{ t('answerCorrect') }}</span>
+            </span>
+          </span>
+          <span class="outcome-state outcome-state--error">
+            <span class="outcome-state__layer outcome-state__layer--error">
+              <OutcomeGlyph kind="cross" />
+              <span class="outcome-state__label">{{ t('answerIncorrect') }}</span>
+            </span>
+          </span>
+        </span>
 
-    <!-- View: Synoptophore Badges -->
-    <div id="synop-indicators" class="indicators-panel" :style="{ display: isSynop ? 'flex' : 'none' }">
-      <span id="badge-prism-x" class="badge badge--info"><span v-if="isSynop">X: <strong>{{ prismSign(prismX) }}{{ prismX }}px</strong> ({{ prismSign(prismX) }}{{ prismDelta(prismX) }}Δ)</span><span v-else>X: 0px (0.00Δ)</span></span>
-      <span id="badge-prism-y" class="badge badge--danger"><span v-if="isSynop">Y: <strong>{{ prismSign(prismY) }}{{ prismY }}px</strong> ({{ prismSign(prismY) }}{{ prismDelta(prismY) }}Δ)</span><span v-else>Y: 0px (0.00Δ)</span></span>
-      <span id="badge-synop-score" class="badge badge--warning">🏆<strong id="val-synop-score">{{ snapshot.score }}</strong></span>
-      <span id="badge-timer-synop" class="badge badge--danger" :style="{ display: timerVisible ? 'inline-block' : 'none' }">🍅<strong id="val-timer-synop">{{ timerText }}</strong></span>
-    </div>
+        <span
+          v-if="shownOutcome"
+          id="outcome-state"
+          class="outcome-state"
+          :class="{ 'outcome-state--pulse': outcomePulse }"
+          aria-hidden="true"
+        >
+          <span
+            class="outcome-state__layer outcome-state__layer--success"
+            :class="{ 'is-active': shownOutcome === 'success' }"
+          >
+            <OutcomeGlyph kind="check" />
+            <span class="outcome-state__label">{{ t('answerCorrect') }}</span>
+          </span>
+          <span
+            class="outcome-state__layer outcome-state__layer--error"
+            :class="{ 'is-active': shownOutcome === 'error' }"
+          >
+            <OutcomeGlyph kind="cross" />
+            <span class="outcome-state__label">{{ t('answerIncorrect') }}</span>
+          </span>
+        </span>
+      </span>
 
-    <!-- View: RDS Badges -->
-    <div id="rds-indicators" class="indicators-panel" :style="{ display: isRds ? 'flex' : 'none' }">
-      <span id="badge-rds-level" class="badge badge--success"><span v-if="isRds">{{ t('stage') }}: <strong>{{ level }}/5</strong></span><span v-else>Stage: 1/5</span></span>
-      <span id="badge-rds-disparity" class="badge badge--info"><span v-if="isRds">{{ t('lblActiveDepth') }}: <strong>{{ snapshot.mode === 'rds' ? snapshot.disparity : 4 }}px</strong></span><span v-else>Depth: 4px</span></span>
-      <span id="badge-rds-streak" class="badge badge--warning">🔥<strong id="val-rds-streak">{{ streak }}</strong></span>
-      <span id="badge-timer-rds" class="badge badge--danger" :style="{ display: timerVisible ? 'inline-block' : 'none' }">🍅<strong id="val-timer-rds">{{ timerText }}</strong></span>
+      <!-- View: Gabor Badges -->
+      <div id="indicators" :style="{ display: isGabor ? 'flex' : 'none' }">
+        <span class="badge badge--success"><span><span data-i18n="stage">{{ t('stage') }}</span>: <RollingDigits id="current-level" :text="level" />/5</span></span>
+        <span class="badge badge--info"><span><span data-i18n="contrast">{{ t('contrast') }}</span>: <RollingDigits id="current-contrast" :text="contrastPercent" />%</span></span>
+        <span id="badge-gabor-streak" class="badge badge--warning">🔥<strong><RollingDigits id="val-gabor-streak" :text="streak" /></strong></span>
+      </div>
+
+      <!-- View: Synoptophore Badges -->
+      <div id="synop-indicators" class="indicators-panel" :style="{ display: isSynop ? 'flex' : 'none' }">
+        <span id="badge-prism-x" class="badge badge--info"><span v-if="isSynop">X: <strong><RollingDigits :text="`${prismSign(prismX)}${prismX}px`" :duration="120" /></strong> (<RollingDigits :text="`${prismSign(prismX)}${prismDelta(prismX)}Δ`" :duration="120" />)</span><span v-else>X: 0px (0.00Δ)</span></span>
+        <span id="badge-prism-y" class="badge badge--danger"><span v-if="isSynop">Y: <strong><RollingDigits :text="`${prismSign(prismY)}${prismY}px`" :duration="120" /></strong> (<RollingDigits :text="`${prismSign(prismY)}${prismDelta(prismY)}Δ`" :duration="120" />)</span><span v-else>Y: 0px (0.00Δ)</span></span>
+        <span id="badge-synop-score" class="badge badge--warning">🏆<strong><RollingDigits id="val-synop-score" :text="snapshot.score" /></strong></span>
+      </div>
+
+      <!-- View: RDS Badges -->
+      <div id="rds-indicators" class="indicators-panel" :style="{ display: isRds ? 'flex' : 'none' }">
+        <span id="badge-rds-level" class="badge badge--success"><span v-if="isRds">{{ t('stage') }}: <strong><RollingDigits :text="level" />/5</strong></span><span v-else>Stage: 1/5</span></span>
+        <span id="badge-rds-disparity" class="badge badge--info"><span v-if="isRds">{{ t('lblActiveDepth') }}: <strong><RollingDigits :text="snapshot.mode === 'rds' ? snapshot.disparity : 4" />px</strong></span><span v-else>Depth: 4px</span></span>
+        <span id="badge-rds-streak" class="badge badge--warning">🔥<strong><RollingDigits id="val-rds-streak" :text="streak" /></strong></span>
+      </div>
     </div>
 
     <!-- View: Dynamic Ocular Vergence Progress Bar -->

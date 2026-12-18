@@ -54,8 +54,14 @@ describe('pressSoundTarget', () => {
     });
 
     it('leaves a control that already owns its cue to that cue', () => {
-        body('<button id="btn-pause" class="control-btn">⏸️</button>');
-        expect(pressSoundTarget(clickOn(document.getElementById('btn-pause') as HTMLElement))).toBeNull();
+        body(
+            '<button id="btn-pause" class="control-btn">⏸️</button>' +
+                '<button id="btn-timer-toggle" class="timer-round">▶</button>' +
+                '<button id="btn-timer-reset" class="timer-round">↺</button>'
+        );
+        for (const id of ['btn-pause', 'btn-timer-toggle', 'btn-timer-reset']) {
+            expect(pressSoundTarget(clickOn(document.getElementById(id) as HTMLElement))).toBeNull();
+        }
     });
 
     it('leaves the clinical controls and their confirmations to their own cues', () => {

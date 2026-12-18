@@ -383,6 +383,9 @@ test.describe('reactive shell: legacy patient dashboard', () => {
         await page.click('#btn-export-csv');
         const download = await downloadPromise;
         expect(download.suggestedFilename()).toMatch(/^gabor_progress_.*\.csv$/);
+        const exportButton = page.locator('#btn-export-csv');
+        await expect(exportButton).toContainText('Файл сохранён');
+        await expect(exportButton.locator('[role="status"]')).toHaveAttribute('aria-live', 'polite');
 
         const path = await download.path();
         expect(path).not.toBeNull();

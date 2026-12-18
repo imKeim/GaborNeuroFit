@@ -14,7 +14,9 @@ export type AudioCueName =
     | 'silver'
     | 'reset'
     | 'uiClick'
-    | 'saved';
+    | 'saved'
+    | 'timerClick'
+    | 'timerEnd';
 
 export interface AudioOptions {
     /** Stereo pan for dichoptic feedback [-1..1]. */

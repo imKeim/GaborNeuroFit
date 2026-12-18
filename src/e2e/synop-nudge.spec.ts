@@ -48,6 +48,9 @@ test.describe('synoptophore: border tap and hold', () => {
 
     test('a tap on each cardinal edge nudges the target by one step', async ({ page }) => {
         await beginAligning(page);
+        const chipWidths = () =>
+            page.evaluate(() => [...document.querySelectorAll('#synop-indicators .badge')].map((el) => Math.round(el.getBoundingClientRect().width)));
+        const widths = await chipWidths();
 
         await tap(page, 0.5, 10 / 100);
         await expect.poll(() => readAxis(page, 'y')).toBe(-1);
@@ -58,9 +61,17 @@ test.describe('synoptophore: border tap and hold', () => {
 
         await tap(page, 10 / 100, 0.5);
         await expect.poll(() => readAxis(page, 'x')).toBe(-1);
+        // The delta in prism diopters rolls like the pixel readout.
+        await expect(page.locator('#badge-prism-x')).toContainText('-0.06Δ');
+        await expect
+            .poll(() => page.evaluate(() => document.querySelectorAll('#badge-prism-x .roll-cell--up, #badge-prism-x .roll-cell--down').length))
+            .toBeGreaterThan(0);
+        // Fixed chip widths: the row stays put while signed values change length.
+        expect(await chipWidths()).toEqual(widths);
 
         await tap(page, 90 / 100, 0.5);
         await expect.poll(() => readAxis(page, 'x')).toBe(0);
+        expect(await chipWidths()).toEqual(widths);
     });
 
     test('a corner tap nudges both axes and a centre tap leaves the target alone', async ({ page }) => {

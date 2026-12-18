@@ -19,6 +19,8 @@ import {
     playReset,
     playUiClick,
     playSaved,
+    playTimerClick,
+    playTimerBell,
 } from '../engine/audio';
 import type { AudioCueName, AudioOptions, AudioPort } from '../ports/audio.port';
 import type { SettingsV2 } from '../core/settings/schema';
@@ -60,6 +62,12 @@ export function createAudioAdapter(settings: () => SettingsV2): AudioPort {
                     break;
                 case 'saved':
                     playSaved(muted);
+                    break;
+                case 'timerClick':
+                    playTimerClick(muted);
+                    break;
+                case 'timerEnd':
+                    playTimerBell(muted);
                     break;
             }
         },

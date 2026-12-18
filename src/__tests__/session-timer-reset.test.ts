@@ -76,6 +76,7 @@ describe('session facade: the fatigue timer does not softlock the reset', () => 
         const session = await boot();
 
         session.setMode('synoptophore');
+        session.toggleTimer();
         session.primary();
         expect(session.snapshot.value.phase).toBe('aligning');
 

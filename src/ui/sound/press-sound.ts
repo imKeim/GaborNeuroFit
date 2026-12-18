@@ -33,6 +33,8 @@ const OWN_CUE_SELECTOR = [
     '#btn-info',
     '#btn-stats',
     '#btn-settings',
+    '#btn-timer-toggle',
+    '#btn-timer-reset',
     '#btn-add-profile',
     '#btn-import-csv',
     '#btn-export-csv',

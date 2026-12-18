@@ -12,20 +12,185 @@
 
 /* Scoreboard */
 #score-board {
+    --chip-h: 24px;
+    --chip-icon: 16px;
     width: 100%;
     background: var(--color-surface-glass);
-    padding: clamp(4px, 0.8dvh, 10px) clamp(10px, 2vw, 14px);
+    padding: clamp(3px, 0.6dvh, 5px) clamp(10px, 2vw, 14px);
     border-radius: var(--radius-elements);
     border: 1px solid var(--color-white-a06);
     box-shadow: 0 8px 20px var(--color-black-a20);
 }
 
 #score-text {
-    font-size: clamp(11px, 3.2vw, 14px);
+    font-size: 12px;
     color: var(--color-ink);
     font-weight: 700;
+    line-height: 15px;
     text-align: center;
-    margin-bottom: clamp(2px, 0.5dvh, 6px);
+    margin-bottom: clamp(1px, 0.25dvh, 4px);
+}
+
+#score-chips {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/*
+ * @a11y Outcome slot of the badge row. It has one fixed pixel width (the wider of
+ * the two answer labels in the current language), so switching correct ↔ wrong
+ * never shifts the neighbours; only appearing/disappearing animates its width.
+ */
+.outcome-slot {
+    position: relative;
+    display: block;
+    flex: 0 0 auto;
+    height: var(--chip-h);
+    width: 0;
+    margin-right: 0;
+    opacity: 0;
+    pointer-events: none;
+    transition:
+        width 0.24s cubic-bezier(0.25, 0.8, 0.25, 1) 0.05s,
+        margin-right 0.24s cubic-bezier(0.25, 0.8, 0.25, 1) 0.05s,
+        opacity 0.08s ease;
+}
+
+.outcome-slot--visible {
+    width: var(--outcome-width, 0px);
+    margin-right: 6px;
+    opacity: 1;
+    transition:
+        width 0.24s cubic-bezier(0.25, 0.8, 0.25, 1),
+        margin-right 0.24s cubic-bezier(0.25, 0.8, 0.25, 1),
+        opacity 0.12s ease 0.12s;
+}
+
+.outcome-measure {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.outcome-measure .outcome-state {
+    position: relative;
+    left: auto;
+    top: auto;
+    transform: none;
+    width: max-content;
+    opacity: 1;
+}
+
+.outcome-measure .outcome-state__layer {
+    position: relative;
+    inset: auto;
+    opacity: 1;
+}
+
+/* Sign and word of the last answer; layers crossfade in place, never relayout. */
+.outcome-state {
+    position: absolute;
+    left: 0;
+    top: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--outcome-width, max-content);
+    height: var(--chip-h);
+    transform: translateY(-50%);
+    border-radius: var(--radius-pill);
+    background: var(--color-surface-raised);
+    font-size: 11px;
+    line-height: 14px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.outcome-state__layer {
+    position: absolute;
+    inset: 0;
+    display: inline-flex;
+    align-items: center;
+    /* The icon + word group is centred inside the fixed-width pill, so a short
+       "Ответ верный" keeps equal air on both sides. */
+    justify-content: center;
+    gap: 5px;
+    padding: 0 9px;
+    border: 1px solid transparent;
+    border-radius: inherit;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.11s ease;
+}
+
+.outcome-state__layer.is-active {
+    opacity: 1;
+    transition: opacity 0.13s ease 0.05s;
+}
+
+.outcome-state__layer--success {
+    color: var(--color-success);
+    background: var(--color-badge-success-bg);
+    border-color: var(--color-success-a30);
+}
+
+.outcome-state__layer--error {
+    color: var(--color-danger-text);
+    background: var(--color-badge-danger-bg);
+    border-color: var(--color-danger-a30);
+}
+
+/* Inline Twemoji vector: crisp at any fractional zoom, exact palette tone via currentColor. */
+.outcome-state__icon {
+    display: block;
+    flex: 0 0 14px;
+    width: 14px;
+    height: 14px;
+}
+
+.outcome-state__label {
+    display: block;
+}
+
+/* Soft rainbow sheen once per answer; it hugs the pill and never shifts layout. */
+.outcome-state::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    padding: 1px;
+    border-radius: inherit;
+    pointer-events: none;
+    background: conic-gradient(
+        from 140deg,
+        rgba(90, 167, 255, 0),
+        rgba(90, 167, 255, 0.5),
+        rgba(110, 255, 210, 0.38),
+        rgba(255, 224, 102, 0.34),
+        rgba(255, 120, 190, 0.42),
+        rgba(138, 75, 255, 0.42),
+        rgba(90, 167, 255, 0)
+    );
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    opacity: 0;
+}
+
+.outcome-state--pulse::after {
+    animation: outcome-sheen 0.26s ease-out;
+}
+
+@keyframes outcome-sheen {
+    0% { opacity: 0; }
+    35% { opacity: 0.55; }
+    100% { opacity: 0; }
 }
 
 #indicators {
@@ -35,14 +200,54 @@
     gap: 6px;
 }
 
+/*
+ * On narrow portrait screens the outcome returns to the score line (left of the
+ * counters) and the badge panel keeps the next row, with no height jump from the
+ * status chip itself.
+ */
+@media (max-width: 660px) {
+    #score-board {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+    }
+
+    #score-chips {
+        display: contents;
+    }
+
+    .outcome-slot {
+        order: -1;
+        margin-top: 0;
+        margin-bottom: 4px;
+    }
+
+    .outcome-slot--visible {
+        margin-right: 10px;
+    }
+
+    #score-text {
+        order: 0;
+    }
+
+    #indicators,
+    #synop-indicators,
+    #rds-indicators {
+        order: 1;
+        flex: 0 0 100%;
+    }
+}
+
 .badge {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 4px;
-    font-size: clamp(9.5px, 2.5vw, 11px);
-    padding: 3px 7px;
-    line-height: 1;
+    gap: 5px;
+    height: var(--chip-h);
+    padding: 0 9px;
+    font-size: 11px;
+    line-height: 14px;
     border-radius: var(--radius-pill);
     font-weight: 700;
     border: 1px solid var(--color-accent-strong-a15);
@@ -50,19 +255,196 @@
 }
 
 .badge img.emoji {
-    width: 1.25em;
-    height: 1.25em;
+    width: var(--chip-icon);
+    height: var(--chip-icon);
     margin: 0;
-    transform: translateY(-0.5px);
+    flex: none;
+    display: block;
 }
 
-/* Individual asset adjustments to compensate for SVG bounding box margins */
-.badge--danger img.emoji {
-    margin-right: 3.5px;
+.badge strong {
+    display: inline-flex;
+    align-items: center;
+    line-height: inherit;
 }
 
-.badge--warning img.emoji {
-    margin-right: 0px;
+/* ==========================================================================
+   Calendar / odometer digit roll
+   ========================================================================== */
+.roll-number {
+    display: inline-flex;
+    align-items: center;
+    vertical-align: baseline;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+    white-space: nowrap;
+}
+
+.roll-cell {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 1ch;
+    height: 1.18em;
+    line-height: 1.18em;
+    overflow: hidden;
+}
+
+.roll-cell--static {
+    width: auto;
+}
+
+.roll-glyph {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.roll-cell::before {
+    content: attr(data-old) / "";
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+}
+
+@keyframes roll-glyph-up {
+    from { transform: translateY(72%); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes roll-old-up {
+    from { transform: translateY(0); opacity: 1; }
+    to { transform: translateY(-72%); opacity: 0; }
+}
+
+@keyframes roll-glyph-down {
+    from { transform: translateY(-72%); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes roll-old-down {
+    from { transform: translateY(0); opacity: 1; }
+    to { transform: translateY(72%); opacity: 0; }
+}
+
+.roll-cell--up .roll-glyph {
+    animation: roll-glyph-up var(--roll-duration, 200ms) cubic-bezier(0.25, 0.85, 0.25, 1) both;
+}
+
+.roll-cell--up::before {
+    opacity: 1;
+    animation: roll-old-up var(--roll-duration, 200ms) cubic-bezier(0.25, 0.85, 0.25, 1) both;
+}
+
+.roll-cell--down .roll-glyph {
+    animation: roll-glyph-down var(--roll-duration, 200ms) cubic-bezier(0.25, 0.85, 0.25, 1) both;
+}
+
+.roll-cell--down::before {
+    opacity: 1;
+    animation: roll-old-down var(--roll-duration, 200ms) cubic-bezier(0.25, 0.85, 0.25, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .roll-cell .roll-glyph,
+    .roll-cell::before,
+    .outcome-state::after,
+    .action-btn::after {
+        animation: none;
+    }
+
+    .roll-cell::before {
+        content: none;
+    }
+
+    .outcome-state::after,
+    .action-btn::after {
+        display: none;
+    }
+}
+
+@media (min-width: 661px) {
+    #score-board {
+        --chip-h: 26px;
+        --chip-icon: 18px;
+        padding-top: clamp(2px, 0.53dvh, 6px);
+        padding-bottom: clamp(2px, 0.53dvh, 6px);
+    }
+
+    #score-text {
+        font-size: 14px;
+        line-height: 17px;
+        margin-bottom: clamp(2px, 0.5dvh, 6px);
+    }
+
+    .outcome-state {
+        font-size: 13px;
+        line-height: 16px;
+    }
+
+    .outcome-state__icon {
+        flex: 0 0 16px;
+        width: 16px;
+        height: 16px;
+    }
+
+    .badge {
+        font-size: 13px;
+        line-height: 16px;
+    }
+
+    /*
+     * Fixed widths are reserved for the synoptophore readouts, where signed pixel and
+     * prism values change length on every nudge. The Gabor/RDS chips fit their text:
+     * a reserved min-width there reads as empty padding around a short label.
+     */
+    #badge-prism-x,
+    #badge-prism-y {
+        min-width: 146px;
+    }
+
+    #badge-synop-score {
+        min-width: 64px;
+    }
+}
+
+@media (max-width: 660px) {
+    /* Same reservation on phones: the widest signed prism value fits with room to breathe. */
+    #badge-prism-x,
+    #badge-prism-y {
+        min-width: 120px;
+    }
+
+    #badge-synop-score {
+        min-width: 58px;
+    }
+}
+
+@media (max-width: 339px) {
+    #badge-prism-x,
+    #badge-prism-y {
+        min-width: 104px;
+        padding-left: 7px;
+        padding-right: 7px;
+        font-size: 10px;
+    }
+
+    #badge-synop-score {
+        min-width: 48px;
+        padding-left: 7px;
+        padding-right: 7px;
+        font-size: 10px;
+    }
+
+    .indicators-panel {
+        gap: 4px;
+    }
 }
 
 /* Badge Color Modifiers */
@@ -395,6 +777,7 @@
 }
 
 .action-btn {
+    position: relative;
     appearance: none;
     flex: 1;
     padding: clamp(3px, 0.8dvh, 10px) 0;
@@ -425,6 +808,40 @@
     font-size: clamp(11px, 1.5dvh, 16px);
     line-height: 1;
     display: inline-block;
+}
+
+.action-btn::after {
+    content: '';
+    position: absolute;
+    inset: -3px;
+    padding: 2px;
+    border-radius: inherit;
+    pointer-events: none;
+    background: conic-gradient(
+        from 120deg,
+        rgba(90, 167, 255, 0),
+        rgba(90, 167, 255, 0.46),
+        rgba(110, 255, 210, 0.36),
+        rgba(255, 224, 102, 0.3),
+        rgba(255, 120, 190, 0.38),
+        rgba(138, 75, 255, 0.38),
+        rgba(90, 167, 255, 0)
+    );
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    opacity: 0;
+}
+
+.action-btn.answer-glow::after {
+    animation: answer-glow 0.22s ease-out;
+}
+
+@keyframes answer-glow {
+    0% { opacity: 0; }
+    30% { opacity: 0.52; }
+    100% { opacity: 0; }
 }
 
 .action-btn:active {

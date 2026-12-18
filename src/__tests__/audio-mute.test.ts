@@ -5,7 +5,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { playSaved, playUiClick } from '../engine/audio';
+import { playSaved, playTimerBell, playTimerClick, playUiClick } from '../engine/audio';
 
 /** Minimal Web Audio face used by initAudio and the two interface cues. */
 function installFakeAudio(): { oscillators: () => number; restore: () => void } {
@@ -58,13 +58,19 @@ describe('interface cues honour the mute flag in the synthesizer', () => {
     it('creates no oscillator when muted', () => {
         playUiClick(true);
         playSaved(true);
+        playTimerClick(true);
+        playTimerBell(true);
         expect(fake.oscillators()).toBe(0);
     });
 
-    it('synthesizes both cues when the sound is on', () => {
+    it('synthesizes the interface and timer cues when the sound is on', () => {
         playUiClick(false);
         playSaved(false);
-        // Each cue writes at least one tone (initAudio's dummy unlock is extra).
-        expect(fake.oscillators()).toBeGreaterThanOrEqual(2);
+        playTimerClick(false);
+        // A hammered bell rings a whole trill of partials, not a single tone.
+        const beforeBell = fake.oscillators();
+        playTimerBell(false);
+        expect(beforeBell).toBeGreaterThanOrEqual(3);
+        expect(fake.oscillators() - beforeBell).toBeGreaterThanOrEqual(14);
     });
 });

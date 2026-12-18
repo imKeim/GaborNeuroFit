@@ -607,3 +607,111 @@ export function playSaved(isMuted: boolean): void {
         console.warn("Saved confirmation synthesis bypassed:", e);
     }
 }
+
+/**
+ * @description Kitchen-timer button click for the top-bar Pomodoro capsule.
+ * Distinct from the soft sine UI tick: a short filtered noise transient gives the
+ * plastic ratchet edge and a brief low triangle body gives the mechanical "tock".
+ * Kept quiet and below 50 ms so pressing start/pause/reset never rattles the room.
+ * @param {boolean} isMuted - Global sound suppression flag.
+ */
+export function playTimerClick(isMuted: boolean): void {
+    if (isMuted) return;
+    try {
+        initAudio();
+        const ctx = audioCtx;
+        if (!ctx) return;
+        const now = ctx.currentTime + 0.01;
+
+        const body = ctx.createOscillator();
+        const bodyGain = ctx.createGain();
+        body.type = 'triangle';
+        body.frequency.setValueAtTime(620, now);
+        body.frequency.exponentialRampToValueAtTime(280, now + 0.03);
+        bodyGain.gain.setValueAtTime(0, now);
+        bodyGain.gain.linearRampToValueAtTime(0.055, now + 0.002);
+        bodyGain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+        body.connect(bodyGain);
+        bodyGain.connect(ctx.destination);
+        body.start(now);
+        body.stop(now + 0.045);
+
+        if (
+            typeof ctx.createBuffer === 'function' &&
+            typeof ctx.createBufferSource === 'function' &&
+            typeof ctx.createBiquadFilter === 'function'
+        ) {
+            const length = Math.max(1, Math.floor(ctx.sampleRate * 0.03));
+            const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < length; i += 1) {
+                const decay = 1 - i / length;
+                data[i] = (Math.random() * 2 - 1) * decay * decay * decay;
+            }
+            const noise = ctx.createBufferSource();
+            noise.buffer = buffer;
+            const band = ctx.createBiquadFilter();
+            band.type = 'bandpass';
+            band.frequency.setValueAtTime(2600, now);
+            band.Q.setValueAtTime(1.4, now);
+            const noiseGain = ctx.createGain();
+            noiseGain.gain.setValueAtTime(0.085, now);
+            noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+            noise.connect(band);
+            band.connect(noiseGain);
+            noiseGain.connect(ctx.destination);
+            noise.start(now);
+            noise.stop(now + 0.03);
+        }
+    } catch (e) {
+        console.warn("Timer click synthesis bypassed:", e);
+    }
+}
+
+/**
+ * @description End-of-timer kitchen bell: a small hammer strikes a steel bell in a
+ * rapid trill (~26 strikes per second) that softens and dies away. Built from
+ * inharmonic sine partials so it reads as a mechanical bell rather than the big
+ * gold-award chord, and stays far below that fanfare's level.
+ * @param {boolean} isMuted - Global sound suppression flag.
+ */
+export function playTimerBell(isMuted: boolean): void {
+    if (isMuted) return;
+    try {
+        initAudio();
+        const ctx = audioCtx;
+        if (!ctx) return;
+        const start = ctx.currentTime + 0.015;
+        const strikes = 14;
+        const spacing = 0.038;
+        const base = 2093; // C7: bright but not shrill on phone speakers
+        const partials = [
+            { ratio: 1, gain: 0.055, decay: 0.18 },
+            { ratio: 2.76, gain: 0.024, decay: 0.085 },
+            { ratio: 5.4, gain: 0.012, decay: 0.045 },
+        ];
+
+        for (let i = 0; i < strikes; i += 1) {
+            const at = start + i * spacing;
+            // The hammer slows and softens over the last third of the trill.
+            const fade = i < 9 ? 1 : Math.max(0.25, 1 - (i - 8) * 0.14);
+            const accent = i % 2 === 0 ? 1 : 0.86;
+            const level = fade * accent;
+            for (const partial of partials) {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(base * partial.ratio, at);
+                gain.gain.setValueAtTime(0, at);
+                gain.gain.linearRampToValueAtTime(partial.gain * level, at + 0.0015);
+                gain.gain.exponentialRampToValueAtTime(0.001, at + partial.decay);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(at);
+                osc.stop(at + partial.decay);
+            }
+        }
+    } catch (e) {
+        console.warn("Timer bell synthesis bypassed:", e);
+    }
+}

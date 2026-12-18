@@ -71,6 +71,13 @@ test.describe('accessibility: the shell is operable without sight or hearing', (
         await expectClean(page);
     });
 
+    test('author card', async ({ page }) => {
+        await page.goto('/');
+        await page.click('#btn-brand');
+        await expect(page.locator('#brand-about')).toBeVisible();
+        await expectClean(page);
+    });
+
     test('synoptophore alignment', async ({ page }) => {
         await page.goto('/?mode=synoptophore');
         // The primary button pulses while the block is fresh, so it never becomes
@@ -156,11 +163,125 @@ test.describe('accessibility: the shell is operable without sight or hearing', (
         const overlay = page.locator('#flash-overlay');
         await expect(overlay).toHaveClass(/flash-(success|error)/);
         const flashClass = await overlay.getAttribute('class');
-        const expected = flashClass?.includes('flash-success') ? 'Correct answer' : 'Wrong answer';
+        const correct = flashClass?.includes('flash-success') === true;
+        const expected = correct ? 'Correct answer' : 'Wrong answer';
         await expect(announcer).toHaveText(expected);
 
-        await page.clock.runFor(400);
+        const visibleOutcome = page.locator('#outcome-state');
+        await expect(visibleOutcome).toBeVisible();
+        await expect(visibleOutcome).toContainText(expected);
+        await expect(visibleOutcome).toHaveAttribute('aria-hidden', 'true');
+
+        await page.clock.runFor(30);
+        await expect(visibleOutcome.locator(`.outcome-state__layer--${correct ? 'success' : 'error'}`)).toHaveClass(/is-active/);
+        const outcomeLayout = await page.evaluate(() => {
+            const chip = document.getElementById('outcome-state')!;
+            const badge = document.querySelector('#indicators .badge')!;
+            const slot = chip.closest('.outcome-slot')!;
+            const layer = chip.querySelector('.outcome-state__layer.is-active')!;
+            const icon = layer.querySelector('.outcome-state__icon')!;
+            const path = icon.querySelector('path')!;
+            const slotRect = slot.getBoundingClientRect();
+            const badgeRect = badge.getBoundingClientRect();
+            const pathStyle = getComputedStyle(path);
+            const iconRect = icon.getBoundingClientRect();
+            const chipRect = chip.getBoundingClientRect();
+            const labelFontSize = getComputedStyle(layer.querySelector('.outcome-state__label')!).fontSize;
+            const badgeFontSize = getComputedStyle(badge).fontSize;
+            const layerAnchors = [...chip.querySelectorAll('.outcome-state__layer')].map((item) => {
+                const itemIcon = item.querySelector('.outcome-state__icon')!.getBoundingClientRect();
+                const itemLabel = item.querySelector('.outcome-state__label')!.getBoundingClientRect();
+                return {
+                    leftGap: itemIcon.left - chipRect.left,
+                    rightGap: chipRect.right - itemLabel.right,
+                };
+            });
+            return {
+                layerAnchors,
+                labelFontSize,
+                badgeFontSize,
+                beforeBadge: Boolean(chip.compareDocumentPosition(badge) & Node.DOCUMENT_POSITION_FOLLOWING),
+                sameRowAsBadges: Math.abs(slotRect.top - badgeRect.top) < 1 && slotRect.left <= badgeRect.left,
+                inBadgeRow: chip.closest('#score-chips') !== null && chip.closest('#score-text') === null,
+                iconTag: icon.tagName.toLowerCase(),
+                iconFill: pathStyle.fill,
+                iconColor: getComputedStyle(layer).color,
+                iconBox: iconRect.width,
+                iconHeight: iconRect.height,
+                slotWidth: getComputedStyle(slot).width,
+                slotVisible: slot.classList.contains('outcome-slot--visible'),
+                slotAnimates: getComputedStyle(slot).transitionProperty.includes('width'),
+            };
+        });
+        expect(outcomeLayout.beforeBadge).toBe(true);
+        expect(outcomeLayout.sameRowAsBadges).toBe(true);
+        expect(outcomeLayout.inBadgeRow).toBe(true);
+        expect(outcomeLayout.iconTag).toBe('svg');
+        expect(outcomeLayout.iconFill).toBe(outcomeLayout.iconColor);
+        expect(outcomeLayout.iconColor).toBe(correct ? 'rgb(34, 197, 94)' : 'rgb(248, 113, 113)');
+        expect(outcomeLayout.slotVisible).toBe(true);
+        expect(outcomeLayout.slotAnimates).toBe(true);
+        expect(outcomeLayout.iconBox).toBe(16);
+        expect(outcomeLayout.iconHeight).toBe(16);
+        // The outcome word uses the same type size as the stage and contrast chips.
+        expect(outcomeLayout.labelFontSize).toBe(outcomeLayout.badgeFontSize);
+        // The icon + word group is centred inside the fixed-width outcome pill in both
+        // the correct and wrong layers: equal air to the left of the icon and to the
+        // right of the label.
+        expect(outcomeLayout.layerAnchors).toHaveLength(2);
+        for (const anchor of outcomeLayout.layerAnchors) {
+            expect(Math.abs(anchor.leftGap - anchor.rightGap)).toBeLessThan(0.6);
+        }
+
+        await page.clock.runFor(370);
         await expect(announcer).toHaveText('');
+        // The visible word stays until the next answer or block reset.
+        await expect(visibleOutcome).toBeVisible();
+        await expect(visibleOutcome).toContainText(expected);
+    });
+
+    test('shows the visual preparation frame for Gabor and RDS only', async ({ page }) => {
+        await page.clock.install();
+        await page.goto('/');
+        await page.clock.runFor(600);
+        const workspace = page.locator('#workspace');
+        const container = page.locator('#container');
+        await expect(container).not.toHaveClass(/cueing/);
+        await expect(workspace).not.toHaveClass(/halo-active/);
+
+        await page.locator('#btn-start').click({ force: true });
+        await expect(container).toHaveClass(/cueing/);
+        await expect(workspace).toHaveClass(/halo-active/);
+        const cue = await workspace.evaluate((element) => {
+            const pseudo = getComputedStyle(element, '::before');
+            const box = getComputedStyle(document.getElementById('container')!);
+            return {
+                backgroundImage: pseudo.backgroundImage,
+                animationName: pseudo.animationName,
+                outlineStyle: box.outlineStyle,
+            };
+        });
+        expect(cue.backgroundImage).toContain('conic-gradient');
+        expect(cue.animationName).toBe('arenaHaloTurn');
+        expect(cue.outlineStyle).toBe('none');
+        await page.clock.runFor(180);
+        await expect(container).not.toHaveClass(/cueing/);
+        await expect(workspace).not.toHaveClass(/halo-active/);
+
+        await page.goto('/?mode=rds');
+        await page.clock.runFor(600);
+        await page.locator('#btn-start').click({ force: true });
+        await expect(page.locator('#container')).toHaveClass(/cueing/);
+        await expect(workspace).toHaveClass(/halo-active/);
+        await page.clock.runFor(180);
+        await expect(page.locator('#container')).not.toHaveClass(/cueing/);
+
+        await page.goto('/?mode=synoptophore');
+        await page.clock.runFor(600);
+        await page.keyboard.press('Space');
+        await expect(page.locator('#container')).toHaveAttribute('data-synop-state', 'align');
+        await expect(page.locator('#container')).not.toHaveClass(/cueing/);
+        await expect(workspace).not.toHaveClass(/halo-active/);
     });
 
     test.describe('phone portrait', () => {

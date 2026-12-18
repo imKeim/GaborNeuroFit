@@ -1,10 +1,11 @@
 /**
  * @file timer.test.ts
  * @description Timing contract of the clinical fatigue timer on a fake clock:
- * it starts once, ticks once per second, freezes the remainder while the gate is
- * paused by pushing the deadline forward, and stops itself before announcing the
- * expiry exactly once. The close sequence stays with `mechanics.ts`; here only
- * `onExpired` is observed.
+ * it starts paused, the top-bar toggle starts/pauses it, ticks once per second,
+ * freezes the remainder while the gate is paused by pushing the deadline forward,
+ * reset restores the full configured duration and pauses, and expiry stops itself
+ * before announcing the close exactly once. The close sequence stays with
+ * `mechanics.ts`; here only `onExpired` is observed.
  */
 
 import { describe, expect, it, vi } from 'vitest';
@@ -36,22 +37,28 @@ function setup(limitMinutes = 1) {
 
 describe('session fatigue timer', () => {
     describe('start guard', () => {
-        it('stays idle when the limit is zero', () => {
-            const { clock, timer, onExpired } = setup(0);
+        it('starts paused at the configured duration and starts only on toggle', () => {
+            const { clock, timer, onExpired } = setup(2);
 
-            timer.startIfNeeded();
+            expect(timer.active.value).toBe(false);
+            expect(timer.remaining.value).toBe(120);
             expect(timer.isRunning()).toBe(false);
             expect(clock.pendingCount).toBe(0);
 
             clock.advance(60_000);
-            expect(timer.remaining.value).toBe(0);
+            expect(timer.remaining.value).toBe(120);
             expect(onExpired).not.toHaveBeenCalled();
+
+            timer.toggle();
+            expect(timer.active.value).toBe(true);
+            expect(timer.isRunning()).toBe(true);
+            expect(clock.pendingCount).toBe(1);
         });
 
         it('ignores a second start and keeps the original deadline', () => {
             const { clock, timer } = setup();
 
-            timer.startIfNeeded();
+            timer.toggle();
             timer.startIfNeeded();
             expect(clock.pendingCount).toBe(1);
 
@@ -67,10 +74,57 @@ describe('session fatigue timer', () => {
             const { clock, timer, setGate } = setup();
 
             setGate('completed');
-            timer.startIfNeeded();
+            timer.toggle();
 
+            expect(timer.active.value).toBe(false);
             expect(timer.isRunning()).toBe(false);
             expect(clock.pendingCount).toBe(0);
+        });
+
+        it('keeps the last configured duration when a zero limit is supplied by a legacy fixture', () => {
+            const { timer } = setup(0);
+
+            expect(timer.remaining.value).toBe(600);
+            timer.toggle();
+            expect(timer.active.value).toBe(true);
+        });
+    });
+
+    describe('toggle and reset', () => {
+        it('pauses without losing the remainder and resumes from it', () => {
+            const { clock, timer } = setup();
+
+            timer.toggle();
+            clock.advance(5000);
+            expect(timer.remaining.value).toBe(55);
+
+            timer.toggle();
+            expect(timer.active.value).toBe(false);
+            expect(timer.isRunning()).toBe(false);
+            clock.advance(10_000);
+            expect(timer.remaining.value).toBe(55);
+
+            timer.toggle();
+            expect(timer.active.value).toBe(true);
+            clock.advance(1000);
+            expect(timer.remaining.value).toBe(54);
+        });
+
+        it('reset restores the full duration and pauses', () => {
+            const { clock, timer } = setup(2);
+
+            timer.toggle();
+            clock.advance(10_000);
+            expect(timer.remaining.value).toBe(110);
+
+            timer.reset();
+            expect(timer.remaining.value).toBe(120);
+            expect(timer.active.value).toBe(false);
+            expect(timer.isRunning()).toBe(false);
+            expect(clock.pendingCount).toBe(0);
+
+            clock.advance(5000);
+            expect(timer.remaining.value).toBe(120);
         });
     });
 
@@ -78,7 +132,7 @@ describe('session fatigue timer', () => {
         it('spends one second per tick', () => {
             const { clock, timer } = setup();
 
-            timer.startIfNeeded();
+            timer.toggle();
             expect(timer.remaining.value).toBe(60);
             expect(clock.pendingCount).toBe(1);
 
@@ -96,7 +150,7 @@ describe('session fatigue timer', () => {
         it('freezes the remainder while paused and shifts the deadline', () => {
             const { clock, timer, setGate } = setup();
 
-            timer.startIfNeeded();
+            timer.toggle();
             clock.advance(5000);
             expect(timer.remaining.value).toBe(55);
 
@@ -113,7 +167,7 @@ describe('session fatigue timer', () => {
         it('cannot expire while paused on the last second', () => {
             const { clock, timer, onExpired, setGate } = setup();
 
-            timer.startIfNeeded();
+            timer.toggle();
             clock.advance(59_000);
             expect(timer.remaining.value).toBe(1);
 
@@ -129,7 +183,7 @@ describe('session fatigue timer', () => {
         it('stops itself and calls onExpired exactly once', () => {
             const { clock, timer, onExpired } = setup();
 
-            timer.startIfNeeded();
+            timer.toggle();
             clock.advance(59_000);
             expect(timer.remaining.value).toBe(1);
             expect(onExpired).not.toHaveBeenCalled();
@@ -138,15 +192,31 @@ describe('session fatigue timer', () => {
             expect(timer.remaining.value).toBe(0);
             expect(onExpired).toHaveBeenCalledTimes(1);
             expect(timer.isRunning()).toBe(false);
+            expect(timer.active.value).toBe(false);
             expect(clock.pendingCount).toBe(0);
 
             clock.advance(60_000);
             expect(onExpired).toHaveBeenCalledTimes(1);
         });
+
+        it('play after expiry restarts from the full duration', () => {
+            const { clock, timer } = setup();
+
+            timer.toggle();
+            clock.advance(60_000);
+            expect(timer.remaining.value).toBe(0);
+            expect(timer.active.value).toBe(false);
+
+            timer.toggle();
+            expect(timer.active.value).toBe(true);
+            expect(timer.remaining.value).toBe(60);
+            clock.advance(1000);
+            expect(timer.remaining.value).toBe(59);
+        });
     });
 
     describe('settings sync', () => {
-        it('follows the new limit while idle', () => {
+        it('follows a new duration while idle', () => {
             const { settings, timer } = setup();
 
             settings.value = {
@@ -156,12 +226,13 @@ describe('session fatigue timer', () => {
             timer.syncWithSettings(settings.value);
 
             expect(timer.remaining.value).toBe(180);
+            expect(timer.active.value).toBe(false);
         });
 
-        it('keeps the running remainder', () => {
+        it('a new duration resets a running countdown to the new full value and pauses it', () => {
             const { clock, settings, timer } = setup();
 
-            timer.startIfNeeded();
+            timer.toggle();
             clock.advance(1000);
             expect(timer.remaining.value).toBe(59);
 
@@ -171,24 +242,45 @@ describe('session fatigue timer', () => {
             };
             timer.syncWithSettings(settings.value);
 
+            expect(timer.remaining.value).toBe(180);
+            expect(timer.active.value).toBe(false);
+            expect(timer.isRunning()).toBe(false);
+            expect(clock.pendingCount).toBe(0);
+        });
+
+        it('an unrelated settings change keeps the running remainder', () => {
+            const { clock, settings, timer } = setup();
+
+            timer.toggle();
+            clock.advance(1000);
             expect(timer.remaining.value).toBe(59);
+
+            settings.value = {
+                ...settings.value,
+                system: { ...settings.value.system, muted: true },
+            };
+            timer.syncWithSettings(settings.value);
+
+            expect(timer.remaining.value).toBe(59);
+            expect(timer.active.value).toBe(true);
+            expect(timer.isRunning()).toBe(true);
         });
     });
 
     describe('stop', () => {
         it('cancels the pending tick and keeps the remainder', () => {
-            const { clock, timer, onExpired } = setup();
+            const { clock, timer } = setup();
 
-            timer.startIfNeeded();
+            timer.toggle();
             expect(clock.pendingCount).toBe(1);
 
             timer.stop();
             expect(timer.isRunning()).toBe(false);
+            expect(timer.active.value).toBe(false);
             expect(clock.pendingCount).toBe(0);
 
             clock.advance(60_000);
             expect(timer.remaining.value).toBe(60);
-            expect(onExpired).not.toHaveBeenCalled();
         });
     });
 });

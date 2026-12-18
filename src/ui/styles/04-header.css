@@ -2,6 +2,7 @@
    Block: Header (System Controls)
    ========================================================================== */
 #top-bar {
+    position: relative;
     z-index: var(--z-topbar);
     flex-shrink: 0;
     display: flex;
@@ -16,16 +17,15 @@
 }
 
 /*
- * The nazar is a logomark, not a glyph: it keeps its display size while the wordmark
- * around it scales down, so the brand never turns into a tiny dot. On a wide viewport
- * `1.1em` is already larger, so that size is untouched.
+ * The nazar sits in a lighter circular backing like the HUD buttons, but it is a
+ * logomark rather than a control. The default Twemoji colours stay untouched: the
+ * circle lifts the bead off the dark header without sharpening the artwork.
  */
-#app-title img.emoji {
-    width: max(16px, 1.1em);
-    height: max(16px, 1.1em);
-}
-
 #app-title {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
     margin: 0;
     font-size: 16px;
     font-weight: 700;
@@ -34,16 +34,127 @@
     white-space: nowrap;
     flex: 1 1 auto;
     overflow: hidden;
+}
+
+.brand-mark {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid var(--color-white-a12);
+    background-color: var(--color-surface-control-hover);
+    box-shadow: inset 0 1px 0 var(--color-white-a08), 0 1px 2px var(--color-black-a20);
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.brand-mark img.emoji {
+    display: block;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    border-radius: 0;
+    filter: none;
+    box-shadow: none;
+}
+
+.brand-mark[aria-expanded="true"] {
+    border-color: var(--color-accent-a40);
+    box-shadow: inset 0 1px 0 var(--color-white-a12), 0 0 0 1px var(--color-accent-a25);
+}
+
+@media (hover: hover) {
+    .brand-mark:hover {
+        background-color: var(--color-surface-button-pressed);
+        border-color: var(--color-white-a20);
+        box-shadow: inset 0 1px 0 var(--color-white-a12), 0 0 10px var(--color-accent-strong-a20);
+    }
+}
+
+.brand-name {
+    min-width: 0;
+    overflow: hidden;
     text-overflow: ellipsis;
 }
 
-/*
- * Narrow screens: keep a little air after the wordmark so it never sits flush against
- * the first circle. The padding shrinks only the text area; the circles do not move.
- */
-@media (max-width: 480px) {
-    #app-title {
-        padding-right: 8px;
+/* Author card of the nazar Easter egg; it floats under the header without moving layout. */
+.brand-about {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: clamp(10px, 3vw, 16px);
+    z-index: 1;
+    width: min(310px, calc(100vw - 24px));
+    padding: 12px 14px;
+    border-radius: var(--radius-elements);
+    border: 1px solid var(--color-accent-a25);
+    background: var(--color-surface-raised);
+    color: var(--color-ink-secondary);
+    box-shadow: 0 12px 30px var(--color-black-a40), inset 0 1px 0 var(--color-white-a05);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.45;
+    letter-spacing: 0;
+    text-align: left;
+    white-space: normal;
+    animation: brand-about-in 0.18s ease-out;
+}
+
+.brand-about__head {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+}
+
+.brand-about__name {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--color-accent-text);
+    letter-spacing: 0.3px;
+}
+
+.brand-about__version {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--color-ink-muted);
+}
+
+.brand-about__text {
+    margin: 8px 0 0;
+}
+
+.brand-about__egg {
+    margin: 6px 0 0;
+    font-size: 11px;
+    color: var(--color-ink-muted);
+}
+
+.brand-about__link {
+    display: inline-block;
+    margin-top: 8px;
+    color: var(--color-accent-text);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+@keyframes brand-about-in {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .brand-about {
+        animation: none;
+    }
+
+    .brand-mark {
+        transition: none;
     }
 }
 
@@ -59,6 +170,194 @@
     align-items: center;
     gap: clamp(4px, 1.5vw, 10px);
     flex-shrink: 0;
+}
+
+/* Long oval Pomodoro capsule: neutral dark pill with two round controls inside. */
+#timer-capsule {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex: none;
+    height: clamp(32px, 5dvh, 36px);
+    padding: 0 5px;
+    border-radius: var(--radius-pill);
+    background: var(--color-surface-control);
+    border: 1px solid var(--color-border-a30);
+    color: var(--color-ink-secondary);
+    transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+#timer-capsule.timer-capsule--active {
+    background: var(--color-surface-pressed);
+    border-color: var(--color-accent-a30);
+    color: var(--color-ink);
+}
+
+#timer-capsule.timer-capsule--finished {
+    border-color: var(--color-danger-a30);
+    color: var(--color-danger-text);
+}
+
+.timer-capsule__readout {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 16px;
+}
+
+.timer-capsule__tomato {
+    display: block;
+    flex: none;
+    width: 18px;
+    height: 18px;
+    object-fit: contain;
+    /* Optical lift: the tomato mass sits below the digits' centre line. */
+    transform: translateY(-2px);
+}
+
+.timer-capsule__time {
+    display: inline-flex;
+    align-items: center;
+}
+
+.timer-capsule__time .roll-number {
+    height: 16px;
+}
+
+.timer-round {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid var(--color-border-a30);
+    background: var(--color-surface-control-hover);
+    color: var(--color-ink);
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.timer-round svg {
+    display: block;
+    width: 12px;
+    height: 12px;
+    shape-rendering: geometricPrecision;
+}
+
+.timer-round--reset {
+    width: 22px;
+    height: 22px;
+    color: var(--color-ink-muted);
+}
+
+.timer-round--reset svg {
+    width: 13px;
+    height: 13px;
+}
+
+#timer-capsule.timer-capsule--active .timer-round--toggle {
+    background: var(--color-accent-a30);
+    border-color: var(--color-accent-a40);
+}
+
+.timer-round:active {
+    background: var(--color-surface-button-pressed);
+}
+
+@media (max-width: 480px) {
+    #top-bar {
+        padding-left: 6px;
+        padding-right: 6px;
+    }
+
+    #app-title {
+        gap: 3px;
+    }
+
+    .brand-mark {
+        width: 24px;
+        height: 24px;
+    }
+
+    .brand-mark img.emoji {
+        width: 16px;
+        height: 16px;
+    }
+
+    #top-controls {
+        gap: 2px;
+    }
+
+    #top-controls .control-btn {
+        width: clamp(28px, 4.6dvh, 32px);
+        height: clamp(28px, 4.6dvh, 32px);
+    }
+
+    #timer-capsule {
+        gap: 1px;
+        padding: 0 2px;
+    }
+
+    .timer-capsule__readout {
+        gap: 1px;
+        font-size: 12px;
+        line-height: 14px;
+    }
+
+    .timer-capsule__tomato {
+        width: 16px;
+        height: 16px;
+    }
+
+    .timer-capsule__time .roll-number {
+        height: 14px;
+    }
+
+    .timer-round {
+        width: 21px;
+        height: 21px;
+    }
+
+    .timer-round--reset {
+        width: 18px;
+        height: 18px;
+    }
+
+    .timer-round svg {
+        width: 9px;
+        height: 9px;
+    }
+
+    .timer-round--reset svg {
+        width: 10px;
+        height: 10px;
+    }
+}
+
+/* On the narrowest phones the oval timer and five circles leave no room for the wordmark:
+   keep the nazar mark alone rather than clipping the initials. */
+@media (max-width: 339px) {
+    #app-title {
+        font-size: 0;
+        letter-spacing: 0;
+        gap: 3px;
+    }
+
+    .brand-name {
+        display: none;
+    }
+
+    .brand-about {
+        left: 6px;
+        width: min(292px, calc(100vw - 12px));
+    }
 }
 
 .control-btn {

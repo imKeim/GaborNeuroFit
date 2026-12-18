@@ -53,8 +53,8 @@
     left: 50%;
     transform: translate(-50%, -50%) translateZ(0);
     backface-visibility: hidden;
-    width: 0.66em;
-    height: 0.66em;
+    width: 0.72em;
+    height: 0.72em;
     display: block;
     pointer-events: none;
     /* Hidden states delay the visibility flip so the 150 ms opacity fade is seen. */
@@ -75,15 +75,15 @@
 
 #container[data-app-mode="rds"] #cross {
     display: block;
-    font-size: 36px;
+    font-size: 42px;
 }
 
 /* Gabor Mode: Cross size strictly tied to difficulty level (Dynamic) */
-#container[data-app-mode="gabor"][data-level="1"] #cross { font-size: 36px; }
-#container[data-app-mode="gabor"][data-level="2"] #cross { font-size: 28px; }
-#container[data-app-mode="gabor"][data-level="3"] #cross { font-size: 22px; }
-#container[data-app-mode="gabor"][data-level="4"] #cross { font-size: 16px; }
-#container[data-app-mode="gabor"][data-level="5"] #cross { font-size: 12px; }
+#container[data-app-mode="gabor"][data-level="1"] #cross { font-size: 42px; }
+#container[data-app-mode="gabor"][data-level="2"] #cross { font-size: 34px; }
+#container[data-app-mode="gabor"][data-level="3"] #cross { font-size: 28px; }
+#container[data-app-mode="gabor"][data-level="4"] #cross { font-size: 22px; }
+#container[data-app-mode="gabor"][data-level="5"] #cross { font-size: 18px; }
 
 /* 
  * Calibration mode or Diagnostic modes (RDS/Synop) 
@@ -92,7 +92,7 @@
 #container.calibration-active[data-app-mode] #cross,
 #container[data-app-mode="rds"] #cross,
 #container[data-app-mode="synoptophore"] #cross {
-    font-size: 36px;
+    font-size: 42px;
 }
 
 #container[data-cross-state="hidden"] #cross {
@@ -134,16 +134,36 @@
     cursor: move;
 }
 
-.cross-line-h, .cross-line-v {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    background-color: var(--color-neutral-dark);
-    border-radius: 1px;
-    box-shadow: 0 0 0 1px var(--color-silver-a80);
+/*
+ * The fixation cross is one vector glyph: a single pale halo stroke under the
+ * whole plus and one dark core stroke above it. Sibling lines with their own
+ * box-shadows used to cut each other at the crossing and their fractional
+ * `0.055em` thickness fell below a physical pixel on stages 4-5, so one arm
+ * could vanish at some browser zooms. Non-scaling strokes keep the core at a
+ * full 2.4 px while the box (tied to the Gabor level via `#cross` font-size)
+ * still sets the arm length.
+ */
+.cross-glyph {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
 }
 
-.cross-line-h { width: 0.44em; height: 0.055em; }
-.cross-line-v { width: 0.055em; height: 0.44em; }
+.cross-glyph path {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+}
+
+.cross-glyph__halo {
+    stroke: var(--color-silver-a80);
+    stroke-width: 4.8px;
+}
+
+.cross-glyph__core {
+    stroke: var(--color-neutral-dark);
+    stroke-width: 2.4px;
+}
 

@@ -35,6 +35,8 @@ export interface HintPresenter {
     hintKey: Ref<string | null>;
     warning: Ref<string | null>;
     feedback: Ref<'none' | 'success' | 'error'>;
+    /** Last answered trial outcome; survives the 360 ms pulse until the next answer or reset. */
+    lastOutcome: Ref<'none' | 'success' | 'error'>;
     showHint(key: string): void;
     hoverHint(key: string | null, immediate?: boolean): void;
     showWarning(key: string): void;
@@ -46,6 +48,7 @@ export function createHintPresenter(clock: ClockPort): HintPresenter {
     const hintKey = ref<string | null>(null);
     const warning = ref<string | null>(null);
     const feedback = ref<'none' | 'success' | 'error'>('none');
+    const lastOutcome = ref<'none' | 'success' | 'error'>('none');
     let hintHandle = 0;
     let hoverDebounceHandle = 0;
     let hoverHideHandle = 0;
@@ -156,6 +159,7 @@ export function createHintPresenter(clock: ClockPort): HintPresenter {
         /** Every pulse owns a full window: a repeated answer restarts the legacy animation instead of inheriting the old deadline. */
         if (pulseHandle !== 0) clock.clearTimeout(pulseHandle);
         feedback.value = kind;
+        lastOutcome.value = kind;
         pulseHandle = clock.setTimeout(() => {
             pulseHandle = 0;
             feedback.value = 'none';
@@ -172,12 +176,14 @@ export function createHintPresenter(clock: ClockPort): HintPresenter {
             warningHandle = 0;
         }
         feedback.value = 'none';
+        lastOutcome.value = 'none';
     }
 
     return {
         hintKey,
         warning,
         feedback,
+        lastOutcome,
         showHint,
         hoverHint,
         showWarning,
