@@ -418,6 +418,7 @@ test.describe('Pixel 7 phone layout', () => {
             { width: 360, height: 640 },
             { width: 360, height: 800 },
             { width: 375, height: 667 },
+            { width: 375, height: 763 },
             { width: 390, height: 844 },
             { width: 412, height: 839 },
             { width: 430, height: 932 },
@@ -456,6 +457,12 @@ test.describe('Pixel 7 phone layout', () => {
             }
             if (viewport.width === 390 || viewport.width === 412) {
                 expect(header.brandMarkOnly, `${label}: GNF still fits`).toBe(false);
+                expect(header.nameText).toBe('GNF');
+            }
+            if (viewport.width === 375 && viewport.height === 763) {
+                // A 375 CSS px phone at full standalone height: the taller window
+                // must not grow the round controls out of the wordmark's budget.
+                expect(header.brandMarkOnly, `${label}: GNF fits at standalone height`).toBe(false);
                 expect(header.nameText).toBe('GNF');
             }
         }

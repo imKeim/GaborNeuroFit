@@ -373,9 +373,14 @@
         gap: 2px;
     }
 
+    /*
+     * Round controls follow the phone width, not the window height: in a taller
+     * standalone PWA the old `dvh` sizing grew all five buttons by 10 px together
+     * and squeezed the wordmark slot below GNF (375 px phone, 763 px window).
+     */
     #top-controls .control-btn {
-        width: clamp(28px, 4.6dvh, 32px);
-        height: clamp(28px, 4.6dvh, 32px);
+        width: clamp(28px, 7.8vw, 32px);
+        height: clamp(28px, 7.8vw, 32px);
     }
 
     #timer-capsule {
