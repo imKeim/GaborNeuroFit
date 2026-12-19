@@ -349,4 +349,55 @@ test.describe('scoreboard chips: fluid widths and text baseline', () => {
         expect(Math.abs(synop.pixel - synop.text)).toBeLessThan(0.5);
         expect(Math.abs(synop.delta - synop.text)).toBeLessThan(0.5);
     });
+
+    test('rolling digits release the animated transform once the roll finishes', async ({ page }) => {
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await page.addInitScript(() => {
+            localStorage.setItem(
+                'gnf.settings.v2',
+                JSON.stringify({
+                    version: 2,
+                    system: { lang: 'en', mode: 'synoptophore' },
+                    gabor: { timerLimitMinutes: 1 },
+                })
+            );
+        });
+        await startSynoptophore(page);
+
+        const rollingDigits = (scope: string) =>
+            page.evaluate((selector) => {
+                const cells = [...document.querySelectorAll(`${selector} .roll-cell`)].filter((cell) =>
+                    /roll-cell--(up|down)/.test(cell.className)
+                );
+                return cells.map((cell) => ({
+                    cls: cell.className,
+                    transform: getComputedStyle(cell.querySelector('.roll-glyph') as Element).transform,
+                    beforeOpacity: getComputedStyle(cell, '::before').opacity,
+                }));
+            }, scope);
+
+        // A scoreboard nudge rolls the prism X/Y digits.
+        await tapArena(page, 0.1, 0.5);
+        await expect(page.locator('#badge-prism-x')).toContainText('-1px');
+        await page.waitForTimeout(350);
+        const scoreDigits = await rollingDigits('#score-board');
+        expect(scoreDigits.length).toBeGreaterThan(0);
+        for (const digit of scoreDigits) {
+            expect(digit.transform).toBe('none');
+            expect(digit.beforeOpacity).toBe('0');
+        }
+
+        // The timer capsule rolls once per second with its own 120 ms duration.
+        const readout = page.locator('.timer-capsule__readout');
+        await expect(readout).toHaveAttribute('aria-label', /01:00/);
+        await page.locator('#btn-timer-toggle').click();
+        await expect(readout).not.toHaveAttribute('aria-label', /01:00/, { timeout: 2500 });
+        await page.waitForTimeout(350);
+        const timerDigits = await rollingDigits('#timer-capsule');
+        expect(timerDigits.length).toBeGreaterThan(0);
+        for (const digit of timerDigits) {
+            expect(digit.transform).toBe('none');
+            expect(digit.beforeOpacity).toBe('0');
+        }
+    });
 });

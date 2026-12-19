@@ -344,7 +344,7 @@
 }
 
 .roll-cell--up .roll-glyph {
-    animation: roll-glyph-up var(--roll-duration, 200ms) cubic-bezier(0.25, 0.85, 0.25, 1) both;
+    animation: roll-glyph-up var(--roll-duration, 200ms) cubic-bezier(0.25, 0.85, 0.25, 1) backwards;
 }
 
 .roll-cell--up::before {
@@ -353,7 +353,7 @@
 }
 
 .roll-cell--down .roll-glyph {
-    animation: roll-glyph-down var(--roll-duration, 200ms) cubic-bezier(0.25, 0.85, 0.25, 1) both;
+    animation: roll-glyph-down var(--roll-duration, 200ms) cubic-bezier(0.25, 0.85, 0.25, 1) backwards;
 }
 
 .roll-cell--down::before {
