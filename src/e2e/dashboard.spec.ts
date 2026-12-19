@@ -244,6 +244,43 @@ test.describe('reactive shell: legacy patient dashboard', () => {
     });
 
     /**
+     * The profile label is stretched across the row by `flex: 1`. With `for=...`
+     * that turned all empty space up to the dropdown into a click target and lit
+     * the focus ring as if the dropdown itself was pressed. Only the select box
+     * (and keyboard focus) may react; the label keeps its look but is no longer
+     * tied to the select with `for`, and the select names itself via `aria-label`.
+     */
+    test('focuses the active-profile select only when the select itself is clicked', async ({ page }) => {
+        await openDashboard(page);
+
+        const points = await page.evaluate(() => {
+            const label = document.querySelector('#stats-modal .settings-row label') as HTMLElement;
+            const select = document.getElementById('select-active-profile') as HTMLElement;
+            const range = document.createRange();
+            range.selectNodeContents(label);
+            const text = range.getBoundingClientRect();
+            const box = select.getBoundingClientRect();
+            const midY = (box.top + box.bottom) / 2;
+            return {
+                gap: { x: (text.right + box.left) / 2, y: midY },
+                text: { x: (text.left + text.right) / 2, y: (text.top + text.bottom) / 2 },
+                select: { x: (box.left + box.right) / 2, y: midY },
+            };
+        });
+
+        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+        await page.mouse.click(points.gap.x, points.gap.y);
+        expect(await page.evaluate(() => document.activeElement?.id)).not.toBe('select-active-profile');
+
+        await page.mouse.click(points.text.x, points.text.y);
+        expect(await page.evaluate(() => document.activeElement?.id)).not.toBe('select-active-profile');
+
+        await page.mouse.click(points.select.x, points.select.y);
+        expect(await page.evaluate(() => document.activeElement?.id)).toBe('select-active-profile');
+        await page.keyboard.press('Escape');
+    });
+
+    /**
      * An empty history keeps the card, because the panel marks where the sessions
      * will live. The message inside is the problem: a bright 14px row in an empty
      * frame read as a failed load. It is now set like the chart legend above — 11px,

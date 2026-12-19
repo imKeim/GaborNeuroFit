@@ -333,10 +333,11 @@ async function onFile(event: Event): Promise<void> {
 
         <!-- Profile Selector Row -->
         <div class="settings-row u-mt-xs">
-          <label data-i18n="lblActiveProfile" for="select-active-profile">{{ t('lblActiveProfile') }}</label>
+          <label data-i18n="lblActiveProfile">{{ t('lblActiveProfile') }}</label>
           <select
             id="select-active-profile"
             class="profile-select"
+            :aria-label="t('lblActiveProfile')"
             v-model="activeProfile"
           >
             <option
