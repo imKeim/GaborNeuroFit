@@ -20,6 +20,13 @@
 | Алерт / подтверждение | `shell/DialogHost.vue` (`custom-alert-modal`, `custom-confirm-modal`) | очередь диалогов | OK / Yes / No |
 | Калибровка | `shell/SettingsModal.vue` (`calibration-mode`) + `settings/SettingsHardwareTab.vue` | `fusionTestActive`, `strongEyeContrastFactor` | drag вверх/вниз, закрыть |
 
+Адаптив шапки и счёта (ADR-0016): на высоких портретных телефонах (≤440 px ширины, ≥790 px
+высоты) `ScoreBoard.vue` поднимает плашку исхода отдельной строкой между счётом и чипами и
+раздвигает панель вверх в свободный зазор (класс `has-outcome`), не двигая арену и контролы;
+короткие телефоны и десктоп оставляют прежнюю раскладку. `TopBar.vue` держит три измеряемых
+состояния бренда — полное имя, `GNF` и только знак 🧿 (`brand-mark-only`), а на ≤480 px
+капсула Pomodoro получает кнопки 24×24 px и ширину 112,42 px.
+
 ## 2. Правила кнопок (реализуются в `core/hud/hud-model.ts`)
 
 ### Gabor
