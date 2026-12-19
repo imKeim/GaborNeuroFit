@@ -232,8 +232,9 @@
     align-items: center;
 }
 
-.timer-capsule__time .roll-number {
+.timer-capsule__time .roll-cell {
     height: 16px;
+    line-height: 16px;
 }
 
 .timer-round {
@@ -326,8 +327,9 @@
         height: 16px;
     }
 
-    .timer-capsule__time .roll-number {
+    .timer-capsule__time .roll-cell {
         height: 14px;
+        line-height: 14px;
     }
 
     .timer-round {

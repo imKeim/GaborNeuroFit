@@ -101,7 +101,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: var(--outcome-width, max-content);
+    width: 100%;
     height: var(--chip-h);
     transform: translateY(-50%);
     border-radius: var(--radius-pill);
@@ -110,6 +110,7 @@
     line-height: 14px;
     font-weight: 700;
     white-space: nowrap;
+    overflow: hidden;
 }
 
 .outcome-state__layer {
@@ -244,7 +245,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 5px;
+    width: var(--chip-width, auto);
     height: var(--chip-h);
     padding: 0 9px;
     font-size: 11px;
@@ -252,6 +253,17 @@
     border-radius: var(--radius-pill);
     font-weight: 700;
     border: 1px solid var(--color-accent-strong-a15);
+    white-space: nowrap;
+    overflow: hidden;
+    transition: width 0.24s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+.badge__content {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    flex: none;
     white-space: nowrap;
 }
 
@@ -264,8 +276,7 @@
 }
 
 .badge strong {
-    display: inline-flex;
-    align-items: center;
+    display: inline;
     line-height: inherit;
 }
 
@@ -273,8 +284,7 @@
    Calendar / odometer digit roll
    ========================================================================== */
 .roll-number {
-    display: inline-flex;
-    align-items: center;
+    display: inline;
     vertical-align: baseline;
     font-variant-numeric: tabular-nums;
     font-feature-settings: "tnum" 1;
@@ -283,14 +293,15 @@
 
 .roll-cell {
     position: relative;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex: none;
+    display: inline-block;
+    vertical-align: baseline;
     width: 1ch;
     height: 1.18em;
     line-height: 1.18em;
-    overflow: hidden;
+    text-align: center;
+    white-space: nowrap;
+    overflow: visible;
+    clip-path: inset(0);
 }
 
 .roll-cell--static {
@@ -298,18 +309,16 @@
 }
 
 .roll-glyph {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+    display: inline-block;
 }
 
 .roll-cell::before {
     content: attr(data-old) / "";
     position: absolute;
     inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    display: block;
+    line-height: inherit;
+    text-align: center;
     opacity: 0;
     pointer-events: none;
 }
@@ -353,6 +362,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+    .badge,
+    .outcome-slot,
+    .outcome-slot--visible {
+        transition: none;
+    }
+
     .roll-cell .roll-glyph,
     .roll-cell::before,
     .outcome-state::after,
@@ -399,45 +414,17 @@
         font-size: 13px;
         line-height: 16px;
     }
-
-    /*
-     * Fixed widths are reserved for the synoptophore readouts, where signed pixel and
-     * prism values change length on every nudge. The Gabor/RDS chips fit their text:
-     * a reserved min-width there reads as empty padding around a short label.
-     */
-    #badge-prism-x,
-    #badge-prism-y {
-        min-width: 146px;
-    }
-
-    #badge-synop-score {
-        min-width: 64px;
-    }
-}
-
-@media (max-width: 660px) {
-    /* Same reservation on phones: the widest signed prism value fits with room to breathe. */
-    #badge-prism-x,
-    #badge-prism-y {
-        min-width: 120px;
-    }
-
-    #badge-synop-score {
-        min-width: 58px;
-    }
 }
 
 @media (max-width: 339px) {
     #badge-prism-x,
     #badge-prism-y {
-        min-width: 104px;
         padding-left: 7px;
         padding-right: 7px;
         font-size: 10px;
     }
 
     #badge-synop-score {
-        min-width: 48px;
         padding-left: 7px;
         padding-right: 7px;
         font-size: 10px;

@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useSession } from '../../../app/useSession'
 import RollingDigits from './RollingDigits.vue'
 import OutcomeGlyph from './OutcomeGlyph.vue'
+import FluidChip from './FluidChip.vue'
 
 const session = useSession()
 const { snapshot, warning, feedback, lastOutcome } = session
@@ -92,6 +93,7 @@ watch(lastOutcome, (kind) => {
   if (kind === 'success' || kind === 'error') {
     shownOutcome.value = kind
     triggerOutcomePulse()
+    scheduleMeasure()
   }
 })
 const outcomeVisible = computed(() => {
@@ -100,27 +102,35 @@ const outcomeVisible = computed(() => {
 })
 
 /**
- * Fixed slot width = the wider of the two labels in the current language. Both
- * answers therefore share one pill width: switching correct ↔ wrong never moves
- * the surrounding chips, only the appear/disappear of the slot animates layout.
+ * The visible pill follows the width of the answer it currently shows, not the
+ * widest of the two labels. Both labels stay mounted in the hidden sizer so the
+ * ResizeObserver sees locale and font changes; switching correct ↔ wrong morphs
+ * the slot between the two measured widths while the layers crossfade.
  */
-const outcomeWidth = ref(0)
-const measureEl = ref<HTMLElement | null>(null)
+const outcomeWidths = ref<Record<'success' | 'error', number>>({ success: 0, error: 0 })
+const successMeasureEl = ref<HTMLElement | null>(null)
+const errorMeasureEl = ref<HTMLElement | null>(null)
+const outcomeWidth = computed(() => (shownOutcome.value ? outcomeWidths.value[shownOutcome.value] : 0))
 let measureObserver: ResizeObserver | null = null
 
-function measureOutcomeWidth(): void {
-  const root = measureEl.value
-  if (!root) return
-  const chips = Array.from(root.querySelectorAll<HTMLElement>('.outcome-state'))
-  const widest = Math.max(0, ...chips.map((chip) => chip.getBoundingClientRect().width))
-  if (widest > 0) {
-    const rounded = Math.ceil(widest)
-    if (rounded !== outcomeWidth.value) outcomeWidth.value = rounded
+function measureOutcomeWidths(): void {
+  const read = (element: HTMLElement | null, previous: number): number => {
+    if (!element) return previous
+    const width = element.getBoundingClientRect().width
+    return width > 0 ? width : previous
+  }
+  const success = read(successMeasureEl.value, outcomeWidths.value.success)
+  const error = read(errorMeasureEl.value, outcomeWidths.value.error)
+  if (
+    Math.abs(success - outcomeWidths.value.success) > 0.05 ||
+    Math.abs(error - outcomeWidths.value.error) > 0.05
+  ) {
+    outcomeWidths.value = { success, error }
   }
 }
 
 function scheduleMeasure(): void {
-  void nextTick(measureOutcomeWidth)
+  void nextTick(measureOutcomeWidths)
 }
 
 watch([() => t('answerCorrect'), () => t('answerIncorrect'), locale], scheduleMeasure)
@@ -128,9 +138,10 @@ watch([() => t('answerCorrect'), () => t('answerIncorrect'), locale], scheduleMe
 onMounted(() => {
   scheduleMeasure()
   void document.fonts?.ready.then(scheduleMeasure)
-  if (typeof ResizeObserver !== 'undefined' && measureEl.value) {
-    measureObserver = new ResizeObserver(scheduleMeasure)
-    measureObserver.observe(measureEl.value)
+  if (typeof ResizeObserver !== 'undefined') {
+    measureObserver = new ResizeObserver(() => measureOutcomeWidths())
+    if (successMeasureEl.value) measureObserver.observe(successMeasureEl.value)
+    if (errorMeasureEl.value) measureObserver.observe(errorMeasureEl.value)
   }
   window.addEventListener('resize', scheduleMeasure)
 })
@@ -175,14 +186,14 @@ const progressWidth = computed(() => {
         :class="{ 'outcome-slot--visible': outcomeVisible }"
         :style="{ '--outcome-width': `${outcomeWidth}px` }"
       >
-        <span ref="measureEl" class="outcome-measure" aria-hidden="true">
-          <span class="outcome-state outcome-state--success">
+        <span class="outcome-measure" aria-hidden="true">
+          <span ref="successMeasureEl" class="outcome-state outcome-state--success">
             <span class="outcome-state__layer outcome-state__layer--success">
               <OutcomeGlyph kind="check" />
               <span class="outcome-state__label">{{ t('answerCorrect') }}</span>
             </span>
           </span>
-          <span class="outcome-state outcome-state--error">
+          <span ref="errorMeasureEl" class="outcome-state outcome-state--error">
             <span class="outcome-state__layer outcome-state__layer--error">
               <OutcomeGlyph kind="cross" />
               <span class="outcome-state__label">{{ t('answerIncorrect') }}</span>
@@ -216,23 +227,23 @@ const progressWidth = computed(() => {
 
       <!-- View: Gabor Badges -->
       <div id="indicators" :style="{ display: isGabor ? 'flex' : 'none' }">
-        <span class="badge badge--success"><span><span data-i18n="stage">{{ t('stage') }}</span>: <RollingDigits id="current-level" :text="level" />/5</span></span>
-        <span class="badge badge--info"><span><span data-i18n="contrast">{{ t('contrast') }}</span>: <RollingDigits id="current-contrast" :text="contrastPercent" />%</span></span>
-        <span id="badge-gabor-streak" class="badge badge--warning">🔥<strong><RollingDigits id="val-gabor-streak" :text="streak" /></strong></span>
+        <FluidChip class="badge--success"><span><span data-i18n="stage">{{ t('stage') }}</span>: <RollingDigits id="current-level" :text="level" />/5</span></FluidChip>
+        <FluidChip class="badge--info"><span><span data-i18n="contrast">{{ t('contrast') }}</span>: <RollingDigits id="current-contrast" :text="contrastPercent" />%</span></FluidChip>
+        <FluidChip id="badge-gabor-streak" class="badge--warning">🔥<strong><RollingDigits id="val-gabor-streak" :text="streak" /></strong></FluidChip>
       </div>
 
       <!-- View: Synoptophore Badges -->
       <div id="synop-indicators" class="indicators-panel" :style="{ display: isSynop ? 'flex' : 'none' }">
-        <span id="badge-prism-x" class="badge badge--info"><span v-if="isSynop">X: <strong><RollingDigits :text="`${prismSign(prismX)}${prismX}px`" :duration="120" /></strong> (<RollingDigits :text="`${prismSign(prismX)}${prismDelta(prismX)}Δ`" :duration="120" />)</span><span v-else>X: 0px (0.00Δ)</span></span>
-        <span id="badge-prism-y" class="badge badge--danger"><span v-if="isSynop">Y: <strong><RollingDigits :text="`${prismSign(prismY)}${prismY}px`" :duration="120" /></strong> (<RollingDigits :text="`${prismSign(prismY)}${prismDelta(prismY)}Δ`" :duration="120" />)</span><span v-else>Y: 0px (0.00Δ)</span></span>
-        <span id="badge-synop-score" class="badge badge--warning">🏆<strong><RollingDigits id="val-synop-score" :text="snapshot.score" /></strong></span>
+        <FluidChip id="badge-prism-x" class="badge--info"><span v-if="isSynop">X: <strong><RollingDigits :text="`${prismSign(prismX)}${prismX}px`" :duration="120" /></strong> (<RollingDigits :text="`${prismSign(prismX)}${prismDelta(prismX)}Δ`" :duration="120" />)</span><span v-else>X: 0px (0.00Δ)</span></FluidChip>
+        <FluidChip id="badge-prism-y" class="badge--danger"><span v-if="isSynop">Y: <strong><RollingDigits :text="`${prismSign(prismY)}${prismY}px`" :duration="120" /></strong> (<RollingDigits :text="`${prismSign(prismY)}${prismDelta(prismY)}Δ`" :duration="120" />)</span><span v-else>Y: 0px (0.00Δ)</span></FluidChip>
+        <FluidChip id="badge-synop-score" class="badge--warning">🏆<strong><RollingDigits id="val-synop-score" :text="snapshot.score" /></strong></FluidChip>
       </div>
 
       <!-- View: RDS Badges -->
       <div id="rds-indicators" class="indicators-panel" :style="{ display: isRds ? 'flex' : 'none' }">
-        <span id="badge-rds-level" class="badge badge--success"><span v-if="isRds">{{ t('stage') }}: <strong><RollingDigits :text="level" />/5</strong></span><span v-else>Stage: 1/5</span></span>
-        <span id="badge-rds-disparity" class="badge badge--info"><span v-if="isRds">{{ t('lblActiveDepth') }}: <strong><RollingDigits :text="snapshot.mode === 'rds' ? snapshot.disparity : 4" />px</strong></span><span v-else>Depth: 4px</span></span>
-        <span id="badge-rds-streak" class="badge badge--warning">🔥<strong><RollingDigits id="val-rds-streak" :text="streak" /></strong></span>
+        <FluidChip id="badge-rds-level" class="badge--success"><span v-if="isRds">{{ t('stage') }}: <strong><RollingDigits :text="level" />/5</strong></span><span v-else>Stage: 1/5</span></FluidChip>
+        <FluidChip id="badge-rds-disparity" class="badge--info"><span v-if="isRds">{{ t('lblActiveDepth') }}: <strong><RollingDigits :text="snapshot.mode === 'rds' ? snapshot.disparity : 4" />px</strong></span><span v-else>Depth: 4px</span></FluidChip>
+        <FluidChip id="badge-rds-streak" class="badge--warning">🔥<strong><RollingDigits id="val-rds-streak" :text="streak" /></strong></FluidChip>
       </div>
     </div>
 

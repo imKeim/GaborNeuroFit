@@ -48,6 +48,8 @@ test.describe('synoptophore: border tap and hold', () => {
 
     test('a tap on each cardinal edge nudges the target by one step', async ({ page }) => {
         await beginAligning(page);
+        await page.evaluate(() => document.fonts?.ready);
+        await page.waitForTimeout(100);
         const chipWidths = () =>
             page.evaluate(() => [...document.querySelectorAll('#synop-indicators .badge')].map((el) => Math.round(el.getBoundingClientRect().width)));
         const widths = await chipWidths();
@@ -55,9 +57,12 @@ test.describe('synoptophore: border tap and hold', () => {
         await tap(page, 0.5, 10 / 100);
         await expect.poll(() => readAxis(page, 'y')).toBe(-1);
         await expect.poll(() => readAxis(page, 'x')).toBe(0);
+        // Dynamic chips grow for a signed value and return to the zero-width pill.
+        await expect.poll(async () => (await chipWidths())[1]).toBeGreaterThan(widths[1] + 3);
 
         await tap(page, 0.5, 90 / 100);
         await expect.poll(() => readAxis(page, 'y')).toBe(0);
+        await expect.poll(async () => (await chipWidths())[1]).toBe(widths[1]);
 
         await tap(page, 10 / 100, 0.5);
         await expect.poll(() => readAxis(page, 'x')).toBe(-1);
@@ -66,12 +71,11 @@ test.describe('synoptophore: border tap and hold', () => {
         await expect
             .poll(() => page.evaluate(() => document.querySelectorAll('#badge-prism-x .roll-cell--up, #badge-prism-x .roll-cell--down').length))
             .toBeGreaterThan(0);
-        // Fixed chip widths: the row stays put while signed values change length.
-        expect(await chipWidths()).toEqual(widths);
+        await expect.poll(async () => (await chipWidths())[0]).toBeGreaterThan(widths[0] + 3);
 
         await tap(page, 90 / 100, 0.5);
         await expect.poll(() => readAxis(page, 'x')).toBe(0);
-        expect(await chipWidths()).toEqual(widths);
+        await expect.poll(chipWidths).toEqual(widths);
     });
 
     test('a corner tap nudges both axes and a centre tap leaves the target alone', async ({ page }) => {
