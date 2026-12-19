@@ -214,7 +214,7 @@ describe('session liveness: an interruption never freezes the block', () => {
         expect(phase(session)).toBe('cueing');
     });
 
-    it('restarts a fresh trial in the new mode after a mid-game mode switch', async () => {
+    it('returns to the idle start screen after a mid-game mode switch', async () => {
         const session = await boot();
         session.primary();
         settle(session);
@@ -230,13 +230,18 @@ describe('session liveness: an interruption never freezes the block', () => {
         session.closeOverlay();
         expect(gate(session)).toBe('running');
         expect(session.snapshot.value.mode).toBe('rds');
-        // Closing the sheet starts the first stereogram trial without another click.
+        // Closing the sheet must not press Start on the patient's behalf.
+        expect(phase(session)).toBe('idle');
+        vi.advanceTimersByTime(1000);
+        expect(phase(session)).toBe('idle');
+
+        session.primary();
         expect(phase(session)).toBe('cueing');
         settle(session);
         expect(phase(session)).toBe('awaiting');
     });
 
-    it('restarts a fresh trial after a mid-game Gabor protocol switch', async () => {
+    it('returns to the idle start screen after a mid-game Gabor protocol switch', async () => {
         const session = await boot({ gabor: { preset: 'occlusion', autoAdvance: false } });
         session.primary();
         settle(session);
@@ -252,6 +257,11 @@ describe('session liveness: an interruption never freezes the block', () => {
 
         session.closeOverlay();
         expect(gate(session)).toBe('running');
+        expect(phase(session)).toBe('idle');
+        vi.advanceTimersByTime(1000);
+        expect(phase(session)).toBe('idle');
+
+        session.primary();
         expect(phase(session)).toBe('cueing');
         settle(session);
         expect(phase(session)).toBe('awaiting');

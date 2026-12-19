@@ -168,8 +168,6 @@ function createFacade(): SessionFacade {
     const fusionTest = ref(false);
     let wasPausedBeforeFusion = false;
     let wasPausedBeforeOverlay = false;
-    /** A mode/protocol/stage change mid-game starts a fresh trial when the sheet closes. */
-    let restartAfterOverlay = false;
     const milestone = ref<'none' | 'mastered' | 'limit'>('none');
 
     // --- Legacy dialogs ---
@@ -503,8 +501,7 @@ function createFacade(): SessionFacade {
 
         // A therapy protocol change is a new block: counters, history and stage
         // start over, while the independent Pomodoro timer keeps its remainder.
-        // The sheet keeps its pause; a change made during a live block starts
-        // the first trial of the new protocol as soon as it closes.
+        // The new block always waits at its idle start screen for an explicit Start.
         if (blockReset) {
             const wasPaused = paused.value;
             // Force the machine back to idle before resetting the state refs; a bare
@@ -516,27 +513,20 @@ function createFacade(): SessionFacade {
                 paused.value = true;
                 drivers.pause();
             }
-            if (ui.overlay !== null) {
-                if (wasMidTrial && !wasPausedBeforeOverlay) restartAfterOverlay = true;
-            } else if (wasMidTrial && !wasPaused) {
-                mechanics.primary();
-            }
             return;
         }
 
         // A stimulus-affecting switch mid-trial drops the old patch at once: the
         // cross/stage/protocol must never look new while the old Gabor patch stays.
         // Counters/history stay (a starting-stage change preserves the block); the
-        // new trial starts immediately, or right after the settings sheet closes.
+        // next trial waits for an explicit Start instead of running on its own.
         const restartTrial =
             options.repaint !== false &&
             wasMidTrial &&
             ((mode.value === 'gabor' && (presetChanged || startLevelChanged)) ||
                 (mode.value === 'rds' && startDisparityChanged));
         if (restartTrial) {
-            if (ui.overlay !== null && !wasPausedBeforeOverlay) restartAfterOverlay = true;
             mechanics.abortTrial();
-            if (ui.overlay === null) mechanics.primary();
             return;
         }
 
@@ -606,7 +596,6 @@ function createFacade(): SessionFacade {
             return;
         }
 
-        const wasMidTrial = activePhase.value !== 'idle' && activePhase.value !== 'completed';
         const enteringGabor = mode.value !== 'gabor' && next === 'gabor';
 
         if (mode.value === 'gabor' && next !== 'gabor') {
@@ -667,12 +656,9 @@ function createFacade(): SessionFacade {
             paused.value = true;
             drivers.pause();
         }
+        // Switching mode always lands on the new mode's idle start screen; a live
+        // trial is dropped and the patient starts the next one explicitly.
         arenaRenderer.renderIdle();
-
-        // Switching mode mid-game resets the block and, once the settings sheet closes,
-        // starts the new mode's first trial right away instead of leaving a stale
-        // patch or an idle field under a changed cross.
-        if (wasMidTrial && ui.overlay !== null && !wasPausedBeforeOverlay) restartAfterOverlay = true;
     }
 
     function openOverlay(name: 'settings' | 'stats' | 'info'): void {
@@ -691,8 +677,6 @@ function createFacade(): SessionFacade {
     function closeOverlay(): void {
         const wasOpen = ui.overlay !== null;
         const wasFusion = fusionTest.value;
-        const shouldRestart = restartAfterOverlay;
-        restartAfterOverlay = false;
         if (wasFusion) toggleFusionTest();
         ui.close();
         if (wasOpen && !wasFusion) audio.play('uiClick');
@@ -702,9 +686,6 @@ function createFacade(): SessionFacade {
             // Opening the sheet stopped the arena loop; resuming the machine does not
             // restart it, so the frame would stay frozen under a running-trial label.
             arenaRenderer.resumeLoop();
-            if (shouldRestart && gate.value === 'running' && activePhase.value === 'idle') {
-                mechanics.primary();
-            }
         }
         wasPausedBeforeOverlay = false;
     }

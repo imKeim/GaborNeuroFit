@@ -116,12 +116,14 @@ describe('session stage switching: settings reach the live block at once', () =>
 
         expect(gabor(session).level).toBe(4);
         expect(gabor(session).total).toBe(1);
-        // The old patch is dropped and a new level-4 trial starts at once; the
-        // live stage/cross and the drawn patch can no longer disagree.
+        // The old patch is dropped and the block waits at idle; it only starts
+        // again on an explicit press, never on the patient's behalf.
+        expect(session.snapshot.value.phase).toBe('idle');
+        session.primary();
         expect(session.snapshot.value.phase).toBe('cueing');
     });
 
-    it('re-rolls the active RDS trial when the starting disparity changes mid-block', async () => {
+    it('drops the active RDS trial to idle when the starting disparity changes mid-block', async () => {
         const session = await boot({
             ...BASE,
             system: { ...BASE.system, mode: 'rds' },
@@ -137,7 +139,9 @@ describe('session stage switching: settings reach the live block at once', () =>
 
         expect(rds(session).disparity).toBe(2);
         expect(rds(session).level).toBe(4);
-        // The old stereogram is dropped and a fresh trial starts at the new disparity.
+        // The old stereogram is dropped; the next trial starts at the new disparity on demand.
+        expect(rds(session).phase).toBe('idle');
+        session.primary();
         expect(rds(session).phase).toBe('cueing');
     });
 
