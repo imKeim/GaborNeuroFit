@@ -29,6 +29,7 @@ const brandButtonEl = ref<HTMLButtonElement | null>(null)
 const aboutEl = ref<HTMLElement | null>(null)
 let measureObserver: ResizeObserver | null = null
 let measureFrame = 0
+let armAfterMeasure = false
 
 type BrandMode = 'full' | 'compact' | 'mark'
 
@@ -78,21 +79,27 @@ function measureBrand(): void {
   setBrand(next)
 }
 
-function scheduleMeasure(afterMeasured?: () => void): void {
+function scheduleMeasure(): void {
   cancelAnimationFrame(measureFrame)
   // Two frames: one after the current layout, one after the emoji images settle.
   measureFrame = requestAnimationFrame(() => {
     measureBrand()
     measureFrame = requestAnimationFrame(() => {
       measureBrand()
-      afterMeasured?.()
+      if (armAfterMeasure) {
+        armAfterMeasure = false
+        brandReady.value = true
+      }
     })
   })
 }
 
 function armBrandMorph(): void {
   if (brandReady.value) return
-  brandReady.value = true
+  // Remember the arming request on the pending measurement: a ResizeObserver
+  // callback may cancel the scheduled pair, and the next pair must still arm.
+  armAfterMeasure = true
+  scheduleMeasure()
 }
 
 onMounted(() => {
@@ -107,9 +114,9 @@ onMounted(() => {
   // Arm the width/layer transitions only after the fonts settle and their
   // measurement pass has completed, so initial boot never animates.
   if (document.fonts?.ready) {
-    void document.fonts.ready.then(() => scheduleMeasure(armBrandMorph), armBrandMorph)
+    void document.fonts.ready.then(armBrandMorph, armBrandMorph)
   } else {
-    scheduleMeasure(armBrandMorph)
+    armBrandMorph()
   }
 })
 
@@ -117,6 +124,7 @@ onBeforeUnmount(() => {
   cancelAnimationFrame(measureFrame)
   measureObserver?.disconnect()
   document.removeEventListener('pointerdown', onOutsidePointerDown)
+  armAfterMeasure = false
   brandReady.value = false
 })
 
