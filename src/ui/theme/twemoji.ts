@@ -39,7 +39,7 @@ export function parseEmoji(root: HTMLElement | null): void {
  * they open (`main:src/ui/modal.ts`), so a closed handbook keeps its raw emoji text
  * and the parity snapshot of a quiet screen stays identical.
  */
-const ROOTS = ['app-wrapper', 'settings-modal', 'stats-modal', 'rotation-mark', 'min-size-mark'];
+const ROOTS = ['app-wrapper', 'settings-modal', 'stats-modal', 'rotation-mark', 'min-size-blocker'];
 
 function scheduleParse(): void {
     if (frame !== 0) return;

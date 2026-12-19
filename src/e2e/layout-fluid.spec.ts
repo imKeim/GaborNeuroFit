@@ -246,6 +246,8 @@ test.describe('fluid two-row narrow layout', () => {
                 display: getComputedStyle(blocker).display,
                 text: document.getElementById('min-size-text')?.textContent ?? '',
                 markSrc: document.querySelector('#min-size-mark img.emoji')?.getAttribute('src') ?? '',
+                laptopSrc: document.querySelector('#min-size-text img.emoji')?.getAttribute('src') ?? '',
+                laptopAlt: document.querySelector('#min-size-text img.emoji')?.getAttribute('alt') ?? '',
                 markRect: (() => {
                     const mark = document.getElementById('min-size-mark')!.getBoundingClientRect();
                     return [mark.width, mark.height];
@@ -260,7 +262,8 @@ test.describe('fluid two-row narrow layout', () => {
         });
         expect(shield.display, 'shield is shown below the minimum').toBe('flex');
         expect(shield.text, 'notice names the minimum size').toContain('320×568');
-        expect(shield.text, 'notice carries the laptop emoji').toContain('💻');
+        expect(shield.laptopSrc, 'notice uses the local Twemoji laptop asset').toMatch(/1f4bb\.svg$/);
+        expect(shield.laptopAlt, 'Twemoji laptop keeps its emoji alt text').toBe('💻');
         expect(shield.markSrc, 'shield shows the same nazar mark as the rotate screen').toMatch(/1f9ff\.svg$/);
         expect(shield.markRect[0], 'nazar mark is visible above the notice').toBeGreaterThan(20);
         expect(shield.width, 'shield spans the viewport width').toBeCloseTo(shield.viewport[0], 0);
@@ -322,7 +325,7 @@ test.describe('fluid two-row narrow layout', () => {
                 duration
             );
 
-        const fullToShort = sampleDuring(560);
+        const fullToShort = sampleDuring(900);
         await page.setViewportSize({ width: 640, height: 700 });
         const toShort = await fullToShort;
         await page.waitForTimeout(80);
@@ -334,7 +337,7 @@ test.describe('fluid two-row narrow layout', () => {
         const shortWidth = await page.evaluate(
             () => document.querySelector('#app-title .brand-name')!.getBoundingClientRect().width
         );
-        const shortToMark = sampleDuring(560);
+        const shortToMark = sampleDuring(900);
         await page.setViewportSize({ width: 360, height: 640 });
         const toMark = await shortToMark;
         await page.waitForTimeout(80);
@@ -343,7 +346,7 @@ test.describe('fluid two-row narrow layout', () => {
             await page.evaluate(() => document.getElementById('app-title')!.classList.contains('brand-mark-only'))
         ).toBe(true);
 
-        const markToShort = sampleDuring(560);
+        const markToShort = sampleDuring(900);
         await page.setViewportSize({ width: 390, height: 844 });
         const fromMark = await markToShort;
         await page.waitForTimeout(80);
@@ -423,3 +426,4 @@ test.describe('fluid two-row narrow layout', () => {
         }
     });
 });
+

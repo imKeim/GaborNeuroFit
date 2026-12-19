@@ -31,7 +31,9 @@ const CLINICAL_EMOJIS: string[] = [
   // System Help & Tooltips
   '🏥', '🎮', '🧭',
   // System Warnings & Validations
-  '⚠️', '✔️', '❌', '⏱️'
+  '⚠️', '✔️', '❌', '⏱️',
+  // Window Shields
+  '💻'
 ];
 
 /**

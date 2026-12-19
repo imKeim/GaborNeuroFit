@@ -31,6 +31,22 @@ async function violations(page: Page): Promise<string[]> {
 }
 
 async function expectClean(page: Page): Promise<void> {
+    // Hovering or starting a trial flips the status bar into hint mode, which fades the
+    // mode line out over 0.2 s; axe must measure contrast on the settled frame, not a
+    // half-transparent mid-fade sample.
+    await page.evaluate(async () => {
+        const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        // Let Vue flush the click/space handler into class changes before sampling.
+        await frame();
+        await frame();
+        while (true) {
+            const content = document.querySelector('#mode-status-bar .status-content');
+            if (!content) return;
+            const opacity = Number(getComputedStyle(content).opacity);
+            if (opacity === 0 || opacity === 1) return;
+            await frame();
+        }
+    });
     expect(await violations(page)).toEqual([]);
 }
 
