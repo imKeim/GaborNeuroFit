@@ -94,6 +94,15 @@ node scripts/audit/skin/capture.mjs --url http://127.0.0.1:5199/ --out C:\Temp\c
 В L/R-тесте из RDS строка показывается инлайн-стилем и в эталон `calibration`
 (снятый в Gabor) не попадает.
 
+19.12.2026 (жидкие чипы и базовая линия цифр, `ADR-0013`): пересняты все 16
+`*.styles.json` — изменения только внутри `#score-board` и `#timer-capsule`.
+Причины: у бейджей появилась измерительная обёртка `.badge__content`, gap переехал
+на неё; у чипов появились `width`/`overflow: hidden` и `transition`; сняты
+`min-width` синоптофора; плашка исхода получила `width: 100%` и `overflow: hidden`;
+RollingDigits переведён на `inline`/`inline-block` с `clip-path` (в таймере высота
+ячейки явно 16/14 px вместо 16.52 px); у `.badge strong` снят `inline-flex`.
+Арена, шторки, дашборд, шапка и высоты строк не сдвинулись; `audit:styles` 16/16.
+
 18.12.2026 (кольцо фокуса у Default Patient, `44a7cbb`): пересняты все 16
 `*.styles.json` — у `.modal-scroll-body` изменились только `height`, `margin-top`
 и `padding-top` (+4 px к высоте и клипу сверху); контент модалок не сдвинулся.
