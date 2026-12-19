@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSession } from '../../../app/useSession'
+import { useHintAffordance } from '../../hint-affordance'
 import RollingDigits from './RollingDigits.vue'
 
 const session = useSession()
@@ -31,17 +32,8 @@ const toggleHintKey = computed(() => {
   return timerRemaining.value < full ? 'hintTimerResume' : 'hintTimerStart'
 })
 
-function enterHint(key: string): void {
-  session.hoverHint(key)
-}
-
-function leaveHint(): void {
-  session.hoverHint(null)
-}
-
-function focusHint(key: string): void {
-  session.hoverHint(key, true)
-}
+const toggleHints = useHintAffordance(toggleHintKey)
+const resetHints = useHintAffordance('hintTimerReset')
 </script>
 
 <template>
@@ -59,10 +51,7 @@ function focusHint(key: string): void {
       :aria-label="toggleLabel"
       :aria-pressed="String(timerActive)"
       :data-hint="toggleHintKey"
-      @pointerenter="enterHint(toggleHintKey)"
-      @pointerleave="leaveHint()"
-      @focusin="focusHint(toggleHintKey)"
-      @focusout="leaveHint()"
+      v-on="toggleHints"
       @click="session.toggleTimer()"
     >
       <svg v-if="!timerActive" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -91,10 +80,7 @@ function focusHint(key: string): void {
       class="timer-round timer-round--reset"
       :aria-label="t('ariaTimerReset')"
       data-hint="hintTimerReset"
-      @pointerenter="enterHint('hintTimerReset')"
-      @pointerleave="leaveHint()"
-      @focusin="focusHint('hintTimerReset')"
-      @focusout="leaveHint()"
+      v-on="resetHints"
       @click="session.resetTimer()"
     >
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">

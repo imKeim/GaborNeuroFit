@@ -15,6 +15,8 @@ import { installPressSound } from '../../sound/press-sound'
 import { awardFor } from '../../award'
 import { createCalibrationFit } from '../../calibration-fit'
 import { mountTwemoji } from '../../theme/twemoji'
+import { installAssetGuard } from '../../asset-guard'
+import { installHintClickGuard } from '../../hint-affordance'
 
 const session = useSession()
 const { overlay, feedback, fusionTestActive, dialog, completionReason, mode, settings, hud } = session
@@ -33,6 +35,8 @@ const calibrationFit = createCalibrationFit(() => session.resize())
  * reset, export, calibration nudges) so none of them ticks twice.
  */
 let stopPressSound: (() => void) | undefined
+let stopAssetGuard: (() => void) | undefined
+let stopHintClickGuard: (() => void) | undefined
 
 watch(fusionTestActive, () => calibrationFit.sync(), { flush: 'post' })
 
@@ -95,6 +99,8 @@ onMounted(() => {
   wrapper?.classList.add('loaded')
   wrapper?.addEventListener('transitionend', onWrapperSettled)
   mountTwemoji()
+  stopHintClickGuard = installHintClickGuard()
+  stopAssetGuard = installAssetGuard()
   stopPressSound = installPressSound(() => session.uiSound('click'))
   window.addEventListener('resize', onViewportResize)
 })
@@ -103,6 +109,8 @@ onBeforeUnmount(() => {
   document.getElementById('app-wrapper')?.removeEventListener('transitionend', onWrapperSettled)
   window.removeEventListener('resize', onViewportResize)
   stopPressSound?.()
+  stopAssetGuard?.()
+  stopHintClickGuard?.()
   calibrationFit.clear()
   session.detachArena()
 })

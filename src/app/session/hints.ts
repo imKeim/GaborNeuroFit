@@ -39,6 +39,14 @@ export interface HintPresenter {
     lastOutcome: Ref<'none' | 'success' | 'error'>;
     showHint(key: string): void;
     hoverHint(key: string | null, immediate?: boolean): void;
+    /**
+     * Touch press: shows `key` at once and holds it without a timer until
+     * `releaseHint` starts the standard hover budget. Mouse hover and focus
+     * traffic are ignored while the touch owns the bar, so the focus events of
+     * the same tap can never shorten or cancel the held caption.
+     */
+    pressHint(key: string): void;
+    releaseHint(): void;
     showWarning(key: string): void;
     pulseFeedback(kind: 'success' | 'error'): void;
     resetHintState(): void;
@@ -57,6 +65,8 @@ export function createHintPresenter(clock: ClockPort): HintPresenter {
     let pulseHandle = 0;
     /** An action hint owns the bar and ignores `mouseout`, exactly like the reference. */
     let hintActionLocked = false;
+    /** A finger is holding a hint target; the caption stays until release. */
+    let touchHeld = false;
     /** Gameplay hints educate once per page load, not once per trial. */
     const gameplayHintsShown = new Set<string>();
 
@@ -98,6 +108,7 @@ export function createHintPresenter(clock: ClockPort): HintPresenter {
             gameplayHintsShown.add(key);
         }
         clearHintTimers();
+        touchHeld = false;
         hintActionLocked = true;
         displayHint(key, gameplay ? GAMEPLAY_HINT_MS : SYSTEM_HINT_MS);
     }
@@ -109,7 +120,7 @@ export function createHintPresenter(clock: ClockPort): HintPresenter {
      */
     function hoverHint(key: string | null, immediate = false): void {
         if (key !== null && GAMEPLAY_HINT_KEYS.has(key)) return;
-        if (hintActionLocked) return;
+        if (hintActionLocked || touchHeld) return;
         if (hoverHideHandle !== 0) {
             clock.clearTimeout(hoverHideHandle);
             hoverHideHandle = 0;
@@ -142,6 +153,25 @@ export function createHintPresenter(clock: ClockPort): HintPresenter {
     }
 
     /**
+     * Touch press owns the bar with no timeout (long press mirrors a held mouse
+     * hover); releasing the finger hands over to the regular 2.5 s hover budget.
+     */
+    function pressHint(key: string): void {
+        if (GAMEPLAY_HINT_KEYS.has(key)) return;
+        if (hintActionLocked) return;
+        clearHintTimers();
+        touchHeld = true;
+        hintKey.value = key;
+    }
+
+    function releaseHint(): void {
+        if (!touchHeld) return;
+        touchHeld = false;
+        if (hintKey.value === null) return;
+        displayHint(hintKey.value, HOVER_HINT_MS);
+    }
+
+    /**
      * Anti-cheat warning of the synoptophore (`main:src/controller/synop.ts`): the
      * scoreboard shows the sentence for 3 s on its own timer, independent of the
      * status-bar hint.
@@ -170,6 +200,7 @@ export function createHintPresenter(clock: ClockPort): HintPresenter {
         hintKey.value = null;
         warning.value = null;
         hintActionLocked = false;
+        touchHeld = false;
         clearHintTimers();
         if (warningHandle !== 0) {
             clock.clearTimeout(warningHandle);
@@ -186,6 +217,8 @@ export function createHintPresenter(clock: ClockPort): HintPresenter {
         lastOutcome,
         showHint,
         hoverHint,
+        pressHint,
+        releaseHint,
         showWarning,
         pulseFeedback,
         resetHintState,

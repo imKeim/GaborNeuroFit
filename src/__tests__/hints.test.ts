@@ -53,6 +53,90 @@ describe('hint presenter', () => {
         });
     });
 
+    describe('touch press hints', () => {
+        it('shows immediately, holds without a timeout and lingers 2.5 s after release', () => {
+            const { clock, hints } = createPresenter();
+            expect(typeof hints.pressHint, 'touch press API exists').toBe('function');
+            expect(typeof hints.releaseHint, 'touch release API exists').toBe('function');
+
+            hints.pressHint('hintTimerPause');
+            expect(hints.hintKey.value).toBe('hintTimerPause');
+            expect(clock.pendingCount).toBe(0);
+
+            clock.advance(10_000);
+            expect(hints.hintKey.value).toBe('hintTimerPause');
+
+            hints.releaseHint();
+            clock.advance(2499);
+            expect(hints.hintKey.value).toBe('hintTimerPause');
+            expect(clock.pendingCount).toBe(1);
+
+            clock.advance(1);
+            expect(hints.hintKey.value).toBeNull();
+            expect(clock.pendingCount).toBe(0);
+        });
+
+        it('ignores hover and focus traffic while a touch press owns the bar', () => {
+            const { clock, hints } = createPresenter();
+
+            hints.pressHint('hintTimerPause');
+            hints.hoverHint(null);
+            hints.hoverHint('hintTimerStart', true);
+            clock.advance(200);
+
+            expect(hints.hintKey.value).toBe('hintTimerPause');
+            expect(clock.pendingCount).toBe(0);
+        });
+
+        it('replaces a held key with the latest press and starts one timer on release', () => {
+            const { clock, hints } = createPresenter();
+
+            hints.pressHint('hintTimerPause');
+            hints.pressHint('hintTimerResume');
+            expect(hints.hintKey.value).toBe('hintTimerResume');
+
+            hints.releaseHint();
+            expect(clock.pendingCount).toBe(1);
+            clock.advance(2500);
+            expect(hints.hintKey.value).toBeNull();
+        });
+
+        it('lets an action hint take the bar and never restarts its timer on touch release', () => {
+            const { clock, hints } = createPresenter();
+
+            hints.pressHint('hintTimerPause');
+            hints.showHint('hintBtnSettings');
+            expect(hints.hintKey.value).toBe('hintBtnSettings');
+
+            hints.releaseHint();
+            clock.advance(1999);
+            expect(hints.hintKey.value).toBe('hintBtnSettings');
+
+            clock.advance(1);
+            expect(hints.hintKey.value).toBeNull();
+        });
+
+        it('clears the held state on reset so a late release cannot revive the hint', () => {
+            const { clock, hints } = createPresenter();
+
+            hints.pressHint('hintTimerPause');
+            hints.resetHintState();
+            expect(hints.hintKey.value).toBeNull();
+
+            hints.releaseHint();
+            clock.advance(3000);
+            expect(hints.hintKey.value).toBeNull();
+            expect(clock.pendingCount).toBe(0);
+        });
+
+        it('does not treat gameplay keys as touch hover hints', () => {
+            const { hints } = createPresenter();
+
+            hints.pressHint('hintBtnStart');
+            expect(hints.hintKey.value).toBeNull();
+        });
+    });
+
     describe('system hints', () => {
         it('retires a systemic action hint at 2000 ms', () => {
             const { clock, hints } = createPresenter();

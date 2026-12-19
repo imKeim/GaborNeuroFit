@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSession } from '../../../app/useSession'
+import { useHintAffordance } from '../../hint-affordance'
 import TimerCapsule from './TimerCapsule.vue'
 
 const session = useSession()
@@ -192,17 +193,12 @@ const hoverHints = {
 
 const pauseHintKey = computed(() => (snapshot.value.gate === 'paused' ? 'hintBtnResume' : 'hintBtnPause'))
 
-function enterMouse(key: string): void {
-  session.hoverHint(key)
-}
-
-function enterFocus(key: string): void {
-  session.hoverHint(key, true)
-}
-
-function leave(): void {
-  session.hoverHint(null)
-}
+const brandHints = useHintAffordance(hoverHints.brand)
+const muteHints = useHintAffordance(hoverHints.mute)
+const pauseHints = useHintAffordance(pauseHintKey)
+const infoHints = useHintAffordance(hoverHints.info)
+const statsHints = useHintAffordance(hoverHints.stats)
+const settingsHints = useHintAffordance(hoverHints.settings)
 </script>
 
 <template>
@@ -223,10 +219,7 @@ function leave(): void {
         aria-haspopup="dialog"
         :aria-expanded="aboutOpen"
         :aria-controls="aboutOpen ? 'brand-about' : undefined"
-        @pointerenter="enterMouse(hoverHints.brand)"
-        @pointerleave="leave()"
-        @focusin="enterFocus(hoverHints.brand)"
-        @focusout="leave()"
+        v-on="brandHints"
         @click="toggleAbout"
       >🧿</button>
       <span class="brand-name"><span ref="fullLayerEl" class="brand-name__full">GaborNeuroFit</span><span ref="shortLayerEl" class="brand-name__short">GNF</span></span>
@@ -266,10 +259,7 @@ function leave(): void {
         data-hint="hintBtnMute"
         :aria-label="t('ariaMute')"
         :disabled="hud.mute.disabled"
-        @pointerenter="enterMouse(hoverHints.mute)"
-        @pointerleave="leave()"
-        @focusin="enterFocus(hoverHints.mute)"
-        @focusout="leave()"
+        v-on="muteHints"
         @click="session.toggleMute()"
       >{{ muted ? '🔇' : '🔊' }}</button>
       <button
@@ -279,10 +269,7 @@ function leave(): void {
         data-hint="hintBtnPause"
         :aria-label="t('ariaPause')"
         :disabled="lockedByOverlay(hud.pause.disabled)"
-        @pointerenter="enterMouse(pauseHintKey)"
-        @pointerleave="leave()"
-        @focusin="enterFocus(pauseHintKey)"
-        @focusout="leave()"
+        v-on="pauseHints"
         @click="session.togglePause()"
       >{{ pauseGlyph }}</button>
       <button
@@ -292,10 +279,7 @@ function leave(): void {
         data-hint="hintBtnInfo"
         :aria-label="t('ariaInfo')"
         :disabled="lockedByOverlay(hud.info.disabled)"
-        @pointerenter="enterMouse(hoverHints.info)"
-        @pointerleave="leave()"
-        @focusin="enterFocus(hoverHints.info)"
-        @focusout="leave()"
+        v-on="infoHints"
         @click="session.openOverlay('info')"
       >ℹ️</button>
       <button
@@ -305,10 +289,7 @@ function leave(): void {
         data-hint="hintBtnStats"
         :aria-label="t('ariaStats')"
         :disabled="lockedByOverlay(hud.stats.disabled)"
-        @pointerenter="enterMouse(hoverHints.stats)"
-        @pointerleave="leave()"
-        @focusin="enterFocus(hoverHints.stats)"
-        @focusout="leave()"
+        v-on="statsHints"
         @click="session.openOverlay('stats')"
       >📊</button>
       <button
@@ -318,10 +299,7 @@ function leave(): void {
         data-hint="hintBtnSettings"
         :aria-label="t('ariaSettings')"
         :disabled="lockedByOverlay(hud.settings.disabled)"
-        @pointerenter="enterMouse(hoverHints.settings)"
-        @pointerleave="leave()"
-        @focusin="enterFocus(hoverHints.settings)"
-        @focusout="leave()"
+        v-on="settingsHints"
         @click="session.openOverlay('settings')"
       >🛠️</button>
     </nav>

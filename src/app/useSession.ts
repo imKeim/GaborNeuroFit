@@ -75,6 +75,9 @@ export interface SessionFacade {
     hintKey: Ref<string | null>;
     /** Pointer / keyboard hover hint; `null` starts the 100 ms retreat. */
     hoverHint(key: string | null, immediate?: boolean): void;
+    /** Touch press holds `key` without a timer; release starts the 2.5 s hover budget. */
+    pressHint(key: string): void;
+    releaseHint(): void;
     /** Anti-cheat warning of the synoptophore (`#score-text`), null when idle. */
     warning: Ref<string | null>;
     feedback: Ref<'none' | 'success' | 'error'>;
@@ -163,7 +166,7 @@ function createFacade(): SessionFacade {
     const gate = computed(() => sessionGate({ completed: completed.value, paused: paused.value }));
     // --- Hint presentation ---
     const hintPresenter = createHintPresenter(browserClock);
-    const { hintKey, warning, feedback, lastOutcome, hoverHint } = hintPresenter;
+    const { hintKey, warning, feedback, lastOutcome, hoverHint, pressHint, releaseHint } = hintPresenter;
     const completionReason = ref<'limit' | 'mastered' | 'timer' | null>(null);
     const fusionTest = ref(false);
     let wasPausedBeforeFusion = false;
@@ -728,6 +731,8 @@ function createFacade(): SessionFacade {
         },
         hintKey,
         hoverHint,
+        pressHint,
+        releaseHint,
         warning,
         feedback,
         lastOutcome,

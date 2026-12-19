@@ -39,6 +39,18 @@ input, select, button, option, .badge {
     font-feature-settings: "tnum" 1;
 }
 
+/*
+ * Decorative images are never a target of their own: a long press or drag lands
+ * on the control underneath, and the browser never offers to save the artwork.
+ */
+img {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-user-drag: none;
+    -webkit-touch-callout: none;
+    pointer-events: none;
+}
+
 img.emoji {
     height: 1.1em;
     width: 1.1em;
