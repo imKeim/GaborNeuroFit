@@ -170,7 +170,7 @@ const progressWidth = computed(() => {
 
 <template>
   <!-- Section: Live Telemetry Board -->
-  <section id="score-board">
+  <section id="score-board" :class="{ 'has-outcome': outcomeVisible }">
     <div id="score-text" aria-live="polite" aria-atomic="true" :data-warning-active="warningAttribute">
       <span v-if="warningActive" style="color: #f59e0b; font-weight: bold;">{{ t(warning!) }}</span>
       <template v-else-if="isSynop">{{ t('lblPrismDeviation') }}</template>
@@ -179,7 +179,7 @@ const progressWidth = computed(() => {
       </template>
     </div>
 
-    <!-- View: The outcome rides the badge row; its slot expands so the chips slide apart. -->
+    <!-- View: The outcome rides the badge row on desktop; tall phones stack it in its own row. -->
     <div id="score-chips">
       <span
         class="outcome-slot"

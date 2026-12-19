@@ -26,6 +26,8 @@ const APP_VERSION = '2.0.0'
  * the full name, both with room to spare (decision 32).
  */
 const BRAND_GAP = 16
+/** Air kept before the compact initials; below this the nazar mark stands alone. */
+const COMPACT_GAP = 4
 
 const titleEl = ref<HTMLElement | null>(null)
 const nameEl = ref<HTMLElement | null>(null)
@@ -34,20 +36,24 @@ const aboutEl = ref<HTMLElement | null>(null)
 let measureObserver: ResizeObserver | null = null
 let measureFrame = 0
 
+type BrandMode = 'full' | 'compact' | 'mark'
+
 /** The live state, plain: comparing text would fight Twemoji, which removes the 🧿. */
-let brandIsCompact = false
+let brandMode: BrandMode = 'full'
 
 /**
- * The initials are short, not small: the wordmark keeps its display size in both
- * states, so the decision is measured at the size the brand actually renders at.
+ * Three measured states, never clipped text: the full name when it fits with the
+ * reference gap, the initials when they still clear the capsule, and the nazar mark
+ * alone when even GNF would be crowded (360 px and narrower in the wider capsule).
  */
-function setBrand(compact: boolean): void {
+function setBrand(mode: BrandMode): void {
   const heading = titleEl.value
   const name = nameEl.value
   if (!heading || !name) return
-  brandIsCompact = compact
-  heading.classList.toggle('brand-compact', compact)
-  name.textContent = compact ? SHORT_BRAND : FULL_TEXT
+  brandMode = mode
+  heading.classList.toggle('brand-compact', mode !== 'full')
+  heading.classList.toggle('brand-mark-only', mode === 'mark')
+  name.textContent = mode === 'full' ? FULL_TEXT : SHORT_BRAND
 }
 
 function measureBrand(): void {
@@ -58,21 +64,25 @@ function measureBrand(): void {
   // to shorten, so the hidden DOM must not carry the compact class.
   if (heading.clientWidth === 0) return
 
-  // Ask the layout itself instead of re-deriving the width: swap the full wordmark in,
-  // read its natural width together with the circular mark, and put the live text back.
-  // `scrollWidth` never reports less than the box, so a range is used instead.
-  const live = name.textContent ?? ''
-  const hadCompact = brandIsCompact
-  if (hadCompact) heading.classList.remove('brand-compact')
+  const available = heading.clientWidth
+  // Ask the layout itself instead of re-deriving the width: swap the full wordmark in
+  // with the name visible, read its natural width together with the circular mark,
+  // then measure the initials if the full name does not fit.
+  heading.classList.remove('brand-compact', 'brand-mark-only')
   name.textContent = FULL_TEXT
   const range = document.createRange()
   range.selectNodeContents(heading)
-  const needed = range.getBoundingClientRect().width
-  const overflowing = needed + BRAND_GAP > heading.clientWidth
-  name.textContent = live
-  if (hadCompact) heading.classList.add('brand-compact')
-
-  if (overflowing !== brandIsCompact) setBrand(overflowing)
+  const fullWidth = range.getBoundingClientRect().width
+  let next: BrandMode
+  if (fullWidth + BRAND_GAP <= available) {
+    next = 'full'
+  } else {
+    name.textContent = SHORT_BRAND
+    range.selectNodeContents(heading)
+    const compactWidth = range.getBoundingClientRect().width
+    next = compactWidth + COMPACT_GAP <= available ? 'compact' : 'mark'
+  }
+  setBrand(next)
 }
 
 function scheduleMeasure(): void {

@@ -82,6 +82,10 @@
     text-overflow: ellipsis;
 }
 
+.brand-mark-only .brand-name {
+    display: none;
+}
+
 /* Author card of the nazar Easter egg; it floats under the header without moving layout. */
 .brand-about {
     position: absolute;
@@ -312,12 +316,12 @@
     }
 
     #timer-capsule {
-        gap: 1px;
-        padding: 0 2px;
+        gap: 2px;
+        padding: 0 3px;
     }
 
     .timer-capsule__readout {
-        gap: 1px;
+        gap: 2px;
         font-size: 12px;
         line-height: 14px;
     }
@@ -333,39 +337,46 @@
     }
 
     .timer-round {
-        width: 21px;
-        height: 21px;
+        width: 24px;
+        height: 24px;
     }
 
     .timer-round--reset {
-        width: 18px;
-        height: 18px;
+        width: 24px;
+        height: 24px;
     }
 
     .timer-round svg {
-        width: 9px;
-        height: 9px;
+        width: 11px;
+        height: 11px;
     }
 
     .timer-round--reset svg {
-        width: 10px;
-        height: 10px;
+        width: 11px;
+        height: 11px;
     }
 }
 
-/* On the narrowest phones the oval timer and five circles leave no room for the wordmark:
-   keep the nazar mark alone rather than clipping the initials. */
+/*
+ * On the narrowest phones the 24 px capsule still has to leave room for the nazar and
+ * the five round controls. Shrinking the round controls by a few pixels (still above
+ * the 24 px target) and trimming the bar padding keeps the brand mark clear of the
+ * capsule even at 320 px.
+ */
+@media (max-width: 359px) {
+    #top-bar {
+        padding-left: 4px;
+        padding-right: 4px;
+    }
+
+    #top-controls .control-btn {
+        width: 27px;
+        height: 27px;
+    }
+}
+
+/* The author card keeps clear of the narrowest edges; the brand itself is measured. */
 @media (max-width: 339px) {
-    #app-title {
-        font-size: 0;
-        letter-spacing: 0;
-        gap: 3px;
-    }
-
-    .brand-name {
-        display: none;
-    }
-
     .brand-about {
         left: 6px;
         width: min(292px, calc(100vw - 12px));

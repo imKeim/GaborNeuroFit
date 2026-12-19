@@ -126,7 +126,7 @@ const MEASURE = () => {
         arenaHeight: arena ? +arena.height.toFixed(1) : null,
         arenaBottom: arena ? +arena.bottom.toFixed(1) : null,
         dockTop: dock ? +dock.top.toFixed(1) : null,
-        brand: title ? (title.classList.contains('brand-compact') ? 'GNF' : 'full') : null,
+        brand: title ? (title.classList.contains('brand-mark-only') ? 'mark' : title.classList.contains('brand-compact') ? 'GNF' : 'full') : null,
         brandClip: title ? title.scrollWidth - title.clientWidth : 0,
         buffer: overlay ? { css: +overlay.getBoundingClientRect().width.toFixed(1), width: overlay.width } : null,
         dpr,

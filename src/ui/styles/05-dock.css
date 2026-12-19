@@ -241,6 +241,79 @@
     }
 }
 
+/*
+ * Tall portrait phones (Pixel 7 class: up to 440 px wide, at least 790 px tall) have
+ * enough air between the arena and the dock for the outcome to take its own row:
+ * score → outcome → chips. The panel is anchored above the controls and unfolds upward
+ * into that free gap (-margin mirrors the added row height), so the arena, its square
+ * bitmap and the dock controls never move. Shorter phones keep the compact inline row
+ * above: their gap is only 11–20 px, so growing in flow would shrink the arena mid-block.
+ */
+@media (max-width: 440px) and (min-height: 790px) {
+    #score-board {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        justify-items: center;
+        align-items: center;
+        margin-top: 0;
+        transition: margin-top 0.24s cubic-bezier(0.25, 0.8, 0.25, 1);
+    }
+
+    #score-board.has-outcome {
+        margin-top: calc(-1 * (var(--chip-h) + 4px));
+    }
+
+    #score-chips {
+        display: contents;
+    }
+
+    #score-text {
+        grid-row: 1;
+        height: var(--chip-h);
+        line-height: var(--chip-h);
+        margin-bottom: 4px;
+    }
+
+    .outcome-slot {
+        grid-row: 2;
+        order: 0;
+        height: 0;
+        margin: 0;
+        opacity: 0;
+        overflow: visible;
+        transition:
+            height 0.24s cubic-bezier(0.25, 0.8, 0.25, 1),
+            width 0.24s cubic-bezier(0.25, 0.8, 0.25, 1),
+            margin-bottom 0.24s cubic-bezier(0.25, 0.8, 0.25, 1),
+            opacity 0.1s ease;
+    }
+
+    .outcome-slot--visible {
+        height: var(--chip-h);
+        margin-right: 0;
+        margin-bottom: 4px;
+        opacity: 1;
+        transition:
+            height 0.24s cubic-bezier(0.25, 0.8, 0.25, 1),
+            width 0.24s cubic-bezier(0.25, 0.8, 0.25, 1),
+            margin-bottom 0.24s cubic-bezier(0.25, 0.8, 0.25, 1),
+            opacity 0.12s ease 0.06s;
+    }
+
+    #synop-progress-container {
+        grid-row: 3;
+        margin-top: 0;
+        margin-bottom: 4px;
+    }
+
+    #indicators,
+    #synop-indicators,
+    #rds-indicators {
+        grid-row: 4;
+        order: 0;
+    }
+}
+
 .badge {
     display: inline-flex;
     align-items: center;
@@ -362,6 +435,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+    #score-board,
     .badge,
     .outcome-slot,
     .outcome-slot--visible {
