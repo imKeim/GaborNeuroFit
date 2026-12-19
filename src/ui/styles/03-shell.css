@@ -69,3 +69,14 @@ body.modal-is-open #app-wrapper {
     }
 }
 
+@media (min-width: 530px) and (max-width: 660px) {
+    /*
+     * Narrow browser windows keep the full viewport height: the 2dvh the floating
+     * console reserves (15 px at 763 px) goes to the arena and its air instead of
+     * becoming empty margin.
+     */
+    #app-wrapper {
+        max-height: min(100dvh, 1080px);
+    }
+}
+

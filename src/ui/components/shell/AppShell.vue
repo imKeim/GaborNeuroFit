@@ -111,6 +111,8 @@ onBeforeUnmount(() => {
 watchEffect(() => {
   const label = document.getElementById('rotation-text')
   if (label) label.textContent = t('lblRotationBlock')
+  const minLabel = document.getElementById('min-size-text')
+  if (minLabel) minLabel.textContent = t('lblMinWindow')
 })
 
 /** Fullscreen reinforcement layer of the reference build (colour, never brightness). */

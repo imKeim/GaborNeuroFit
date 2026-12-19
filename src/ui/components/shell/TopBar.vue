@@ -9,28 +9,22 @@ const { snapshot, hud, settings } = session
 const { t } = useI18n()
 
 /**
- * The wordmark drops to its initials only when the full name would be clipped: the
- * threshold depends on the device font, so it is measured, not guessed with a media
- * query. The heading stays the single text node of the reference build — a wrapper
- * span would add a node to every parity snapshot — so the decision only rewrites its
- * text, and Twemoji re-renders the 🧿 on the next frame.
+ * Two stacked wordmark layers share one measured slot: the full name and the
+ * initials are crossfaded while `width` eases between the two measured widths
+ * (`--brand-full-w` -> `--brand-short-w`, then to zero for the bare nazar). The
+ * full name stays available in the heading's `aria-label`; measuring reads each
+ * layer's natural box without swapping text or classes. The wordmark never shows
+ * an ellipsis or a clipped state, and transitions arm only after fonts settle so
+ * initial boot does not animate.
  */
-const FULL_TEXT = 'GaborNeuroFit'
-const SHORT_BRAND = 'GNF'
 const APP_VERSION = '2.0.0'
-/**
- * Minimum air between the wordmark and the first circle. The full name is 139.3 px of
- * text and the slot is 154 px on a 412 px phone, so a 12 px gap left 2.7 px of slack
- * (and 14 px left 0.7 px): a font rounding was enough to flip the mark. 16 px puts the
- * switch at ~418 px, which keeps a 412 px phone on its initials and a 430 px phone on
- * the full name, both with room to spare (decision 32).
- */
 const BRAND_GAP = 16
-/** Air kept before the compact initials; below this the nazar mark stands alone. */
+/** Air before the compact initials; below this the nazar mark stands alone. */
 const COMPACT_GAP = 4
 
 const titleEl = ref<HTMLElement | null>(null)
-const nameEl = ref<HTMLElement | null>(null)
+const fullLayerEl = ref<HTMLElement | null>(null)
+const shortLayerEl = ref<HTMLElement | null>(null)
 const brandButtonEl = ref<HTMLButtonElement | null>(null)
 const aboutEl = ref<HTMLElement | null>(null)
 let measureObserver: ResizeObserver | null = null
@@ -38,76 +32,92 @@ let measureFrame = 0
 
 type BrandMode = 'full' | 'compact' | 'mark'
 
-/** The live state, plain: comparing text would fight Twemoji, which removes the 🧿. */
-let brandMode: BrandMode = 'full'
+/** The live state: classes are rendered by Vue so HMR and re-renders keep them. */
+const brandMode = ref<BrandMode>('full')
+const brandReady = ref(false)
 
-/**
- * Three measured states, never clipped text: the full name when it fits with the
- * reference gap, the initials when they still clear the capsule, and the nazar mark
- * alone when even GNF would be crowded (360 px and narrower in the wider capsule).
- */
+/** Apply the measured mode; CSS does the actual width and layer motion. */
 function setBrand(mode: BrandMode): void {
-  const heading = titleEl.value
-  const name = nameEl.value
-  if (!heading || !name) return
-  brandMode = mode
-  heading.classList.toggle('brand-compact', mode !== 'full')
-  heading.classList.toggle('brand-mark-only', mode === 'mark')
-  name.textContent = mode === 'full' ? FULL_TEXT : SHORT_BRAND
+  brandMode.value = mode
 }
+
+const brandClasses = computed(() => ({
+  'brand-compact': brandMode.value !== 'full',
+  'brand-mark-only': brandMode.value === 'mark',
+  'brand-ready': brandReady.value,
+}))
 
 function measureBrand(): void {
   const heading = titleEl.value
-  const name = nameEl.value
-  if (!heading || !name) return
+  const full = fullLayerEl.value
+  const short = shortLayerEl.value
+  const mark = brandButtonEl.value
+  if (!heading || !full || !short || !mark) return
   // The landscape shield hides the shell: there is no layout to measure and no brand
   // to shorten, so the hidden DOM must not carry the compact class.
   if (heading.clientWidth === 0) return
 
   const available = heading.clientWidth
-  // Ask the layout itself instead of re-deriving the width: swap the full wordmark in
-  // with the name visible, read its natural width together with the circular mark,
-  // then measure the initials if the full name does not fit.
-  heading.classList.remove('brand-compact', 'brand-mark-only')
-  name.textContent = FULL_TEXT
-  const range = document.createRange()
-  range.selectNodeContents(heading)
-  const fullWidth = range.getBoundingClientRect().width
+  const gap = Number.parseFloat(getComputedStyle(heading).getPropertyValue('--brand-gap')) || 0
+  const markWidth = mark.getBoundingClientRect().width
+  const fullWidth = full.getBoundingClientRect().width
+  const shortWidth = short.getBoundingClientRect().width
+  heading.style.setProperty('--brand-full-w', `${fullWidth}px`)
+  heading.style.setProperty('--brand-short-w', `${shortWidth}px`)
+
+  const fullTotal = markWidth + gap + fullWidth
+  const shortTotal = markWidth + gap + shortWidth
   let next: BrandMode
-  if (fullWidth + BRAND_GAP <= available) {
+  if (fullTotal + BRAND_GAP <= available) {
     next = 'full'
+  } else if (shortTotal + COMPACT_GAP <= available) {
+    next = 'compact'
   } else {
-    name.textContent = SHORT_BRAND
-    range.selectNodeContents(heading)
-    const compactWidth = range.getBoundingClientRect().width
-    next = compactWidth + COMPACT_GAP <= available ? 'compact' : 'mark'
+    next = 'mark'
   }
   setBrand(next)
 }
 
-function scheduleMeasure(): void {
+function scheduleMeasure(afterMeasured?: () => void): void {
   cancelAnimationFrame(measureFrame)
   // Two frames: one after the current layout, one after the emoji images settle.
   measureFrame = requestAnimationFrame(() => {
     measureBrand()
-    measureFrame = requestAnimationFrame(measureBrand)
+    measureFrame = requestAnimationFrame(() => {
+      measureBrand()
+      afterMeasured?.()
+    })
   })
 }
 
+function armBrandMorph(): void {
+  if (brandReady.value) return
+  brandReady.value = true
+}
+
 onMounted(() => {
+  // Measure once synchronously before the first paint so the falling-back form
+  // (GNF / nazar) is already in place; the async passes catch late fonts and emoji.
+  measureBrand()
   scheduleMeasure()
   if (typeof ResizeObserver !== 'undefined' && titleEl.value) {
-    measureObserver = new ResizeObserver(scheduleMeasure)
+    measureObserver = new ResizeObserver(() => scheduleMeasure())
     measureObserver.observe(titleEl.value)
   }
-  // Late webfonts and the twemoji swap change the intrinsic width.
-  void document.fonts?.ready.then(scheduleMeasure)
+  // Arm the width/layer transitions only after the fonts settle and their
+  // measurement pass has completed, so initial boot never animates.
+  if (document.fonts?.ready) {
+    void document.fonts.ready.then(() => scheduleMeasure(armBrandMorph), armBrandMorph)
+  } else {
+    scheduleMeasure(armBrandMorph)
+  }
 })
 
 onBeforeUnmount(() => {
   cancelAnimationFrame(measureFrame)
   measureObserver?.disconnect()
   document.removeEventListener('pointerdown', onOutsidePointerDown)
+  brandReady.value = false
 })
 
 const muted = computed(() => settings.value.system.muted)
@@ -195,7 +205,7 @@ function leave(): void {
     :class="{ 'locked-state': snapshot.gate === 'completed' }"
     @keydown.escape="onHeaderKeydown"
   >
-    <h1 id="app-title" ref="titleEl" aria-label="Gabor Neuro Fit">
+    <h1 id="app-title" ref="titleEl" :class="brandClasses" aria-label="Gabor Neuro Fit">
       <button
         id="btn-brand"
         ref="brandButtonEl"
@@ -211,7 +221,7 @@ function leave(): void {
         @focusout="leave()"
         @click="toggleAbout"
       >🧿</button>
-      <span ref="nameEl" class="brand-name">GaborNeuroFit</span>
+      <span class="brand-name"><span ref="fullLayerEl" class="brand-name__full">GaborNeuroFit</span><span ref="shortLayerEl" class="brand-name__short">GNF</span></span>
     </h1>
 
     <Transition name="brand-about">

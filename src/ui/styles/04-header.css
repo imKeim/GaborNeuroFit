@@ -22,9 +22,9 @@
  * circle lifts the bead off the dark header without sharpening the artwork.
  */
 #app-title {
+    --brand-gap: 4px;
     display: flex;
     align-items: center;
-    gap: 4px;
     min-width: 0;
     margin: 0;
     font-size: 16px;
@@ -77,13 +77,70 @@
 }
 
 .brand-name {
+    position: relative;
+    display: inline-block;
+    flex: 0 1 auto;
     min-width: 0;
+    width: var(--brand-full-w, auto);
+    margin-left: var(--brand-gap);
     overflow: hidden;
-    text-overflow: ellipsis;
+    text-overflow: clip;
+    white-space: nowrap;
 }
 
-.brand-mark-only .brand-name {
-    display: none;
+.brand-name__full,
+.brand-name__short {
+    display: block;
+    width: max-content;
+    white-space: nowrap;
+    opacity: 1;
+    transform: translateX(0);
+}
+
+.brand-name__short {
+    position: absolute;
+    top: 0;
+    left: 0;
+    opacity: 0;
+    transform: translateX(6px);
+}
+
+#app-title.brand-compact .brand-name {
+    width: var(--brand-short-w, 33px);
+}
+
+#app-title.brand-compact .brand-name__full {
+    opacity: 0;
+    transform: translateX(-6px);
+}
+
+#app-title.brand-compact .brand-name__short {
+    opacity: 1;
+    transform: translateX(0);
+}
+
+#app-title.brand-mark-only .brand-name {
+    width: 0;
+    margin-left: 0;
+}
+
+#app-title.brand-mark-only .brand-name__short {
+    opacity: 0;
+    transform: translateX(-6px);
+}
+
+/* Armed after the fonts settle: initial mount and font swaps never animate. */
+#app-title.brand-ready .brand-name {
+    transition:
+        width 0.28s cubic-bezier(0.25, 0.8, 0.25, 1),
+        margin-left 0.28s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+#app-title.brand-ready .brand-name__full,
+#app-title.brand-ready .brand-name__short {
+    transition:
+        opacity 0.18s ease,
+        transform 0.28s cubic-bezier(0.25, 0.8, 0.25, 1);
 }
 
 /* Author card of the nazar Easter egg; it floats under the header without moving layout. */
@@ -168,6 +225,12 @@
     }
 
     .brand-mark {
+        transition: none;
+    }
+
+    #app-title.brand-ready .brand-name,
+    #app-title.brand-ready .brand-name__full,
+    #app-title.brand-ready .brand-name__short {
         transition: none;
     }
 }
@@ -293,7 +356,7 @@
     }
 
     #app-title {
-        gap: 3px;
+        --brand-gap: 3px;
     }
 
     .brand-mark {

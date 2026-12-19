@@ -109,6 +109,7 @@
   "lblCompactPresetSynoptophore": "🧲 Vergence",
   "lblPrismDeviation": "Deviation Angle (Prism)",
   "lblRotationBlock": "📱 Please rotate your device to portrait mode",
+  "lblMinWindow": "💻 The window is too small. Enlarge it to at least 320×568.",
   "lblSettingAnaglyph": "3D Anaglyph Mode (Red-Cyan):",
   "lblSettingAutonext": "Auto-Next Flash:",
   "lblSettingCrowding": "Visual Crowding (Flankers):",

@@ -242,8 +242,8 @@ test.describe('accessibility: the shell is operable without sight or hearing', (
 
     test('gives the outcome pill even air for check and cross in RU and EN', async ({ page }) => {
         for (const viewport of [
-            { width: 1280, height: 900, chipHeight: 26, iconSize: 16 },
-            { width: 390, height: 844, chipHeight: 24, iconSize: 14 },
+            { width: 1280, height: 900, chipHeight: 26, iconSize: 16, pad: 11, gap: 6, minAir: 11.9 },
+            { width: 390, height: 844, chipHeight: 22.8, iconSize: 13.6, pad: 9.4, gap: 4.4, minAir: 8 },
         ]) {
             await page.setViewportSize(viewport);
             for (const locale of ['ru', 'en'] as const) {
@@ -290,11 +290,11 @@ test.describe('accessibility: the shell is operable without sight or hearing', (
                 for (const chip of chips) {
                     expect(chip.height).toBeCloseTo(viewport.chipHeight, 1);
                     expect(chip.iconBox).toBeCloseTo(viewport.iconSize, 1);
-                    expect(chip.padLeft).toBe(11);
-                    expect(chip.padRight).toBe(11);
-                    expect(chip.gap).toBe(6);
-                    expect(chip.leftInkAir).toBeGreaterThanOrEqual(11.9);
-                    expect(chip.rightAir).toBeGreaterThanOrEqual(11.9);
+                    expect(chip.padLeft).toBeCloseTo(viewport.pad, 1);
+                    expect(chip.padRight).toBeCloseTo(viewport.pad, 1);
+                    expect(chip.gap).toBeCloseTo(viewport.gap, 1);
+                    expect(chip.leftInkAir).toBeGreaterThanOrEqual(viewport.minAir);
+                    expect(chip.rightAir).toBeGreaterThanOrEqual(viewport.minAir);
                     expect(Math.abs(chip.leftInkAir - chip.rightAir)).toBeLessThan(1);
                     expect(chip.width).toBeLessThan(160);
                 }

@@ -107,6 +107,23 @@ input[type="checkbox"]:focus-visible:not(:disabled) {
     display: none;
 }
 
+/*
+ * Both full-viewport shields carry the same nazar wordmark above their notice:
+ * the phone rotation shield and the minimum-window shield.
+ */
+#rotation-mark,
+#min-size-mark {
+    font-size: clamp(44px, 12vmin, 64px);
+    line-height: 1;
+}
+
+#rotation-mark img.emoji,
+#min-size-mark img.emoji {
+    width: 1em;
+    height: 1em;
+    margin: 0;
+}
+
 @media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
     #rotation-blocker {
         z-index: var(--z-rotation-blocker);
@@ -120,12 +137,58 @@ input[type="checkbox"]:focus-visible:not(:disabled) {
         display: flex;
         align-items: center;
         justify-content: center;
+        flex-direction: column;
+        gap: 14px;
         text-align: center;
         padding: 32px;
         font-size: clamp(14px, 4vw, 18px);
         font-weight: bold;
     }
+
     #app-wrapper {
+        display: none;
+    }
+}
+
+/*
+ * Minimum Window Shield: below 320x568 the shell cannot stay usable and the
+ * square would collapse, so a full-viewport notice replaces the clipped page.
+ * The app itself keeps running behind it and returns immediately on resize.
+ */
+#min-size-blocker {
+    display: none;
+}
+
+@media (max-width: 319px), (max-height: 567px) {
+    #min-size-blocker {
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: var(--z-min-size-blocker);
+        width: 100vw;
+        height: 100dvh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        gap: 14px;
+        padding: 24px;
+        background-color: var(--color-surface-raised);
+        color: var(--color-ink);
+        font-size: clamp(14px, 4vw, 18px);
+        font-weight: bold;
+        line-height: 1.4;
+        text-align: center;
+    }
+
+    #min-size-text {
+        max-width: 280px;
+    }
+}
+
+/* A landscape phone still gets the rotate notice, not the size notice. */
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+    #min-size-blocker {
         display: none;
     }
 }

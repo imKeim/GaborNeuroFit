@@ -107,6 +107,12 @@ test.describe('reactive shell: a landscape phone asks to be turned', () => {
             return rect.width >= window.innerWidth - 1 && rect.height >= window.innerHeight - 1;
         });
         expect(covered, 'the shield must cover the whole viewport').toBe(true);
+        // The same nazar as the header brands the portrait shield, rendered through
+        // the local Twemoji asset rather than the device's own emoji font.
+        const mark = page.locator('#rotation-mark img.emoji');
+        await expect(mark).toBeVisible();
+        await expect(mark).toHaveAttribute('src', /1f9ff\.svg$/);
+        await expect(page.locator('#rotation-text')).toContainText(/rotate/i);
     });
 });
 

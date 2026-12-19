@@ -67,6 +67,10 @@
         opacity 0.12s ease 0.12s;
 }
 
+.outcome-slot--snap {
+    transition: none;
+}
+
 .outcome-measure {
     position: absolute;
     left: 0;
@@ -200,155 +204,6 @@
     justify-content: center;
     flex-wrap: wrap;
     gap: 6px;
-}
-
-/*
- * On narrow portrait screens the outcome returns to the score line (left of the
- * counters) and the badge panel keeps the next row, with no height jump from the
- * status chip itself.
- */
-@media (max-width: 660px) {
-    #score-board {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: center;
-    }
-
-    #score-chips {
-        display: contents;
-    }
-
-    .outcome-slot {
-        order: -1;
-        margin-top: 0;
-        margin-bottom: 4px;
-    }
-
-    .outcome-slot--visible {
-        margin-right: 10px;
-    }
-
-    #score-text {
-        order: 0;
-    }
-
-    #indicators,
-    #synop-indicators,
-    #rds-indicators {
-        order: 1;
-        flex: 0 0 100%;
-    }
-}
-
-/*
- * Narrow layouts (≤660 px, the same range that stacks the score text above the chips)
- * get the outcome its own second row — score → outcome → chips — as long as there is
- * enough vertical air above the panel for it to unfold upward without covering the arena.
- *
- * - Tall phones up to 529 px wide (Pixel 7 class, min-height 785 px): the approved
- *   24 px score lane and 4 px row gaps.
- * - Narrow desktop/browser windows 441–660 px: the arena is capped at 420 px, so the
- *   dense tier keeps a 15 px score lane, 3 px gaps and 3.5 px vertical padding; it needs
- *   min-height 785 px up to 529 px wide and 812 px above, otherwise the compact inline
- *   row stays exactly as before.
- *
- * The panel is anchored above the controls and unfolds upward into the free gap
- * (-margin mirrors the added row height), so the arena, its square bitmap and the dock
- * controls never move. Shorter windows keep the compact inline row: growing in flow
- * would shrink the arena and change the stimulus size mid-block.
- */
-@media (max-width: 529px) and (min-height: 785px),
-    (min-width: 530px) and (max-width: 660px) and (min-height: 812px) {
-    #score-board {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        justify-items: center;
-        align-items: center;
-        margin-top: 0;
-        transition: margin-top 0.24s cubic-bezier(0.25, 0.8, 0.25, 1);
-    }
-
-    #score-board.has-outcome {
-        margin-top: calc(-1 * (var(--chip-h) + 4px));
-    }
-
-    #score-chips {
-        display: contents;
-    }
-
-    #score-text {
-        grid-row: 1;
-        height: var(--chip-h);
-        line-height: var(--chip-h);
-        margin-bottom: 4px;
-    }
-
-    .outcome-slot {
-        grid-row: 2;
-        order: 0;
-        height: 0;
-        margin: 0;
-        opacity: 0;
-        overflow: visible;
-        transition:
-            height 0.24s cubic-bezier(0.25, 0.8, 0.25, 1),
-            width 0.24s cubic-bezier(0.25, 0.8, 0.25, 1),
-            margin-bottom 0.24s cubic-bezier(0.25, 0.8, 0.25, 1),
-            opacity 0.1s ease;
-    }
-
-    .outcome-slot--visible {
-        height: var(--chip-h);
-        margin-right: 0;
-        margin-bottom: 4px;
-        opacity: 1;
-        transition:
-            height 0.24s cubic-bezier(0.25, 0.8, 0.25, 1),
-            width 0.24s cubic-bezier(0.25, 0.8, 0.25, 1),
-            margin-bottom 0.24s cubic-bezier(0.25, 0.8, 0.25, 1),
-            opacity 0.12s ease 0.06s;
-    }
-
-    #synop-progress-container {
-        grid-row: 3;
-        margin-top: 0;
-        margin-bottom: 4px;
-    }
-
-    #indicators,
-    #synop-indicators,
-    #rds-indicators {
-        grid-row: 4;
-        order: 0;
-    }
-}
-
-/* Narrow windows wider than a phone: the denser rows leave enough air for the lift. */
-@media (min-width: 441px) and (max-width: 529px) and (min-height: 785px),
-    (min-width: 530px) and (max-width: 660px) and (min-height: 812px) {
-    #score-board {
-        padding-top: 3.5px;
-        padding-bottom: 3.5px;
-    }
-
-    #score-board.has-outcome {
-        margin-top: calc(-1 * (var(--chip-h) + 3px));
-    }
-
-    #score-text {
-        height: auto;
-        line-height: 15px;
-        margin-bottom: 3px;
-    }
-
-    .outcome-slot--visible {
-        margin-bottom: 3px;
-    }
-
-    #synop-progress-container {
-        margin-bottom: 3px;
-    }
 }
 
 .badge {
@@ -524,25 +379,6 @@
     .badge {
         font-size: 13px;
         line-height: 16px;
-    }
-}
-
-@media (max-width: 339px) {
-    #badge-prism-x,
-    #badge-prism-y {
-        padding-left: 7px;
-        padding-right: 7px;
-        font-size: 10px;
-    }
-
-    #badge-synop-score {
-        padding-left: 7px;
-        padding-right: 7px;
-        font-size: 10px;
-    }
-
-    .indicators-panel {
-        gap: 4px;
     }
 }
 
@@ -955,3 +791,97 @@
     cursor: default;
 }
 
+/*
+ * Fluid narrow score strip (max 660 px): every chip dimension, icon, padding,
+ * gap and the score/outcome type scale continuously between the 320 px phone
+ * floor and the 660 px desktop handoff. There is no step at 339/359/480/529 px,
+ * and the badge row is sized to remain on one line in every mode.
+ */
+@media (max-width: 660px) {
+    #score-board {
+        --chip-h-base: clamp(22px, calc(18.235px + 1.1765vw), 26px);
+        --chip-icon-base: clamp(14px, calc(10.235px + 1.1765vw), 18px);
+        --chip-font-base: clamp(10px, calc(7.176px + 0.8824vw), 13px);
+        --chip-line-base: clamp(12px, calc(8.235px + 1.1765vw), 16px);
+        --chip-pad-base: clamp(6px, calc(3.176px + 0.8824vw), 9px);
+        --chip-gap-base: clamp(4px, calc(2.118px + 0.5882vw), 6px);
+        --chip-inner-gap-base: clamp(4px, calc(3.176px + 0.2941vw), 5px);
+        --score-font: clamp(12px, calc(10.118px + 0.5882vw), 14px);
+        --score-line: clamp(15px, calc(13.118px + 0.5882vw), 17px);
+        --outcome-pad-base: clamp(9px, calc(7.118px + 0.5882vw), 11px);
+        --outcome-icon-base: clamp(13px, calc(10.176px + 0.8824vw), 16px);
+    }
+
+    /*
+     * The second row (outcome + chips) is fitted as one unit: `--row-scale` is
+     * written by ScoreBoard.vue from the measured natural width, so a long
+     * outcome label or the widest synoptophore values shrink the whole row
+     * proportionally instead of wrapping or overflowing.
+     */
+    #score-chips {
+        --row-scale: 1;
+        --chip-h: calc(var(--chip-h-base) * var(--row-scale));
+        --chip-icon: calc(var(--chip-icon-base) * var(--row-scale));
+        --chip-font: calc(var(--chip-font-base) * var(--row-scale));
+        --chip-line: calc(var(--chip-line-base) * var(--row-scale));
+        --chip-pad: calc(var(--chip-pad-base) * var(--row-scale));
+        --chip-gap: calc(var(--chip-gap-base) * var(--row-scale));
+        --chip-inner-gap: calc(var(--chip-inner-gap-base) * var(--row-scale));
+        --outcome-pad: calc(var(--outcome-pad-base) * var(--row-scale));
+        --outcome-icon: calc(var(--outcome-icon-base) * var(--row-scale));
+    }
+
+    #score-text {
+        font-size: var(--score-font);
+        line-height: var(--score-line);
+    }
+
+    #score-chips {
+        flex-wrap: nowrap;
+        /* Keep the row's height tied to the unscaled chip lane so fitted chips
+           shrink inside it and the arena never changes size when an answer arrives. */
+        min-height: var(--chip-h-base);
+    }
+
+    #score-board #indicators,
+    #score-board .indicators-panel {
+        flex-wrap: nowrap;
+    }
+
+    #score-board .outcome-state {
+        font-size: var(--chip-font);
+        line-height: var(--chip-line);
+    }
+
+    #score-board .badge {
+        font-size: var(--chip-font);
+        line-height: var(--chip-line);
+        padding-left: var(--chip-pad);
+        padding-right: var(--chip-pad);
+    }
+
+    #score-board .badge__content {
+        gap: var(--chip-inner-gap);
+    }
+
+    #score-board .outcome-state__layer {
+        gap: var(--chip-gap);
+        padding-left: var(--outcome-pad);
+        padding-right: var(--outcome-pad);
+    }
+
+    #score-board .outcome-state__icon {
+        flex: 0 0 var(--outcome-icon);
+        width: var(--outcome-icon);
+        height: var(--outcome-icon);
+    }
+
+    #score-board #indicators,
+    #score-board .indicators-panel {
+        gap: var(--chip-gap);
+    }
+
+    .outcome-slot--visible {
+        margin-right: var(--chip-gap);
+    }
+}

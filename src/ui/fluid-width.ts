@@ -45,6 +45,13 @@ export function useFluidWidth(
     let armed = false
     let visible = false
     let lastWidth: number | null = null
+    let lastViewportWidth = typeof window !== 'undefined' ? window.innerWidth : 0
+    let lastViewportHeight = typeof window !== 'undefined' ? window.innerHeight : 0
+    let snapUntil = 0
+    let snapHandler: (() => void) | null = null
+
+    const now = (): number =>
+        typeof performance !== 'undefined' ? performance.now() : Date.now()
 
     function apply(width: number, animate: boolean): void {
         const root = host.value
@@ -75,6 +82,14 @@ export function useFluidWidth(
             return
         }
 
+        const viewportChanged =
+            typeof window !== 'undefined' &&
+            (window.innerWidth !== lastViewportWidth || window.innerHeight !== lastViewportHeight)
+        if (viewportChanged && typeof window !== 'undefined') {
+            lastViewportWidth = window.innerWidth
+            lastViewportHeight = window.innerHeight
+            snapUntil = now() + 120
+        }
         const target = width + inset(root)
         if (!visible) {
             visible = true
@@ -83,7 +98,8 @@ export function useFluidWidth(
             return
         }
         if (!forceSnap && lastWidth !== null && Math.abs(target - lastWidth) < 0.05) return
-        apply(target, armed && !forceSnap)
+        const snap = forceSnap || viewportChanged || now() <= snapUntil
+        apply(target, armed && !snap)
     }
 
     onMounted(() => {
@@ -92,8 +108,16 @@ export function useFluidWidth(
             observer = new ResizeObserver(() => measure())
             observer.observe(sizer.value)
         }
-        resizeHandler = () => measure(true)
+        resizeHandler = () => {
+            snapUntil = now() + 120
+            measure(true)
+        }
         window.addEventListener('resize', resizeHandler)
+        snapHandler = () => {
+            snapUntil = now() + 120
+            measure(true)
+        }
+        window.addEventListener('gnf-fluid-snap', snapHandler)
 
         const arm = (): void => {
             armFrame = window.requestAnimationFrame(() => {
@@ -113,6 +137,8 @@ export function useFluidWidth(
         observer = null
         if (resizeHandler) window.removeEventListener('resize', resizeHandler)
         resizeHandler = null
+        if (snapHandler) window.removeEventListener('gnf-fluid-snap', snapHandler)
+        snapHandler = null
         if (armFrame !== 0) window.cancelAnimationFrame(armFrame)
         armFrame = 0
     })

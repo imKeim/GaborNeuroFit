@@ -70,7 +70,9 @@ test.describe('scoreboard chips: fluid widths and text baseline', () => {
             { width: 320, height: 700 },
         ]) {
             await page.setViewportSize(viewport);
-            await page.waitForTimeout(120);
+            // The narrow layout uses fluid type/chip sizes; let the width snap settle
+            // before comparing the natural widths.
+            await page.waitForTimeout(420);
             const geometry = await chipGeometry(page);
             for (const [id, chip] of Object.entries(geometry)) {
                 expect(Math.abs(chip.width - chip.natural), `${viewport.width}:${id}`).toBeLessThan(0.75);

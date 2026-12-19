@@ -113,6 +113,25 @@ const errorMeasureEl = ref<HTMLElement | null>(null)
 const outcomeWidth = computed(() => (shownOutcome.value ? outcomeWidths.value[shownOutcome.value] : 0))
 let measureObserver: ResizeObserver | null = null
 
+/**
+ * While the window is being resized the fluid type scale changes the label widths
+ * every frame: snapping the slot for that short window keeps the pill glued to the
+ * new row instead of chasing it with a 240 ms width transition.
+ */
+const outcomeResizing = ref(false)
+let outcomeResizeTimer = 0
+
+function onWindowResize(): void {
+  outcomeResizing.value = true
+  scheduleMeasure()
+  scheduleFit()
+  if (outcomeResizeTimer !== 0) window.clearTimeout(outcomeResizeTimer)
+  outcomeResizeTimer = window.setTimeout(() => {
+    outcomeResizing.value = false
+    outcomeResizeTimer = 0
+  }, 120)
+}
+
 function measureOutcomeWidths(): void {
   const read = (element: HTMLElement | null, previous: number): number => {
     if (!element) return previous
@@ -133,24 +152,132 @@ function scheduleMeasure(): void {
   void nextTick(measureOutcomeWidths)
 }
 
+/**
+ * The narrow second row is outcome + chips in one line. Rather than wrapping or
+ * overflowing on a 320 px phone, measure the row's natural width (chip content +
+ * padding + gaps + the active outcome label) and write `--row-scale` on the row:
+ * chips, icons, gaps and the outcome pill shrink proportionally just enough to
+ * fit, and return to the fluid size when there is room again.
+ */
+let fitFrame = 0
+
+function visibleIndicatorPanel(): HTMLElement | null {
+  for (const id of ['indicators', 'synop-indicators', 'rds-indicators']) {
+    const element = document.getElementById(id)
+    if (element && getComputedStyle(element).display !== 'none') return element
+  }
+  return null
+}
+
+function rowNeededWidth(panel: HTMLElement): number {
+  let total = 0
+  const gap = Number.parseFloat(getComputedStyle(panel).columnGap) || 0
+  let count = 0
+  for (const badge of Array.from(panel.querySelectorAll<HTMLElement>('.badge'))) {
+    const style = getComputedStyle(badge)
+    if (style.display === 'none') continue
+    const content = badge.querySelector<HTMLElement>('.badge__content')
+    if (!content) continue
+    total +=
+      content.getBoundingClientRect().width +
+      (Number.parseFloat(style.paddingLeft) || 0) +
+      (Number.parseFloat(style.paddingRight) || 0) +
+      (Number.parseFloat(style.borderLeftWidth) || 0) +
+      (Number.parseFloat(style.borderRightWidth) || 0)
+    count += 1
+  }
+  if (count > 1) total += gap * (count - 1)
+  if (outcomeVisible.value && shownOutcome.value) {
+    const measure = document.querySelector<HTMLElement>(
+      `.outcome-measure .outcome-state--${shownOutcome.value}`
+    )
+    const slot = document.querySelector<HTMLElement>('.outcome-slot')
+    if (measure && slot) {
+      const width = measure.getBoundingClientRect().width
+      if (width > 0) {
+        total += width + (Number.parseFloat(getComputedStyle(slot).marginRight) || 0)
+      }
+    }
+  }
+  return total
+}
+
+function fitScoreRow(): void {
+  const board = document.getElementById('score-board')
+  const chips = document.getElementById('score-chips')
+  if (!board || !chips) return
+  if (window.innerWidth > 660) {
+    if (chips.style.getPropertyValue('--row-scale')) {
+      chips.style.removeProperty('--row-scale')
+      window.dispatchEvent(new Event('gnf-fluid-snap'))
+      measureOutcomeWidths()
+    }
+    return
+  }
+  const panel = visibleIndicatorPanel()
+  if (!panel) return
+
+  // Measure the natural width at scale 1 synchronously (never painted) so the
+  // result does not depend on the previously applied fit.
+  chips.style.setProperty('--row-scale', '1')
+  const boardStyle = getComputedStyle(board)
+  const available =
+    board.clientWidth -
+    (Number.parseFloat(boardStyle.paddingLeft) || 0) -
+    (Number.parseFloat(boardStyle.paddingRight) || 0)
+  let scale = 1
+  const needed = rowNeededWidth(panel)
+  if (available > 0 && needed > available - 0.5) {
+    scale = Math.max(0.55, Math.min(1, (available - 1.5) / needed))
+    chips.style.setProperty('--row-scale', scale.toFixed(4))
+    const refined = rowNeededWidth(panel)
+    if (refined > available - 0.5) {
+      scale = Math.max(0.55, scale * ((available - 1) / refined))
+    } else if (scale < 1 && refined < available - 3) {
+      scale = Math.min(1, scale * ((available - 0.5) / refined))
+    }
+  }
+  chips.style.setProperty('--row-scale', scale.toFixed(4))
+  window.dispatchEvent(new Event('gnf-fluid-snap'))
+  measureOutcomeWidths()
+}
+
+function scheduleFit(): void {
+  if (fitFrame !== 0) cancelAnimationFrame(fitFrame)
+  fitFrame = requestAnimationFrame(() => {
+    fitFrame = 0
+    fitScoreRow()
+  })
+}
+
 watch([() => t('answerCorrect'), () => t('answerIncorrect'), locale], scheduleMeasure)
+watch([snapshot, outcomeVisible, shownOutcome, warningActive, locale], () => {
+  scheduleMeasure()
+  scheduleFit()
+})
 
 onMounted(() => {
   scheduleMeasure()
-  void document.fonts?.ready.then(scheduleMeasure)
+  scheduleFit()
+  void document.fonts?.ready.then(() => {
+    scheduleMeasure()
+    scheduleFit()
+  })
   if (typeof ResizeObserver !== 'undefined') {
     measureObserver = new ResizeObserver(() => measureOutcomeWidths())
     if (successMeasureEl.value) measureObserver.observe(successMeasureEl.value)
     if (errorMeasureEl.value) measureObserver.observe(errorMeasureEl.value)
   }
-  window.addEventListener('resize', scheduleMeasure)
+  window.addEventListener('resize', onWindowResize)
 })
 
 onBeforeUnmount(() => {
   measureObserver?.disconnect()
   measureObserver = null
+  if (fitFrame !== 0) cancelAnimationFrame(fitFrame)
   if (outcomePulseTimer !== 0) window.clearTimeout(outcomePulseTimer)
-  window.removeEventListener('resize', scheduleMeasure)
+  if (outcomeResizeTimer !== 0) window.clearTimeout(outcomeResizeTimer)
+  window.removeEventListener('resize', onWindowResize)
 })
 
 const prismX = computed(() => (snapshot.value.mode === 'synoptophore' ? snapshot.value.targetX : 0))
@@ -170,7 +297,7 @@ const progressWidth = computed(() => {
 
 <template>
   <!-- Section: Live Telemetry Board -->
-  <section id="score-board" :class="{ 'has-outcome': outcomeVisible }">
+  <section id="score-board">
     <div id="score-text" aria-live="polite" aria-atomic="true" :data-warning-active="warningAttribute">
       <span v-if="warningActive" style="color: #f59e0b; font-weight: bold;">{{ t(warning!) }}</span>
       <template v-else-if="isSynop">{{ t('lblPrismDeviation') }}</template>
@@ -183,7 +310,7 @@ const progressWidth = computed(() => {
     <div id="score-chips">
       <span
         class="outcome-slot"
-        :class="{ 'outcome-slot--visible': outcomeVisible }"
+        :class="{ 'outcome-slot--visible': outcomeVisible, 'outcome-slot--snap': outcomeResizing }"
         :style="{ '--outcome-width': `${outcomeWidth}px` }"
       >
         <span class="outcome-measure" aria-hidden="true">

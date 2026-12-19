@@ -36,6 +36,7 @@
     --z-modal-confirm: 3010; /* System confirm above the alert, below flash and rotation blocker */
     --z-flash-overlay: 9000;
     --z-rotation-blocker: 9999;
+    --z-min-size-blocker: 10000;
 
     /* ------------------------------------------------------------------
        Colour — the only block where raw colour values are allowed.
