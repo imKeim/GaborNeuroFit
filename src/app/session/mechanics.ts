@@ -105,7 +105,6 @@ export interface SessionMechanics {
     /** Applies a new settings tree to the idle timer (former `updateSettings` line). */
     syncTimerWithSettings(settings: SettingsV2): void;
     startTimerIfNeeded(): void;
-    stopTimer(): void;
     toggleTimer(): void;
     resetTimer(): void;
     resetSessionState(): void;
@@ -234,7 +233,8 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
         completionReason.value = null;
         arena.resetStimulusReuse();
         arena.stopLoop();
-        timer.reset();
+        // The Pomodoro capsule is independent of the training block: its own
+        // controls, the duration setting and expiry are the only writers.
         // One owner for "the block is cleared": the runtime can never stay paused
         // behind a fresh block. The fatigue timer pauses the runtime without raising
         // the shell flag, so a reset that only trusted the flag left every later
@@ -525,7 +525,6 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
         isTimerRunning: timer.isRunning,
         syncTimerWithSettings: timer.syncWithSettings,
         startTimerIfNeeded: timer.startIfNeeded,
-        stopTimer: timer.stop,
         toggleTimer: timer.toggle,
         resetTimer: timer.reset,
         resetSessionState,

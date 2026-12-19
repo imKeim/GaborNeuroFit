@@ -6,7 +6,7 @@
  *
  * The module owns the live driver handle, so a mode swap has exactly one writer and
  * `useSession` never touches a runtime again. Every collaborator is a finished
- * module here; the edges that point back — `resetSessionState` / `stopTimer` /
+ * module here; the edges that point back — `resetSessionState` /
  * `stepTarget` from the mechanics, `onOutcome` from the journal — arrive as
  * functions and are resolved at call time, so the runtime is never handed a
  * half-built dependency and `mechanics → drivers` stays a getter, not a cycle.
@@ -63,7 +63,6 @@ export interface DriverDeps {
     readonly hints: HintPresenter;
     /** Late-bound: the mechanics are created alongside this module. */
     readonly resetSessionState: () => void;
-    readonly stopTimer: () => void;
     /** Late-bound: the synoptophore transition pulls the target one step in. */
     readonly stepTarget: () => void;
     /** Late-bound: the journal records the synoptophore verdict. */
@@ -211,7 +210,8 @@ export function createMachineDrivers(deps: DriverDeps): MachineDrivers {
                 completed.value = true;
                 completionReason.value = effect.reason;
                 milestone.value = 'none';
-                deps.stopTimer();
+                // The Pomodoro timer is independent of the block: a daily limit or
+                // mastery closes the exercise, not the focus session.
                 break;
             case 'announce':
                 if (effect.key === 'synopWarnAlign') hints.showWarning(effect.key);

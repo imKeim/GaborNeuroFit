@@ -448,7 +448,6 @@ function createFacade(): SessionFacade {
         journal,
         hints: hintPresenter,
         resetSessionState: () => mechanics.resetSessionState(),
-        stopTimer: () => mechanics.stopTimer(),
         stepTarget: () => mechanics.stepTarget(),
         onOutcome: setOutcome,
     });
@@ -502,9 +501,10 @@ function createFacade(): SessionFacade {
 
         mechanics.syncTimerWithSettings(enforced);
 
-        // A therapy protocol change is a new block: counters, history, stage and
-        // timer start over. The sheet keeps its pause; a change made during a live
-        // block starts the first trial of the new protocol as soon as it closes.
+        // A therapy protocol change is a new block: counters, history and stage
+        // start over, while the independent Pomodoro timer keeps its remainder.
+        // The sheet keeps its pause; a change made during a live block starts
+        // the first trial of the new protocol as soon as it closes.
         if (blockReset) {
             const wasPaused = paused.value;
             // Force the machine back to idle before resetting the state refs; a bare
