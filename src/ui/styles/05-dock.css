@@ -242,14 +242,24 @@
 }
 
 /*
- * Tall portrait phones (Pixel 7 class: up to 440 px wide, at least 790 px tall) have
- * enough air between the arena and the dock for the outcome to take its own row:
- * score → outcome → chips. The panel is anchored above the controls and unfolds upward
- * into that free gap (-margin mirrors the added row height), so the arena, its square
- * bitmap and the dock controls never move. Shorter phones keep the compact inline row
- * above: their gap is only 11–20 px, so growing in flow would shrink the arena mid-block.
+ * Narrow layouts (≤660 px, the same range that stacks the score text above the chips)
+ * get the outcome its own second row — score → outcome → chips — as long as there is
+ * enough vertical air above the panel for it to unfold upward without covering the arena.
+ *
+ * - Tall phones up to 529 px wide (Pixel 7 class, min-height 785 px): the approved
+ *   24 px score lane and 4 px row gaps.
+ * - Narrow desktop/browser windows 441–660 px: the arena is capped at 420 px, so the
+ *   dense tier keeps a 15 px score lane, 3 px gaps and 3.5 px vertical padding; it needs
+ *   min-height 785 px up to 529 px wide and 812 px above, otherwise the compact inline
+ *   row stays exactly as before.
+ *
+ * The panel is anchored above the controls and unfolds upward into the free gap
+ * (-margin mirrors the added row height), so the arena, its square bitmap and the dock
+ * controls never move. Shorter windows keep the compact inline row: growing in flow
+ * would shrink the arena and change the stimulus size mid-block.
  */
-@media (max-width: 440px) and (min-height: 790px) {
+@media (max-width: 529px) and (min-height: 785px),
+    (min-width: 530px) and (max-width: 660px) and (min-height: 812px) {
     #score-board {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
@@ -311,6 +321,33 @@
     #rds-indicators {
         grid-row: 4;
         order: 0;
+    }
+}
+
+/* Narrow windows wider than a phone: the denser rows leave enough air for the lift. */
+@media (min-width: 441px) and (max-width: 529px) and (min-height: 785px),
+    (min-width: 530px) and (max-width: 660px) and (min-height: 812px) {
+    #score-board {
+        padding-top: 3.5px;
+        padding-bottom: 3.5px;
+    }
+
+    #score-board.has-outcome {
+        margin-top: calc(-1 * (var(--chip-h) + 3px));
+    }
+
+    #score-text {
+        height: auto;
+        line-height: 15px;
+        margin-bottom: 3px;
+    }
+
+    .outcome-slot--visible {
+        margin-bottom: 3px;
+    }
+
+    #synop-progress-container {
+        margin-bottom: 3px;
     }
 }
 

@@ -422,6 +422,74 @@ test.describe('Pixel 7 phone layout', () => {
         }
     });
 
+    test('narrow browser windows get the three rows when there is room', async ({ page }) => {
+        for (const viewport of [
+            { width: 500, height: 792 },
+            { width: 556, height: 812 },
+            { width: 660, height: 812 },
+        ]) {
+            await page.setViewportSize(viewport);
+            await bootGabor(page);
+            await armTrial(page);
+            const idle = await readBoard(page);
+            await page.locator('#btn-right').click();
+            await expect(page.locator('#outcome-state')).toBeVisible();
+            await expect(page.locator('#container')).not.toHaveClass(/success-pulse|error-shake/);
+            await settleLayout(page);
+            const after = await readBoard(page);
+
+            const label = `${viewport.width}x${viewport.height}`;
+            expect(after.slotVisible, label).toBe(true);
+            expect(after.score.bottom, `${label}: outcome sits below the score`).toBeLessThanOrEqual(
+                after.slot.top + 0.6
+            );
+            expect(after.slot.bottom, `${label}: chips sit below the outcome`).toBeLessThanOrEqual(
+                after.indicators.top + 0.6
+            );
+            expect(Math.abs(after.slot.cx - after.board.cx), `${label}: outcome centered`).toBeLessThan(0.8);
+            expect(after.board.height - idle.board.height, `${label}: panel grows`).toBeGreaterThan(20);
+            expect(after.board.top, `${label}: panel rises`).toBeLessThan(idle.board.top - 20);
+            expect(after.board.bottom, `${label}: panel bottom anchored`).toBeCloseTo(idle.board.bottom, 0);
+            expect(
+                after.board.top - after.arena.bottom,
+                `${label}: keeps air below the arena`
+            ).toBeGreaterThanOrEqual(2);
+            expect(after.arena.top, `${label}: arena top`).toBeCloseTo(idle.arena.top, 0);
+            expect(after.arena.width, `${label}: arena width`).toBeCloseTo(idle.arena.width, 0);
+            expect(after.arena.height, `${label}: arena height`).toBeCloseTo(idle.arena.height, 0);
+            expect(after.controls.top, `${label}: controls stay put`).toBeCloseTo(idle.controls.top, 0);
+            expect(after.indicators.top, `${label}: chips stay put`).toBeCloseTo(idle.indicators.top, 0);
+            expect(after.overflowX, `${label}: no horizontal scroll`).toBeLessThanOrEqual(0);
+        }
+    });
+
+    test('narrow windows without vertical room keep the compact row', async ({ page }) => {
+        for (const viewport of [
+            { width: 500, height: 780 },
+            { width: 530, height: 790 },
+            { width: 600, height: 800 },
+        ]) {
+            await page.setViewportSize(viewport);
+            await bootGabor(page);
+            await armTrial(page);
+            const idle = await readBoard(page);
+            await page.locator('#btn-right').click();
+            await expect(page.locator('#outcome-state')).toBeVisible();
+            await expect(page.locator('#container')).not.toHaveClass(/success-pulse|error-shake/);
+            await settleLayout(page);
+            const after = await readBoard(page);
+
+            const label = `${viewport.width}x${viewport.height}`;
+            expect(after.slotVisible, label).toBe(true);
+            expect(after.board.height, `${label}: compact row keeps height`).toBeCloseTo(idle.board.height, 0);
+            expect(after.arena.top, `${label}: arena top`).toBeCloseTo(idle.arena.top, 0);
+            expect(after.arena.width, `${label}: arena width`).toBeCloseTo(idle.arena.width, 0);
+            expect(after.arena.height, `${label}: arena height`).toBeCloseTo(idle.arena.height, 0);
+            expect(after.board.top, `${label}: no overlap`).toBeGreaterThanOrEqual(after.arena.bottom - 0.5);
+            expect(after.overflowX, `${label}: no horizontal scroll`).toBeLessThanOrEqual(0);
+        }
+    });
+
     test('fits the wider Pomodoro capsule and a clean header at Pixel 7', async ({ page }) => {
         await bootGabor(page);
         await expect.poll(async () => (await readHeader(page)).nameText).toBe('GNF');
