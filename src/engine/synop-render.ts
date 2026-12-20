@@ -12,6 +12,39 @@ import { drawFusionLockFrame } from './gabor-render';
 import type { AppState } from '../types/clinical';
 
 /**
+ * Grid geometry lives in the fixed 256-unit virtual canvas. The weak eye's grid is
+ * a touch thicker than the strong eye's so it stays the dominant guide at exact
+ * overlap; the cutout stroke is wider/longer than the weak dashes so the strong
+ * grid's anti-aliased edge and dash caps are erased beneath the weak eye.
+ */
+const GRID_CORNERS = [
+    [8, 8],
+    [248, 8],
+    [8, 248],
+    [248, 248],
+] as const;
+const GRID_DASH: readonly number[] = [2, 5];
+const STRONG_GRID_WIDTH = 2.5;
+const LAZY_GRID_WIDTH = 2.8;
+const LAZY_CUTOUT_WIDTH = 3.8;
+const LAZY_CUTOUT_EXTEND = 0.75;
+const LAZY_CUTOUT_DASH: readonly number[] = [2 + 2 * LAZY_CUTOUT_EXTEND, 5 - 2 * LAZY_CUTOUT_EXTEND];
+
+/** Traces the four dashed guides from the corners to the target, optionally extended. */
+function traceGrid(ctx: CanvasRenderingContext2D, targetX: number, targetY: number, extend = 0): void {
+    ctx.beginPath();
+    for (const [cornerX, cornerY] of GRID_CORNERS) {
+        const dx = targetX - cornerX;
+        const dy = targetY - cornerY;
+        const length = Math.hypot(dx, dy) || 1;
+        const ux = dx / length;
+        const uy = dy / length;
+        ctx.moveTo(cornerX - ux * extend, cornerY - uy * extend);
+        ctx.lineTo(targetX + ux * extend, targetY + uy * extend);
+    }
+}
+
+/**
  * @description Master mathematical renderer for optometric vergence targets.
  *
  * @clinical
@@ -80,35 +113,46 @@ export function drawSynoptophoreTargets(
     const ly = cy + ty;
 
     // Render spatial coordinate guidelines if enabled to assist initial target capture
-    if (state.synopShowLazyGrid || state.synopShowStrongGrid) {
-        ctx.save();
-        ctx.setLineDash([2, 5]);
-        ctx.lineWidth = 2.5;
-
-        // The weak eye's guide is drawn last so it stays on top of the strong
-        // eye's grid at the crossings: the strong channel is already attenuated
-        // and must never erase the spatial reference of the suppressed eye.
+    if (state.synopShowStrongGrid || state.synopShowLazyGrid) {
         if (state.synopShowStrongGrid) {
+            ctx.save();
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.setLineDash([...GRID_DASH]);
+            ctx.lineCap = 'butt';
+            ctx.lineWidth = STRONG_GRID_WIDTH;
             ctx.strokeStyle = strongColor;
-            ctx.beginPath();
-            ctx.moveTo(8, 8); ctx.lineTo(cx, cy);
-            ctx.moveTo(248, 8); ctx.lineTo(cx, cy);
-            ctx.moveTo(8, 248); ctx.lineTo(cx, cy);
-            ctx.moveTo(248, 248); ctx.lineTo(cx, cy);
+            traceGrid(ctx, cx, cy);
             ctx.stroke();
+            ctx.restore();
         }
 
         if (state.synopShowLazyGrid) {
-            ctx.strokeStyle = lazyColor;
-            ctx.beginPath();
-            ctx.moveTo(8, 8); ctx.lineTo(lx, ly);
-            ctx.moveTo(248, 8); ctx.lineTo(lx, ly);
-            ctx.moveTo(8, 248); ctx.lineTo(lx, ly);
-            ctx.moveTo(248, 248); ctx.lineTo(lx, ly);
-            ctx.stroke();
-        }
+            // The weak eye's guide is drawn last and is a touch thicker. When both
+            // grids are on, first clear the strong grid under a slightly wider/longer
+            // weak footprint: on exact alignment the anti-aliased fringe and dash
+            // caps of the strong channel would otherwise tint the weak dashes.
+            if (state.synopShowStrongGrid) {
+                ctx.save();
+                ctx.globalCompositeOperation = 'destination-out';
+                ctx.setLineDash([...LAZY_CUTOUT_DASH]);
+                ctx.lineCap = 'butt';
+                ctx.lineWidth = LAZY_CUTOUT_WIDTH;
+                ctx.strokeStyle = '#000';
+                traceGrid(ctx, lx, ly, LAZY_CUTOUT_EXTEND);
+                ctx.stroke();
+                ctx.restore();
+            }
 
-        ctx.restore();
+            ctx.save();
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.setLineDash([...GRID_DASH]);
+            ctx.lineCap = 'butt';
+            ctx.lineWidth = LAZY_GRID_WIDTH;
+            ctx.strokeStyle = lazyColor;
+            traceGrid(ctx, lx, ly);
+            ctx.stroke();
+            ctx.restore();
+        }
     }
 
     const size = state.synopTargetSize;
