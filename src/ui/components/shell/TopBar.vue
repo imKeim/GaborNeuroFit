@@ -243,7 +243,7 @@ const settingsHints = useHintAffordance(hoverHints.settings)
         <p class="brand-about__egg">{{ t('brandAboutEgg') }}</p>
         <a
           class="brand-about__link"
-          href="https://github.com/imKeim/GaborNeuroFit/tree/dev"
+          href="https://github.com/imKeim/GaborNeuroFit/tree/main"
           target="_blank"
           rel="noopener noreferrer"
         >{{ t('brandAboutSource') }}</a>

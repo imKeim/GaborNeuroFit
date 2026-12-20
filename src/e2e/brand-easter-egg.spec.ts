@@ -55,7 +55,7 @@ test.describe('header nazar and author card', () => {
         await expect(card).toContainText('GaborNeuroFit');
         await expect(card).toContainText('v2.0.0');
         await expect(card).toContainText('Pavel Korotkov');
-        await expect(card.locator('a')).toHaveAttribute('href', 'https://github.com/imKeim/GaborNeuroFit/tree/dev');
+        await expect(card.locator('a')).toHaveAttribute('href', 'https://github.com/imKeim/GaborNeuroFit/tree/main');
 
         await page.keyboard.press('Escape');
         await expect(card).toHaveCount(0);
