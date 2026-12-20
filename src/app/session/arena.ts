@@ -101,6 +101,12 @@ export interface ArenaRenderer {
      */
     dissolveRdsShape(): void;
     drawSynoptophore(factor: number): void;
+    /**
+     * Repaints the synoptophore target after a coordinate update. While the flicker
+     * loop owns the frame it is a no-op (the next RAF tick reads the new position);
+     * a static frame is painted once with the resting factor.
+     */
+    syncSynoptophore(): void;
     startGaborLoop(): void;
     startRdsLoop(): void;
     startSynopLoop(): void;
@@ -187,7 +193,8 @@ export function createArenaRenderer(deps: ArenaDeps): ArenaRenderer {
             startRdsLoop();
             return;
         }
-        drawSynoptophore(1);
+        // The synoptophore loop draws its own first frame; a pre-painted factor=1
+        // frame would read as a bright flash before the flicker even starts.
         startSynopLoop();
     }
 
@@ -448,13 +455,24 @@ export function createArenaRenderer(deps: ArenaDeps): ArenaRenderer {
         renderPort().synop({ targetX: synop.targetX.value, targetY: synop.targetY.value, flickerFactor: factor });
     }
 
+    function syncSynoptophore(): void {
+        if (mode.value !== 'synoptophore') return;
+        if (synop.phase.value !== 'aligning' && synop.phase.value !== 'pulling') return;
+        // The running flicker loop reads targetX/Y on its next frame; repainting here
+        // with factor 1 would inject a bright frame into the 10 Hz cycle.
+        if (frameHandle !== 0) return;
+        drawSynoptophore(1);
+    }
+
     function startSynopLoop(): void {
-        stopLoop();
         if (!settings.value.synop.flicker) {
+            stopLoop();
             drawSynoptophore(1);
             return;
         }
-
+        // Already animating: keep the phase monotonic instead of restarting from 0.
+        if (frameHandle !== 0) return;
+        stopLoop();
         loopStart = clock.now();
         const tick = (): void => {
             frameHandle = 0;
@@ -530,6 +548,7 @@ export function createArenaRenderer(deps: ArenaDeps): ArenaRenderer {
         drawRds,
         dissolveRdsShape,
         drawSynoptophore,
+        syncSynoptophore,
         startGaborLoop,
         startRdsLoop,
         startSynopLoop,

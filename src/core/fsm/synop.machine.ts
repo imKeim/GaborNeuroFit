@@ -53,7 +53,11 @@ export const synopMachine = createMachine<SynopState, SynopEvent, SynopContext>(
             ABORT: { to: 'idle', effects: () => cancelAndIdle },
         },
         aligning: {
-            MOVE: { to: 'aligning', effects: () => [render('stimulus')] },
+            // Moving the target is a coordinate update, not a new trial render: the
+            // arena's flicker loop reads targetX/Y every frame, and a static frame is
+            // repainted by the mechanics. Emitting `render('stimulus')` here restarted
+            // the 10 Hz phase on every drag event.
+            MOVE: { to: 'aligning' },
             LOCK: [
                 {
                     to: 'aligning',

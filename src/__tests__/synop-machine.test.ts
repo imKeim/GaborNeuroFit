@@ -22,6 +22,14 @@ describe('Synoptophore machine', () => {
         expect(reduce(synopMachine, 'idle', 'MOVE', ctx).blocked).toBe(true);
     });
 
+    it('does not re-render the stimulus on MOVE', () => {
+        // Coordinates are render inputs owned by the arena; emitting a stimulus
+        // render here restarted the 10 Hz flicker loop on every drag event.
+        const result = reduce(synopMachine, 'aligning', 'MOVE', ctx);
+        expect(result.state).toBe('aligning');
+        expect(result.effects).toEqual([]);
+    });
+
     it('refuses to lock at the geometric center with a visible warning', () => {
         const result = reduce(synopMachine, 'aligning', 'LOCK', { ...ctx, distance: MIN_LOCK_DISTANCE - 1 });
         expect(result.state).toBe('aligning');

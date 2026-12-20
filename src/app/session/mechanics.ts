@@ -115,6 +115,11 @@ export interface SessionMechanics {
     evaluateRdsMilestone(): void;
     answer(direction: 'left' | 'right'): void;
     primary(): void;
+    /**
+     * Post-completion continuation of the arena click: clears the finished block
+     * and immediately starts the first trial of the new one in the same mode.
+     */
+    continueAfterCompletion(): void;
     moveTarget(dx: number, dy: number): void;
     moveTargetTo(x: number, y: number): void;
     stepTarget(): void;
@@ -178,7 +183,7 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
         const nextY = synop.targetY.value > 0 ? synop.targetY.value - 1 : synop.targetY.value < 0 ? synop.targetY.value + 1 : 0;
         synop.targetX.value = nextX;
         synop.targetY.value = nextY;
-        arena.drawSynoptophore(1);
+        arena.syncSynoptophore();
 
         if (nextX === 0 && nextY === 0) {
             // Deferred: the runtime is still applying the PULL_STEP effects.
@@ -193,6 +198,7 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
         synop.targetX.value = lockedX ? 0 : Math.max(-TARGET_LIMIT, Math.min(TARGET_LIMIT, Math.round(nextX)));
         synop.targetY.value = lockedY ? 0 : Math.max(-TARGET_LIMIT, Math.min(TARGET_LIMIT, Math.round(nextY)));
         deps.driver()?.dispatch('MOVE');
+        arena.syncSynoptophore();
     }
 
     // ================= Reset =================
@@ -389,17 +395,23 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
         else answerGabor(direction);
     }
 
+    /**
+     * Clears a finished block (limit, mastery or fatigue timer). The timer closes
+     * mid-phase by pausing the runtime, so ABORT (accepted in every state) is used
+     * instead of RESET; resetSessionState clears the refs and resumes the runtime.
+     */
+    function resetCompleted(): void {
+        deps.driver()?.abort();
+        resetSessionState();
+        deps.driver()?.resume();
+        arena.renderIdle();
+        audio.play('reset');
+    }
+
     function primary(): void {
         switch (capabilities().primary) {
             case 'reset':
-                // The fatigue timer closes the session without a `completed` machine state (it pauses
-                // mid-phase), so RESET would be ignored there. ABORT exists in every state; the block is
-                // cleared by hand and the runtime resumed, or the next START would be swallowed too.
-                deps.driver()?.abort();
-                resetSessionState();
-                deps.driver()?.resume();
-                arena.renderIdle();
-                audio.play('reset');
+                resetCompleted();
                 return;
             case 'resume':
                 togglePause();
@@ -450,6 +462,17 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
             hints.showHint('hintBtnStart');
             deps.driver()?.dispatch('START');
         }
+    }
+
+    function continueAfterCompletion(): void {
+        if (gate() !== 'completed') {
+            primary();
+            return;
+        }
+        resetCompleted();
+        // The block is now running and idle: primary() starts the first trial of the
+        // fresh block, exactly as a second click on the arena would have done.
+        primary();
     }
 
     function moveTarget(dx: number, dy: number): void {
@@ -534,6 +557,7 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
         evaluateRdsMilestone,
         answer,
         primary,
+        continueAfterCompletion,
         moveTarget,
         moveTargetTo,
         stepTarget,
