@@ -71,23 +71,15 @@ test.describe('Pomodoro timer close', () => {
         await page.waitForTimeout(300);
         expect(await paintedPixels(page)).toBe(0);
 
-        // A tap on the synoptophore surface is a no-op in every session state. On a
-        // completed block it must not fall through to the primary action and reset it.
+        // The field stays a button on a finished block: a real click clears the
+        // completed session and starts the next alignment at once.
         await page.locator('#container').click({ position: { x: 20, y: 20 }, force: true });
-        await expect(container(page)).toHaveAttribute('data-session-completed', 'true');
-
-        // The reset is a real click. `force` skips the endless `victory-pulse`
-        // stability wait, but the event only reaches the button when the paused dock
-        // is not swallowing it (`pointer-events: none`).
-        await page.click('#btn-start', { force: true });
         await expect(container(page)).toHaveAttribute('data-session-completed', 'false');
-        await expect(start(page)).toHaveText(/Start Alignment/);
+        await expect(container(page)).toHaveAttribute('data-synop-state', 'align');
+        await expect(start(page)).toHaveText(/Lock Fusion/);
         await expect(container(page)).toHaveAttribute('data-paused', 'false');
-
-        // The reset also resumed the runtime: a second click starts a fresh run.
-        await page.click('#btn-start', { force: true });
-        await expect(start(page)).toHaveText(/Lock Fusion/, { timeout: 3000 });
-        await expect(container(page)).toHaveAttribute('data-session-completed', 'false');
+        await expect(page.locator('#timer-capsule')).toContainText('00:00');
+        await expect(page.locator('#timer-capsule')).not.toHaveClass(/timer-capsule--active/);
     });
 
     test('shows timer control captions in the status hint line instead of native tooltips', async ({ page }) => {

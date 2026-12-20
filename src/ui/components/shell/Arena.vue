@@ -134,12 +134,17 @@ let swipeAnswered = false
 const pointerTime = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now())
 
 /**
- * The click gate of the synoptophore surface: a tap on the alignment arena is a no-op
- * in every session state (`main:onCanvasClick` returns for `synoptophore` + `align`
- * before it looks at the completion). It is wider than `canDrag`, which loses the
- * drag/glow on a finished block; a tap there must not fall through to `primary()`.
+ * The click gate of the synoptophore surface: a tap on the running alignment arena
+ * is a no-op because the surface belongs to the target drag. Paused and completed
+ * blocks are not alignment manipulation: the field stays a button there (paused
+ * resumes through `primary()`, completed continues through `continueAfterCompletion()`).
  */
-const arenaGesture = computed(() => snapshot.value.mode === 'synoptophore' && snapshot.value.phase === 'aligning')
+const arenaGesture = computed(
+  () =>
+    snapshot.value.mode === 'synoptophore' &&
+    snapshot.value.phase === 'aligning' &&
+    snapshot.value.gate === 'running'
+)
 
 function attach(): void {
   const gabor = gaborCanvas.value
@@ -165,10 +170,12 @@ function onPointerDown(event: PointerEvent): void {
     return
   }
   swipeAnswered = false
+  // A drag flag is per gesture: a stale `true` from the last alignment drag must
+  // never swallow the first click on a completed or paused field.
+  didDrag.value = false
   if (swipeArmed.value) swipeTracker.start(event.pointerId, event.clientX, event.clientY, pointerTime())
   if (!canDrag.value) return
   dragging.value = true
-  didDrag.value = false
   dragOriginX = event.clientX
   dragOriginY = event.clientY
   const element = event.currentTarget as HTMLElement
@@ -244,6 +251,10 @@ function onArenaClick(): void {
     return
   }
   if (arenaGesture.value) return
+  if (snapshot.value.gate === 'completed') {
+    session.continueAfterCompletion()
+    return
+  }
   session.primary()
 }
 
