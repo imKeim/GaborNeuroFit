@@ -419,14 +419,18 @@ test.describe('settings sheet: everyday-logic walkthrough', () => {
                 return style.display !== 'none' && style.visibility !== 'hidden' && element.getClientRects().length > 0;
             });
 
-        // Default Gabor + occlusion: the 3D group is disabled and cannot open.
+        // Default Gabor + occlusion: the 3D header stays reachable while the
+        // calibration panel inside is inert and the master 3D switch is live.
         await expect(page.locator('#settings-tab-gabor')).toHaveClass(/active/);
         const hardwareHeader = page.locator('#accordion-header-4');
-        await expect(hardwareHeader).toHaveCSS('opacity', '0.35');
-        await expect(hardwareHeader).toHaveCSS('pointer-events', 'none');
-        await expect(hardwareHeader).toHaveAttribute('tabindex', '-1');
-        await hardwareHeader.click({ force: true });
-        await expect(hardwareHeader).toHaveAttribute('aria-expanded', 'false');
+        await expect(hardwareHeader).toHaveCSS('opacity', '1');
+        await expect(hardwareHeader).toHaveCSS('pointer-events', 'auto');
+        await expect(hardwareHeader).toHaveAttribute('tabindex', '0');
+        await hardwareHeader.click();
+        await expect(hardwareHeader).toHaveAttribute('aria-expanded', 'true');
+        await expect(page.locator('#anaglyph-settings-panel')).toHaveCSS('opacity', '0.4');
+        await expect(page.locator('#select-anaglyph .pill-btn[data-value="false"]')).toHaveClass(/active/);
+        await expect(page.locator('#select-anaglyph .pill-btn[data-value="true"]')).toBeEnabled();
 
         expect(await isVisible('#select-session-limit')).toBe(true);
         expect(await isVisible('#select-rds-session-limit')).toBe(false);
@@ -648,7 +652,7 @@ test.describe('settings sheet: everyday-logic walkthrough', () => {
         expect(rdsLazyRight, 'lazy-eye side is live in RDS through the calibration card').not.toBe(rdsLazyLeft);
     });
 
-    test('3D setup accordion stays disabled whenever 3D is off, not only under named templates', async ({ page }) => {
+    test('3D stays selectable in the manual Gabor preset even when it was off', async ({ page }) => {
         await boot(page, 'gabor');
         await openSheet(page);
         await openAccordion(page, 2);
@@ -656,9 +660,23 @@ test.describe('settings sheet: everyday-logic walkthrough', () => {
         await expect(page.locator('#select-preset-mode .preset-card.active')).toHaveAttribute('data-value', 'custom');
 
         const header = page.locator('#accordion-header-4');
-        await expect(header).toHaveCSS('pointer-events', 'none');
-        await expect(header).toHaveCSS('opacity', '0.35');
-        await expect(header).toHaveAttribute('tabindex', '-1');
+        await expect(header).toHaveCSS('opacity', '1');
+        await expect(header).toHaveCSS('pointer-events', 'auto');
+        await expect(header).toHaveAttribute('tabindex', '0');
+
+        await header.click();
+        await expect(page.locator('#accordion-content-4')).toBeVisible();
+        await page.click('#select-anaglyph .pill-btn[data-value="true"]');
+
+        expect(((await stored(page)) as Record<string, any>).hardware.anaglyph).toBe(true);
+        await expect(page.locator('#select-anaglyph .pill-btn[data-value="true"]')).toHaveClass(/active/);
+        await expect(page.locator('#select-preset-mode .preset-card.active')).toHaveAttribute('data-value', 'custom');
+
+        // Turning 3D off again keeps the group open so it can be turned back on.
+        await page.click('#select-anaglyph .pill-btn[data-value="false"]');
+        expect(((await stored(page)) as Record<string, any>).hardware.anaglyph).toBe(false);
+        await expect(page.locator('#accordion-content-4')).toBeVisible();
+        await expect(page.locator('#select-anaglyph .pill-btn[data-value="true"]')).toBeEnabled();
     });
 
     test('visiting the Stereogram tab does not silently enable 3D in the Custom Gabor preset', async ({ page }) => {

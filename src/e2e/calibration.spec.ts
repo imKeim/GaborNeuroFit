@@ -181,7 +181,7 @@ test.describe('reactive shell: binocular 3D setup and calibration', () => {
         expect((after.hardware as { strongEyeContrastFactor: number }).strongEyeContrastFactor).toBe(0.3);
     });
 
-    test('keeps the 3D group inert outside a dichoptic preset', async ({ page }) => {
+    test('keeps the 3D panel inert while the group header stays reachable', async ({ page }) => {
         await page.goto('/');
         await openSettingsSheet(page);
 
@@ -189,13 +189,14 @@ test.describe('reactive shell: binocular 3D setup and calibration', () => {
         const content = page.locator('#accordion-content-4');
         const panel = page.locator('#anaglyph-settings-panel');
 
-        // Default tree: occlusion preset, 3D off — the reference dims the header and
-        // makes it unfocusable, and the panel is greyed out instead of removed.
-        await expect(header).toHaveCSS('opacity', '0.35');
-        await expect(header).toHaveCSS('pointer-events', 'none');
-        await expect(header).toHaveAttribute('tabindex', '-1');
-        // `main` keeps the panel in flow and only greys it out; the collapsed
-        // accordion clips it, so visibility belongs to the content, not the panel.
+        // Default tree: occlusion preset, 3D off. The header stays a live control —
+        // the master 3D switch lives inside the group, so locking the header made
+        // turning 3D back on impossible.
+        await expect(header).toHaveCSS('opacity', '1');
+        await expect(header).toHaveCSS('pointer-events', 'auto');
+        await expect(header).toHaveAttribute('tabindex', '0');
+        await expect(content).toBeHidden();
+        // `main` keeps the panel in flow and only greys it out.
         await expect(panel).toHaveCSS('display', 'block');
         await expect(panel).toHaveCSS('opacity', '0.4');
         await expect(page.locator('#select-red-side')).toHaveCSS('pointer-events', 'none');
@@ -204,43 +205,30 @@ test.describe('reactive shell: binocular 3D setup and calibration', () => {
         await expect(strongSlider(page)).toBeDisabled();
         await expect(page.locator('#btn-fusion-test')).toBeDisabled();
 
-        // A programmatic click bypasses pointer-events, so the guard must live in the
-        // handler; the keyboard path is refused by the same rule.
-        await header.evaluate((element) => (element as HTMLElement).click());
-        await expect(content).toBeHidden();
-        // `openSettingsSheet` already made the tab the focus owner. This only confirms
-        // the synthetic click above did not move focus; the keyboard path below then
-        // steals it on purpose.
-        await expect(page.locator('#settings-tab-gabor')).toBeFocused();
+        // The group opens from both mouse and keyboard, and the switch turns 3D on.
         await header.focus();
         await page.keyboard.press('Enter');
-        await expect(content).toBeHidden();
-
-        // Leaving the monocular preset restores the group without opening it.
-        await preset(page, 'binocular').click();
-        await expect(header).toHaveCSS('opacity', '1');
-        await expect(header).toHaveCSS('pointer-events', 'auto');
-        await expect(header).toHaveAttribute('tabindex', '0');
+        await expect(content).toBeVisible();
+        await pill(page, 'select-anaglyph', 'true').click();
+        await expect(pill(page, 'select-anaglyph', 'true')).toHaveClass(/active/);
         await expect(panel).toHaveCSS('opacity', '1');
         await expect(pill(page, 'select-red-side', 'left')).toBeEnabled();
         await expect(strongSlider(page)).toBeEnabled();
         await expect(page.locator('#btn-fusion-test')).toBeEnabled();
-        await expect(content).toBeHidden();
 
-        await page.click('#accordion-header-4');
-        await expect(content).toBeVisible();
-
-        // Turning 3D off inside the open group locks the group again: the Custom
-        // preset must not leave a dimmed, dead panel open behind a live header.
+        // Turning 3D off keeps the group open and the header active; only the
+        // calibration panel goes inert, so 3D can be switched on again at once.
         await pill(page, 'select-anaglyph', 'false').click();
         await expect(pill(page, 'select-anaglyph', 'false')).toHaveClass(/active/);
         await expect(panel).toHaveCSS('opacity', '0.4');
+        await expect(pill(page, 'select-red-side', 'left')).toBeDisabled();
         await expect(strongSlider(page)).toBeDisabled();
         await expect(page.locator('#btn-fusion-test')).toBeDisabled();
-        await expect(header).toHaveCSS('opacity', '0.35');
-        await expect(header).toHaveCSS('pointer-events', 'none');
-        await expect(header).toHaveAttribute('tabindex', '-1');
-        await expect(content).toBeHidden();
+        await expect(header).toHaveCSS('opacity', '1');
+        await expect(header).toHaveCSS('pointer-events', 'auto');
+        await expect(header).toHaveAttribute('tabindex', '0');
+        await expect(content).toBeVisible();
+        await expect(pill(page, 'select-anaglyph', 'true')).toBeEnabled();
     });
 
     test('closes the sheet and the L/R test while a range slider has focus', async ({ page }) => {

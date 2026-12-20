@@ -5,7 +5,7 @@ import { useSession } from '../../../app/useSession'
 import { pillActive, visibleInMode } from '../../settings/pills'
 import { useSettingsEditor } from '../../settings/useSettingsEditor'
 
-defineProps<{ hydrated: boolean; disabled: boolean; openAccordion: number | null }>()
+defineProps<{ hydrated: boolean; openAccordion: number | null }>()
 
 const emit = defineEmits<{ (e: 'toggle', id: 4): void }>()
 
@@ -16,15 +16,8 @@ const { update, setGabor, setHardware } = useSettingsEditor()
 
 const gabor = computed(() => settings.value.gabor)
 
-/**
- * W3C a11y bridge of the reference build: Enter and Space activate the header.
- * A header dimmed by the reference (`pointer-events: none`) is a disabled control,
- * so it swallows the keyboard too — the click can never reach it.
- */
 function onAccordionKey(event: KeyboardEvent, id: 4): void {
   if (event.key !== 'Enter' && event.key !== ' ') return
-  const header = event.currentTarget as HTMLElement | null
-  if (header?.style.pointerEvents === 'none') return
   event.preventDefault()
   emit('toggle', id)
 }
@@ -182,9 +175,9 @@ onBeforeUnmount(() => {
 <template>
                     <!-- Group: Hardware & Calibration -->
                     <!-- The header is a literal, not a `SettingsAccordionSection`: it has no `data-visible-in`
-                         and takes `tabindex`/`style` from the disabled state, and `12-calibration.css`
-                         reaches `#accordion-content-4` by position. -->
-                    <div class="accordion-header" id="accordion-header-4" :tabindex="disabled ? -1 : 0" role="button" :aria-expanded="String(openAccordion === 4)" aria-controls="accordion-content-4" :style="{ opacity: disabled ? '0.35' : '1', pointerEvents: disabled ? 'none' : 'auto' }" @click="emit('toggle', 4)" @keydown="onAccordionKey($event, 4)">
+                         and `12-calibration.css` reaches `#accordion-content-4` by position. It stays
+                         enabled even while 3D is off, because the master 3D switch lives inside it. -->
+                    <div class="accordion-header" id="accordion-header-4" tabindex="0" role="button" :aria-expanded="String(openAccordion === 4)" aria-controls="accordion-content-4" @click="emit('toggle', 4)" @keydown="onAccordionKey($event, 4)">
                         <span data-i18n="lblSettingGroup4">{{ t('lblSettingGroup4') }}</span>
                         <span class="accordion-arrow" :class="{ active: openAccordion === 4 }" id="accordion-arrow-4" aria-hidden="true">›</span>
                     </div>

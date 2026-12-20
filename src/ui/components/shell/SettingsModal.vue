@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSession } from '../../../app/useSession'
 import SettingsGaborTab from '../settings/SettingsGaborTab.vue'
@@ -73,9 +73,6 @@ const hydrated = ref(false)
 const openAccordion = ref<number | null>(null)
 
 function toggleAccordion(id: number): void {
-  // A header dimmed by the reference is a disabled control: the click guard lives
-  // in `main` as `pointer-events: none`, so a programmatic click must be refused too.
-  if (id === 4 && accordion4Disabled.value) return
   const wasOpen = openAccordion.value === id
   openAccordion.value = wasOpen ? null : id
   if (wasOpen) return
@@ -97,18 +94,11 @@ function onBackdropClick(): void {
 }
 
 /**
- * The 3D group is a dead end whenever the active session does not run dichoptic
- * channels at all: Gabor with 3D off locks the whole group, no matter whether the
- * preset is a named monocular template or a manual tree that happens to have 3D
- * off. Synoptophore and RDS always require dichoptic channels, so they keep it.
+ * The group is always reachable: the master 3D switch lives inside it, so locking
+ * the header while `anaglyph` is off used to hide the only control that turns 3D
+ * back on (including in the Custom preset). The calibration panel inside still
+ * greys out and goes inert while 3D is off (`anaglyphPanelActive`).
  */
-const accordion4Disabled = computed(
-  () => !settings.value.hardware.anaglyph && mode.value !== 'synoptophore' && mode.value !== 'rds'
-)
-
-watch(accordion4Disabled, (disabled) => {
-  if (disabled && openAccordion.value === 4) openAccordion.value = null
-})
 
 /**
  * `main:src/controller/settings.ts:207-222`: the Gabor engine maps the channels to a
@@ -235,7 +225,7 @@ watch(
                     <SettingsRdsTab :hydrated="hydrated" :open-accordion="openAccordion" @toggle="toggleAccordion" />
                     <!-- Group: Hardware & Calibration -->
 
-                    <SettingsHardwareTab :hydrated="hydrated" :disabled="accordion4Disabled" :open-accordion="openAccordion" @toggle="toggleAccordion" />
+                    <SettingsHardwareTab :hydrated="hydrated" :open-accordion="openAccordion" @toggle="toggleAccordion" />
                 </div>
                 <button type="button" id="btn-close-settings" class="close-btn" @click="session.closeOverlay()">OK</button>
             </div>
