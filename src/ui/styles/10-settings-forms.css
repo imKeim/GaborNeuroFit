@@ -123,7 +123,12 @@
     transition: border-color 0.2s, box-shadow 0.2s;
 }
 
-.settings-row select:focus-visible {
+/*
+ * A select matches `:focus-visible` even after a pointer click in Chromium, so
+ * only the keyboard-modality class may raise its ring; a mouse click keeps the
+ * control clean while Tab and keyboard activation show the same ring.
+ */
+html.keyboard-nav .settings-row select:focus {
     border-color: var(--color-focus-ring);
     box-shadow: 0 0 0 3px var(--color-focus-ring);
 }

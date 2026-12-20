@@ -19,6 +19,7 @@ import {
 } from '../../dashboard/leaderboard'
 import { closeDialog, openDialog } from '../../portal'
 import { parseEmoji } from '../../theme/twemoji'
+import OutcomeGlyph from './OutcomeGlyph.vue'
 
 const props = defineProps<{ open: boolean }>()
 
@@ -372,13 +373,23 @@ async function onFile(event: Event): Promise<void> {
 
         <!-- Global Database Backup/Restore & Wipe Grid (Profile Level Actions) -->
         <div class="db-actions-group">
-          <button type="button" id="btn-export-csv" class="dash-btn btn-ghost-green" data-i18n="btnExportCSV" @click="exportCsv">
-            <template v-if="exportSaved"><span role="status" aria-live="polite">✓ {{ t('exportSaved') }}</span></template>
-            <template v-else>{{ t('btnExportCSV') }}</template>
+          <button type="button" id="btn-export-csv" class="dash-btn btn-ghost-green icon-btn" @click="exportCsv">
+            <span class="icon-btn__icon" aria-hidden="true">
+              <OutcomeGlyph v-if="exportSaved" kind="check" />
+              <template v-else>📊</template>
+            </span>
+            <span v-if="exportSaved" class="icon-btn__label export-status" role="status" aria-live="polite">{{ t('exportSaved') }}</span>
+            <span v-else class="icon-btn__label">{{ t('btnExportCSV') }}</span>
           </button>
-          <button type="button" id="btn-import-csv" class="dash-btn btn-ghost-blue" data-i18n="btnImportCSV" @click="pickFile">{{ t('btnImportCSV') }}</button>
+          <button type="button" id="btn-import-csv" class="dash-btn btn-ghost-blue icon-btn" @click="pickFile">
+            <span class="icon-btn__icon" aria-hidden="true">📥</span>
+            <span class="icon-btn__label">{{ t('btnImportCSV') }}</span>
+          </button>
           <input ref="importInput" type="file" id="input-import-csv" accept=".csv" aria-label="Import CSV" style="display: none;" @change="onFile">
-          <button type="button" id="btn-clear-history" class="dash-btn btn-ghost-red" data-i18n="btnClearHistory" @click="clearHistory">{{ t('btnClearHistory') }}</button>
+          <button type="button" id="btn-clear-history" class="dash-btn btn-ghost-red icon-btn" @click="clearHistory">
+            <span class="icon-btn__icon" aria-hidden="true">🧹</span>
+            <span class="icon-btn__label">{{ t('btnClearHistory') }}</span>
+          </button>
         </div>
 
         <!-- Symmetrical Divider separating Global Profile Actions from Analytics -->

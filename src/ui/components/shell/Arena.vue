@@ -17,6 +17,7 @@ const containerEl = ref<HTMLElement | null>(null)
 const dragging = ref(false)
 const pressing = ref(false)
 const didDrag = ref(false)
+const fieldFocusVisible = ref(false)
 let dragOriginX = 0
 let dragOriginY = 0
 let fusionDragging = false
@@ -240,6 +241,15 @@ function releaseArenaPress(): void {
   pressing.value = false
 }
 
+/** Keyboard focus lights the same halo as a press; pointer clicks stay unlit. */
+function onArenaFocus(event: FocusEvent): void {
+  fieldFocusVisible.value = (event.currentTarget as HTMLElement).matches(':focus-visible')
+}
+
+function onArenaBlur(): void {
+  fieldFocusVisible.value = false
+}
+
 function onArenaClick(): void {
   if (swipeAnswered) {
     swipeAnswered = false
@@ -293,10 +303,13 @@ onBeforeUnmount(() => {
 
 <template>
   <!-- Section: Clinical Foveation Workspace -->
-  <main id="workspace" role="main" aria-label="Visual Stimulation Arena" :class="{ 'halo-active': haloActive }">
+  <main id="workspace" role="main" aria-label="Visual Stimulation Arena" :class="{ 'halo-active': haloActive, 'field-focus': fieldFocusVisible }">
     <div
       id="container"
       ref="containerEl"
+      tabindex="0"
+      role="region"
+      :aria-label="t('ariaArena')"
       :data-app-mode="snapshot.mode"
       :data-paused="String(snapshot.gate === 'paused')"
       :data-curtain-active="String(snapshot.curtainActive)"
@@ -315,6 +328,8 @@ onBeforeUnmount(() => {
         cueing,
       }"
       @click="onArenaClick"
+      @focus="onArenaFocus"
+      @blur="onArenaBlur"
       @pointerdown="onPointerDown"
       @pointermove="onPointerMove"
       @pointerup="onPointerUp"

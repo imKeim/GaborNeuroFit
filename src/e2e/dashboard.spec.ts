@@ -165,7 +165,7 @@ const importAccepted = async (page: Page, file: ImportFile, count: number, profi
     await expect(page.locator('#custom-confirm-modal')).toHaveClass(/modal-open/);
     await expect(page.locator('#custom-confirm-title')).toContainText('Импорт тренировок');
     await expect(page.locator('#custom-confirm-text')).toContainText(
-        `импортировать ${count} сессий в активный профиль текущего пациента "${profile}"`
+        `импортировать ${count} сессий в активный профиль текущего пациента «${profile}»`
     );
     await page.click('#btn-confirm-yes');
     await expect(page.locator('#custom-alert-modal')).toHaveClass(/modal-open/);
@@ -212,7 +212,7 @@ test.describe('reactive shell: legacy patient dashboard', () => {
         await expect(page.locator('#progress-chart-container circle')).toHaveCount(2);
         await expect(page.locator('#leaderboard-list .leaderboard-item')).toHaveCount(2);
         await expect(page.locator('#leaderboard-list .leaderboard-item').first()).toContainText(
-            'Счет: 8/10 | Этап: 2 | Контраст: 45% | Глаз: Л'
+            'Счёт: 8/10 | Этап: 2 | Контраст: 45% | Глаз: Л'
         );
         await expect(page.locator('#leaderboard-list .leaderboard-item').first()).toContainText('Повязка');
 
@@ -277,6 +277,19 @@ test.describe('reactive shell: legacy patient dashboard', () => {
 
         await page.mouse.click(points.select.x, points.select.y);
         expect(await page.evaluate(() => document.activeElement?.id)).toBe('select-active-profile');
+        const pointerRing = await page.evaluate(() => {
+            const select = document.getElementById('select-active-profile') as HTMLElement;
+            return {
+                focusVisible: select.matches(':focus-visible'),
+                boxShadow: getComputedStyle(select).boxShadow,
+                keyboardClass: document.documentElement.classList.contains('keyboard-nav'),
+            };
+        });
+        // Chromium marks a select `:focus-visible` even on a pointer click; only the
+        // keyboard-modality class may raise the ring, so the mouse click stays quiet.
+        expect(pointerRing.focusVisible).toBe(true);
+        expect(pointerRing.keyboardClass).toBe(false);
+        expect(pointerRing.boxShadow).toBe('none');
         await page.keyboard.press('Escape');
     });
 
@@ -377,7 +390,7 @@ test.describe('reactive shell: legacy patient dashboard', () => {
         await page.fill('#input-new-profile', 'Тестовый пациент');
         await page.click('#btn-add-profile');
         await expect(page.locator('#custom-alert-text')).toHaveText(
-            'Профиль пациента с именем "Тестовый пациент" уже существует!'
+            'Профиль пациента с именем «Тестовый пациент» уже существует!'
         );
         await page.click('#btn-close-custom-alert');
         await expect(page.locator('#select-active-profile option')).toHaveCount(1);
@@ -417,12 +430,70 @@ test.describe('reactive shell: legacy patient dashboard', () => {
         await openDashboard(page);
 
         const downloadPromise = page.waitForEvent('download');
+        const exportButton = page.locator('#btn-export-csv');
+        // All CSV action buttons share one layout: fixed left icon slot and a label
+        // centered in its own column, staying single-line at every supported width.
+        const actionLayouts = await exportButton.locator('xpath=..').locator('.icon-btn').evaluateAll((buttons) =>
+            buttons.map((button) => {
+                const buttonBox = button.getBoundingClientRect();
+                const icon = button.querySelector('.icon-btn__icon')!;
+                const iconBox = icon.getBoundingClientRect();
+                const label = button.querySelector('.icon-btn__label')!;
+                const labelBox = label.getBoundingClientRect();
+                return {
+                    text: (label.textContent ?? '').trim(),
+                    iconCenterY: iconBox.top + iconBox.height / 2,
+                    buttonCenterY: buttonBox.top + buttonBox.height / 2,
+                    iconLeftGap: iconBox.left - buttonBox.left,
+                    labelLeftGap: labelBox.left - iconBox.right,
+                    labelRightGap: buttonBox.right - labelBox.right,
+                    labelHeight: labelBox.height,
+                    overflow: button.scrollWidth > button.clientWidth + 1,
+                };
+            })
+        );
+        expect(actionLayouts.map((entry) => entry.text)).toEqual(['Экспорт CSV', 'Импорт CSV', 'Очистить историю']);
+        for (const layout of actionLayouts) {
+            expect(Math.abs(layout.iconCenterY - layout.buttonCenterY)).toBeLessThan(0.75);
+            expect(layout.iconLeftGap).toBeGreaterThanOrEqual(10);
+            expect(layout.labelLeftGap).toBeGreaterThan(0);
+            expect(layout.labelRightGap).toBeGreaterThan(0);
+            expect(layout.labelHeight).toBeLessThan(24);
+            expect(layout.overflow).toBe(false);
+        }
         await page.click('#btn-export-csv');
         const download = await downloadPromise;
         expect(download.suggestedFilename()).toMatch(/^gabor_progress_.*\.csv$/);
-        const exportButton = page.locator('#btn-export-csv');
         await expect(exportButton).toContainText('Файл сохранён');
-        await expect(exportButton.locator('[role="status"]')).toHaveAttribute('aria-live', 'polite');
+        const status = exportButton.locator('[role="status"]');
+        await expect(status).toHaveAttribute('aria-live', 'polite');
+        expect(await status.innerText()).toBe('Файл сохранён');
+        // The saved state keeps the fixed left icon slot: the green Twemoji check
+        // lives there, the label stays centered in its own column.
+        const savedLayout = await exportButton.evaluate((button) => {
+            const buttonBox = button.getBoundingClientRect();
+            const icon = button.querySelector('.icon-btn__icon')!;
+            const iconBox = icon.getBoundingClientRect();
+            const label = button.querySelector('.icon-btn__label')!;
+            const labelBox = label.getBoundingClientRect();
+            const style = getComputedStyle(icon);
+            return {
+                iconTag: icon.querySelector('svg')?.tagName.toLowerCase() ?? null,
+                iconColor: style.color,
+                iconCenterY: iconBox.top + iconBox.height / 2,
+                buttonCenterY: buttonBox.top + buttonBox.height / 2,
+                iconLeftGap: iconBox.left - buttonBox.left,
+                labelLeftGap: labelBox.left - iconBox.right,
+                labelRightGap: buttonBox.right - labelBox.right,
+            };
+        });
+        expect(savedLayout.iconTag).toBe('svg');
+        expect(savedLayout.iconColor).toBe('rgb(34, 197, 94)');
+        expect(Math.abs(savedLayout.iconCenterY - savedLayout.buttonCenterY)).toBeLessThan(0.75);
+        expect(savedLayout.iconLeftGap).toBeGreaterThanOrEqual(10);
+        expect(savedLayout.labelLeftGap).toBeGreaterThan(0);
+        expect(savedLayout.labelRightGap).toBeGreaterThan(0);
+        await expect(status.locator('svg')).toHaveCount(0);
 
         const path = await download.path();
         expect(path).not.toBeNull();
@@ -494,7 +565,7 @@ test.describe('reactive shell: legacy patient dashboard', () => {
         await expect(page.locator('#custom-confirm-modal')).toHaveClass(/modal-open/);
         await expect(page.locator('#custom-confirm-title')).toContainText('Импорт тренировок');
         await expect(page.locator('#custom-confirm-text')).toHaveText(
-            'Вы действительно хотите импортировать 1 сессий в активный профиль текущего пациента "Тестовый пациент"?'
+            'Вы действительно хотите импортировать 1 сессий в активный профиль текущего пациента «Тестовый пациент»?'
         );
         await page.click('#btn-confirm-no');
         await expect(page.locator('#custom-confirm-modal')).not.toHaveClass(/modal-open/);
@@ -509,7 +580,7 @@ test.describe('reactive shell: legacy patient dashboard', () => {
         );
         await page.click('#btn-close-custom-alert');
         await expect(page.locator('#leaderboard-list .leaderboard-item')).toHaveCount(1);
-        await expect(page.locator('#leaderboard-list')).toContainText('Счет: 6/10');
+        await expect(page.locator('#leaderboard-list')).toContainText('Счёт: 6/10');
     });
 
     test('imports the legacy Russian export and refuses unknown files', async ({ page }) => {
@@ -536,7 +607,7 @@ test.describe('reactive shell: legacy patient dashboard', () => {
         /** Clinical summary line of every row; the leading mode icon is rendered asynchronously. */
         const summaries = async (): Promise<string[]> =>
             (await page.locator('#leaderboard-list .leaderboard-item').allInnerTexts()).map(
-                (text) => text.split('\n').find((line) => line.startsWith('Счет:')) ?? ''
+                (text) => text.split('\n').find((line) => line.startsWith('Счёт:')) ?? ''
             );
 
         // Baseline: the canonical English report into an empty history.
@@ -757,7 +828,7 @@ test.describe('reactive shell: legacy patient dashboard', () => {
         await page.click('#btn-add-profile');
         const alert = page.locator('#custom-alert-text');
         await expect(page.locator('#custom-alert-modal')).toHaveClass(/modal-open/);
-        await expect(alert).toHaveText(`Профиль пациента с именем "${hostile.name}" уже существует!`);
+        await expect(alert).toHaveText(`Профиль пациента с именем «${hostile.name}» уже существует!`);
         await expect(alert.locator('b')).toHaveCount(0);
         await expect(alert.locator('img')).toHaveCount(0);
         expect(await page.evaluate(() => (window as unknown as Record<string, unknown>).__profileInjected)).toBeUndefined();

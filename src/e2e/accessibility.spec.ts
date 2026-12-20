@@ -147,6 +147,133 @@ test.describe('accessibility: the shell is operable without sight or hearing', (
         expect(geometry.boxShadow).toContain('rgb(102, 170, 255) 0px 0px 0px 3px');
         // The ring hangs 3 px above the control; the scroll clip line must sit above it.
         expect(geometry.clipGap).toBeGreaterThanOrEqual(3);
+        expect(await page.evaluate(() => document.documentElement.classList.contains('keyboard-nav'))).toBe(true);
+    });
+
+    test('keeps the profile select ring for keyboard navigation only', async ({ page }) => {
+        await page.goto('/');
+        await page.click('#btn-stats');
+        const modal = page.locator('#stats-modal');
+        await expect(modal).toBeVisible();
+        await expect(modal).toHaveCSS('opacity', '1');
+
+        const select = page.locator('#select-active-profile');
+        const box = await select.boundingBox();
+        expect(box).not.toBeNull();
+        await page.mouse.click(box!.x + box!.width - 12, box!.y + box!.height / 2);
+        await expect(select).toBeFocused();
+        const mouseState = await select.evaluate((element) => ({
+            focusVisible: element.matches(':focus-visible'),
+            boxShadow: getComputedStyle(element).boxShadow,
+            keyboardClass: document.documentElement.classList.contains('keyboard-nav'),
+        }));
+        expect(mouseState.focusVisible).toBe(true);
+        expect(mouseState.keyboardClass).toBe(false);
+        expect(mouseState.boxShadow).toBe('none');
+
+        // A keyboard Tab clears the pointer modality and raises the ring again.
+        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+        let reached = false;
+        for (let press = 0; press < 80; press++) {
+            await page.keyboard.press('Tab');
+            if (await page.evaluate(() => document.activeElement?.id === 'select-active-profile')) {
+                reached = true;
+                break;
+            }
+        }
+        expect(reached, 'the profile select must be reachable with Tab').toBe(true);
+        await page.waitForTimeout(250);
+        const keyboardState = await select.evaluate((element) => ({
+            keyboardClass: document.documentElement.classList.contains('keyboard-nav'),
+            boxShadow: getComputedStyle(element).boxShadow,
+        }));
+        expect(keyboardState.keyboardClass).toBe(true);
+        expect(keyboardState.boxShadow).toContain('rgb(102, 170, 255) 0px 0px 0px 3px');
+    });
+
+    test('shows a visible keyboard ring on the pulsing start trigger', async ({ page }) => {
+        await page.goto('/');
+        await expect(page.locator('#btn-start')).toHaveClass(/start-pulse/);
+        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+        let reached = false;
+        for (let press = 0; press < 30; press++) {
+            await page.keyboard.press('Tab');
+            if (await page.evaluate(() => document.activeElement?.id === 'btn-start')) {
+                reached = true;
+                break;
+            }
+        }
+        expect(reached, 'the pulsing start trigger must be reachable with Tab').toBe(true);
+        await page.waitForTimeout(260);
+        const state = await page.locator('#btn-start').evaluate((element) => {
+            const style = getComputedStyle(element);
+            return {
+                focusVisible: element.matches(':focus-visible'),
+                animation: style.animationName,
+                outlineStyle: style.outlineStyle,
+                outlineWidth: style.outlineWidth,
+                outlineColor: style.outlineColor,
+                boxShadow: style.boxShadow,
+            };
+        });
+        expect(state.focusVisible).toBe(true);
+        expect(state.animation).toBe('startBluePulse');
+        expect(state.outlineStyle).toBe('solid');
+        expect(state.outlineWidth).toBe('3px');
+        expect(state.outlineColor).toBe('rgb(102, 170, 255)');
+        // The pulse owns box-shadow; the focus ring must not stack a second shadow there.
+        expect(state.boxShadow).not.toContain('rgb(102, 170, 255)');
+    });
+
+    test('lights the arena halo for keyboard focus without stacking an outline', async ({ page }) => {
+        await page.goto('/');
+        const container = page.locator('#container');
+        const workspace = page.locator('#workspace');
+        await expect(container).toHaveAttribute('tabindex', '0');
+        await expect(container).toHaveAttribute('role', 'region');
+        await expect(container).toHaveAttribute('aria-label', 'Visual stimulation field');
+        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+        let reached = false;
+        for (let press = 0; press < 30; press++) {
+            await page.keyboard.press('Tab');
+            if (await page.evaluate(() => document.activeElement?.id === 'container')) {
+                reached = true;
+                break;
+            }
+        }
+        expect(reached, 'the arena field must be reachable with Tab').toBe(true);
+        await expect(workspace).toHaveClass(/field-focus/);
+        await page.waitForTimeout(140);
+        const focused = await container.evaluate((element) => {
+            const workspaceEl = document.getElementById('workspace')!;
+            const halo = getComputedStyle(workspaceEl, '::before');
+            return {
+                focusVisible: element.matches(':focus-visible'),
+                outlineStyle: getComputedStyle(element).outlineStyle,
+                haloOpacity: halo.opacity,
+            };
+        });
+        expect(focused.focusVisible).toBe(true);
+        expect(focused.outlineStyle).toBe('none');
+        expect(focused.haloOpacity).toBe('0.78');
+
+        // Leaving the field retires the halo.
+        await page.keyboard.press('Tab');
+        await expect(workspace).not.toHaveClass(/field-focus/);
+        await page.waitForTimeout(280);
+        expect(await workspace.evaluate((element) => getComputedStyle(element, '::before').opacity)).toBe('0');
+
+        // A pointer click focuses the field for hotkeys but must not raise the halo.
+        await page.goto('/?mode=synoptophore');
+        await page.locator('#btn-start').click({ force: true });
+        await expect(container).toHaveAttribute('data-synop-state', 'align');
+        const arenaBox = await container.boundingBox();
+        await page.mouse.click(arenaBox!.x + arenaBox!.width / 2, arenaBox!.y + arenaBox!.height / 2);
+        await expect(container).toBeFocused();
+        await expect(workspace).not.toHaveClass(/field-focus/);
+        expect(await container.evaluate((element) => element.matches(':focus-visible'))).toBe(false);
+        await page.waitForTimeout(280);
+        expect(await workspace.evaluate((element) => getComputedStyle(element, '::before').opacity)).toBe('0');
     });
 
     test('announces the answer outcome in a visually hidden live region', async ({ page }) => {

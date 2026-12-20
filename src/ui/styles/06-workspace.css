@@ -66,8 +66,15 @@
         container-type: size;
     }
 
+    /*
+     * Reserve 12 px of horizontal clearance: the rotating halo around the arena
+     * is 6 px larger per side (4 px ring + 2 px gap), so a 6 px inset lets the
+     * halo's outer edge sit exactly on the panel edge of the header and dock on a
+     * narrow phone instead of bleeding past them. The vertical 8 px margin and the
+     * 420 px desktop reference are unchanged.
+     */
     #container {
-        width: min(420px, 100cqw - 8px, 100cqh - 8px);
+        width: min(420px, 100cqw - 12px, 100cqh - 8px);
         /*
          * The cap repeated as a maximum, so the field cannot outgrow the calibrated
          * reference even if an inline width ever arrives from the calibration fit.
@@ -108,11 +115,16 @@
     #workspace::before {
         content: '';
         position: absolute;
-        top: 50%;
-        left: 50%;
-        width: calc(min(420px, 100cqw - 8px, 100cqh - 8px) + 12px);
+        /*
+         * Centred through auto margins instead of left/top 50% + translate(-50%):
+         * the translated pseudo-element landed on a fractional device pixel and
+         * its bright ring anti-aliased one device pixel past the panels on both
+         * sides. Inset + margin auto shares the panels' pixel grid.
+         */
+        inset: 0;
+        margin: auto;
+        width: calc(min(420px, 100cqw - 12px, 100cqh - 8px) + 12px);
         aspect-ratio: 1 / 1;
-        transform: translate(-50%, -50%);
         box-sizing: border-box;
         padding: 4px;
         border-radius: calc(var(--radius-premium) + 6px);
@@ -136,14 +148,22 @@
     to { --arena-halo-turn: 360deg; }
 }
 
-#workspace.halo-active::before {
+#workspace.halo-active::before,
+#workspace.field-focus::before {
     opacity: 0.78;
     transition: opacity 0.06s ease-out;
 }
 
-#workspace.halo-active #container {
+#workspace.halo-active #container,
+#workspace.field-focus #container {
     box-shadow: 0 8px 16px var(--color-black-a30);
     transition: box-shadow 0.08s ease-out;
+}
+
+/* The rotating halo is the keyboard focus ring of the field, so no second
+   outline stacks over it; pointer focus never raises it because of :focus-visible. */
+#container:focus {
+    outline: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

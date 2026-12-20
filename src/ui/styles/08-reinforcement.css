@@ -86,12 +86,22 @@ input[type="checkbox"]:focus-visible:not(:disabled) {
     z-index: var(--z-focus-ring);
 }
 
-.action-btn:focus-visible:not(:disabled),
-#btn-start:focus-visible:not(:disabled) {
+.action-btn:focus-visible:not(:disabled) {
     /* Merge existing drop shadows with neon rings for primary elevated buttons */
     /* `:not(:disabled)` ties the primary trigger's `:active` and wins by module order. */
     box-shadow: 0 4px 12px var(--color-black-a20), 0 0 0 3px var(--color-focus-ring);
     outline: none;
+}
+
+#btn-start:focus-visible:not(:disabled) {
+    /*
+     * The pulsing start button animates box-shadow, and a running animation
+     * outranks a static box-shadow declaration. An outline ring is independent
+     * of the pulse, so the keyboard focus stays visible without stacking two
+     * shadows on the same edge.
+     */
+    outline: 3px solid var(--color-focus-ring);
+    outline-offset: 2px;
 }
 
 /*

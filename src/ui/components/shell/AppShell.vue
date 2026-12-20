@@ -17,6 +17,7 @@ import { createCalibrationFit } from '../../calibration-fit'
 import { mountTwemoji } from '../../theme/twemoji'
 import { installAssetGuard } from '../../asset-guard'
 import { installHintClickGuard } from '../../hint-affordance'
+import { installKeyboardModality } from '../../keyboard-modality'
 
 const session = useSession()
 const { overlay, feedback, fusionTestActive, dialog, completionReason, mode, settings, hud } = session
@@ -37,6 +38,7 @@ const calibrationFit = createCalibrationFit(() => session.resize())
 let stopPressSound: (() => void) | undefined
 let stopAssetGuard: (() => void) | undefined
 let stopHintClickGuard: (() => void) | undefined
+let stopKeyboardModality: (() => void) | undefined
 
 watch(fusionTestActive, () => calibrationFit.sync(), { flush: 'post' })
 
@@ -100,6 +102,7 @@ onMounted(() => {
   wrapper?.addEventListener('transitionend', onWrapperSettled)
   mountTwemoji()
   stopHintClickGuard = installHintClickGuard()
+  stopKeyboardModality = installKeyboardModality()
   stopAssetGuard = installAssetGuard()
   stopPressSound = installPressSound(() => session.uiSound('click'))
   window.addEventListener('resize', onViewportResize)
@@ -111,6 +114,7 @@ onBeforeUnmount(() => {
   stopPressSound?.()
   stopAssetGuard?.()
   stopHintClickGuard?.()
+  stopKeyboardModality?.()
   calibrationFit.clear()
   session.detachArena()
 })

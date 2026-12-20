@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import sharp from 'sharp';
 
 import { observeHint } from './support/hints';
 
@@ -152,6 +153,81 @@ test.describe('reactive shell: mobile viewport and hints', () => {
         await page.hover('#btn-mute');
         await expect(bar).toHaveClass(/hint-mode/);
         await expect(hint).not.toBeEmpty();
+    });
+});
+
+test.describe('reactive shell: narrow arena halo', () => {
+    test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: false });
+    test.skip(({ browserName }) => browserName !== 'chromium', 'layout checks run on Chromium');
+
+    /**
+     * The halo is drawn by `#workspace::before`, outside the field. On a narrow phone
+     * the field previously filled the workspace minus 8 px while the halo added 12 px,
+     * so its painted ring bled past the header and dock panels. The check reads real
+     * pixels, not only CSS boxes: the bright ring used to land on a fractional device
+     * pixel through the centred transform and anti-alias one pixel outside the panels.
+     */
+    test('keeps the halo painted flush with the header and dock in all modes', async ({ page }) => {
+        for (const mode of ['gabor', 'rds', 'synoptophore'] as const) {
+            await page.goto(`/?mode=${mode}`);
+            await page.evaluate(() => document.fonts.ready.then(() => true));
+            await page.locator('#workspace').evaluate((element) => element.classList.add('halo-active'));
+            // Let the 60 ms halo opacity transition finish so the ring is painted.
+            await page.waitForTimeout(140);
+
+            const geometry = await page.evaluate(() => {
+                const rect = (selector: string) => {
+                    const box = document.querySelector(selector)!.getBoundingClientRect();
+                    return { left: box.left, right: box.right, width: box.width, top: box.top, bottom: box.bottom };
+                };
+                return {
+                    topBar: rect('#top-bar'),
+                    scoreBoard: rect('#score-board'),
+                    bottomDock: rect('#bottom-dock'),
+                    container: rect('#container'),
+                    workspace: rect('#workspace'),
+                };
+            });
+
+            expect(Math.abs(geometry.topBar.left - geometry.scoreBoard.left), `${mode} header aligns with score`).toBeLessThanOrEqual(0.05);
+            expect(Math.abs(geometry.scoreBoard.width - geometry.bottomDock.width), `${mode} dock aligns with score`).toBeLessThanOrEqual(0.05);
+            expect(geometry.container.width, `${mode} field shrinks for the halo`).toBeLessThan(geometry.scoreBoard.width);
+
+            const shot = await page.screenshot();
+            const { data, info } = await sharp(shot).raw().toBuffer({ resolveWithObject: true });
+            const { width, height, channels } = info;
+            const pixel = (x: number, y: number) => {
+                const offset = (y * width + x) * channels;
+                return [data[offset], data[offset + 1], data[offset + 2]] as const;
+            };
+            const rowBounds = (cssY: number, test: (rgb: readonly number[]) => boolean): [number, number] => {
+                const y = Math.max(0, Math.min(height - 1, Math.round(cssY * 2)));
+                let left = -1;
+                let right = -1;
+                for (let x = 0; x < width; x += 1) {
+                    if (!test(pixel(x, y))) continue;
+                    if (left === -1) left = x;
+                    right = x;
+                }
+                return [left, right];
+            };
+            const darkPanel = (rgb: readonly number[]) => rgb[0] < 80 && rgb[1] < 100;
+            const coloredRing = (rgb: readonly number[]) => Math.max(...rgb) - Math.min(...rgb) > 6;
+
+            const panel = rowBounds((geometry.topBar.top + geometry.topBar.bottom) / 2, darkPanel);
+            const score = rowBounds((geometry.scoreBoard.top + geometry.scoreBoard.bottom) / 2, darkPanel);
+            const haloY = Math.round(((geometry.workspace.top + geometry.workspace.bottom) / 2) * 2);
+            const halo = rowBounds((geometry.workspace.top + geometry.workspace.bottom) / 2, coloredRing);
+
+            expect(panel[0], `${mode} header left edge found`).toBeGreaterThan(-1);
+            expect(halo[0], `${mode} halo left edge found`).toBeGreaterThan(-1);
+            expect(halo[0], `${mode} halo left pixel is flush with the header`).toBe(panel[0]);
+            expect(halo[1], `${mode} halo right pixel is flush with the header`).toBe(panel[1]);
+            expect(halo[0], `${mode} halo left pixel is flush with the scoreboard`).toBe(score[0]);
+            expect(halo[1], `${mode} halo right pixel is flush with the scoreboard`).toBe(score[1]);
+            expect(coloredRing(pixel(halo[0] - 1, haloY)), `${mode} no halo bleed left`).toBe(false);
+            expect(coloredRing(pixel(halo[1] + 1, haloY)), `${mode} no halo bleed right`).toBe(false);
+        }
     });
 });
 

@@ -2,11 +2,11 @@
   "answerCorrect": "Correct answer",
   "answerIncorrect": "Wrong answer",
   "btnAddProfile": "Add",
-  "btnClearHistory": "🧹 Clear History",
+  "btnClearHistory": "Clear History",
   "btnDeleteProfile": "Delete Profile",
-  "btnExportCSV": "📊 Export CSV Report",
+  "btnExportCSV": "Export CSV",
   "btnFusionTestLabel": "L/R Alignment Test",
-  "btnImportCSV": "📥 Import CSV",
+  "btnImportCSV": "Import CSV",
   "btnMuteOff": "🔊",
   "btnMuteOn": "🔇",
   "btnPausePause": "⏸️",
@@ -300,5 +300,6 @@
   "langEnglish": "English",
   "langRussian": "Русский",
   "btnClose": "Close",
-  "btnFusionTestExit": "Exit Alignment Test"
+  "btnFusionTestExit": "Exit Alignment Test",
+  "ariaArena": "Visual stimulation field"
 }
