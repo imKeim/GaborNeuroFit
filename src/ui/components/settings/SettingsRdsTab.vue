@@ -4,6 +4,7 @@ import { useSession } from '../../../app/useSession'
 import { pillActive, visibleInMode } from '../../settings/pills'
 import { useSettingsEditor } from '../../settings/useSettingsEditor'
 import SettingsAccordionSection from './SettingsAccordionSection.vue'
+import SettingsHelp from './SettingsHelp.vue'
 
 defineProps<{ hydrated: boolean; openAccordion: number | null }>()
 
@@ -28,7 +29,7 @@ const { setRds } = useSettingsEditor()
                                     <button type="button" class="pill-btn" data-value="1" :aria-pressed="String(pillActive(hydrated, settings.rds.startDisparity, '1'))" :class="{ active: pillActive(hydrated, settings.rds.startDisparity, '1') }" @click="setRds({ startDisparity: 1 })">1px</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpRdsStartDisparity" v-html="t('helpRdsStartDisparity')"></span>
+                            <SettingsHelp help-key="helpRdsStartDisparity" />
                         </div>
                         <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.03); padding-bottom: 8px; margin-bottom: 8px;">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
@@ -39,7 +40,7 @@ const { setRds } = useSettingsEditor()
                                     <button type="button" class="pill-btn" data-value="6" :aria-pressed="String(pillActive(hydrated, settings.rds.dotSize, '6'))" :class="{ active: pillActive(hydrated, settings.rds.dotSize, '6') }" @click="setRds({ dotSize: 6 })" data-i18n="optRdsSizeLarge">{{ t('optRdsSizeLarge') }}</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpRdsDotSize" v-html="t('helpRdsDotSize')"></span>
+                            <SettingsHelp help-key="helpRdsDotSize" />
                         </div>
                         <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.03); padding-bottom: 8px; margin-bottom: 8px;">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
@@ -50,7 +51,7 @@ const { setRds } = useSettingsEditor()
                                     <button type="button" class="pill-btn" data-value="0.65" :aria-pressed="String(pillActive(hydrated, settings.rds.density, '0.65'))" :class="{ active: pillActive(hydrated, settings.rds.density, '0.65') }" @click="setRds({ density: 0.65 })" data-i18n="optRdsDensityHigh">{{ t('optRdsDensityHigh') }}</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpRdsDensity" v-html="t('helpRdsDensity')"></span>
+                            <SettingsHelp help-key="helpRdsDensity" />
                         </div>
                         <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
@@ -60,7 +61,7 @@ const { setRds } = useSettingsEditor()
                                     <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, settings.rds.autoAdvance, 'false'))" :class="{ active: pillActive(hydrated, settings.rds.autoAdvance, 'false') }" @click="setRds({ autoAdvance: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpRdsAutonext" v-html="t('helpRdsAutonext')"></span>
+                            <SettingsHelp help-key="helpRdsAutonext" />
                         </div>
                     </div>
 
@@ -74,7 +75,7 @@ const { setRds } = useSettingsEditor()
                                     <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, settings.rds.permanentCross, 'false'))" :class="{ active: pillActive(hydrated, settings.rds.permanentCross, 'false') }" @click="setRds({ permanentCross: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpRdsPermanentCross" v-html="t('helpRdsPermanentCross')"></span>
+                            <SettingsHelp help-key="helpRdsPermanentCross" />
                         </div>
                         <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px;">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
@@ -84,7 +85,7 @@ const { setRds } = useSettingsEditor()
                                     <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, settings.rds.dynamic, 'false'))" :class="{ active: pillActive(hydrated, settings.rds.dynamic, 'false') }" @click="setRds({ dynamic: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpRdsDynamic" v-html="t('helpRdsDynamic')"></span>
+                            <SettingsHelp help-key="helpRdsDynamic" />
                         </div>
                         <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px;">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
@@ -94,7 +95,7 @@ const { setRds } = useSettingsEditor()
                                     <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, settings.rds.randomizeVertical, 'false'))" :class="{ active: pillActive(hydrated, settings.rds.randomizeVertical, 'false') }" @click="setRds({ randomizeVertical: false }, 'rdsRandomizeVertical')" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpRdsRandomizeVertical" v-html="t('helpRdsRandomizeVertical')"></span>
+                            <SettingsHelp help-key="helpRdsRandomizeVertical" />
                         </div>
                         <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px;">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
@@ -104,7 +105,7 @@ const { setRds } = useSettingsEditor()
                                     <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, settings.rds.floating, 'false'))" :class="{ active: pillActive(hydrated, settings.rds.floating, 'false') }" @click="setRds({ floating: false }, 'rdsIsFloating')" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpRdsFloating" v-html="t('helpRdsFloating')"></span>
+                            <SettingsHelp help-key="helpRdsFloating" />
                         </div>
                         <div class="settings-row" id="row-rds-floating-speed" style="flex-direction: column; align-items: flex-start; gap: 4px; border-bottom: none; padding-bottom: 0; margin-bottom: 0;" :style="{ opacity: settings.rds.floating ? '1' : '0.5' }">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
@@ -115,7 +116,7 @@ const { setRds } = useSettingsEditor()
                                     <button type="button" class="pill-btn" data-value="fast" :aria-pressed="String(pillActive(hydrated, settings.rds.floatSpeed, 'fast'))" :class="{ active: pillActive(hydrated, settings.rds.floatSpeed, 'fast') }" :disabled="!settings.rds.floating" @click="setRds({ floatSpeed: 'fast' })" data-i18n="optRdsSpeedFast">{{ t('optRdsSpeedFast') }}</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpRdsFloatSpeed" v-html="t('helpRdsFloatSpeed')"></span>
+                            <SettingsHelp help-key="helpRdsFloatSpeed" />
                         </div>
                     </SettingsAccordionSection>
 </template>

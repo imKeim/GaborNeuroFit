@@ -4,6 +4,8 @@ import { useI18n } from 'vue-i18n'
 import { useSession } from '../../../app/useSession'
 import { pillActive, visibleInMode } from '../../settings/pills'
 import { useSettingsEditor } from '../../settings/useSettingsEditor'
+import EmojiLabel from '../common/EmojiLabel.vue'
+import SettingsHelp from './SettingsHelp.vue'
 
 defineProps<{ hydrated: boolean; openAccordion: number | null }>()
 
@@ -178,7 +180,7 @@ onBeforeUnmount(() => {
                          and `12-calibration.css` reaches `#accordion-content-4` by position. It stays
                          enabled even while 3D is off, because the master 3D switch lives inside it. -->
                     <div class="accordion-header" id="accordion-header-4" tabindex="0" role="button" :aria-expanded="String(openAccordion === 4)" aria-controls="accordion-content-4" @click="emit('toggle', 4)" @keydown="onAccordionKey($event, 4)">
-                        <span data-i18n="lblSettingGroup4">{{ t('lblSettingGroup4') }}</span>
+                        <EmojiLabel i18n-key="lblSettingGroup4" data-i18n="lblSettingGroup4" />
                         <span class="accordion-arrow" :class="{ active: openAccordion === 4 }" id="accordion-arrow-4" aria-hidden="true">›</span>
                     </div>
                     <div class="accordion-content" :class="{ open: openAccordion === 4 }" id="accordion-content-4" role="region" aria-labelledby="accordion-header-4">
@@ -190,7 +192,7 @@ onBeforeUnmount(() => {
                                     <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, settings.hardware.anaglyph, 'false'))" :class="{ active: pillActive(hydrated, settings.hardware.anaglyph, 'false') }" @click="setHardware({ anaglyph: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpAnaglyph" id="help-anaglyph" v-html="t('helpAnaglyph')"></span>
+                            <SettingsHelp help-key="helpAnaglyph" id="help-anaglyph" />
                         </div>
 
                         <!-- TS Reactivity Link: anaglyph-settings-panel state is controlled by SettingsController -->
@@ -236,7 +238,7 @@ onBeforeUnmount(() => {
                                     <input type="range" id="range-strong-attenuation" min="10" max="100" step="5" :value="strongPercent" :style="{ flex: 1, accentColor: '#007aff', cursor: 'pointer', marginTop: '6px', '--percent': trackPercent(strongPercent, 10, 100) }" :disabled="!anaglyphPanelActive" @input="onStrongPercentInput">
                                     <button type="button" class="nudge-btn" data-nudge-target="range-strong-attenuation" data-nudge-step="5" data-nudge-dir="1" aria-label="Increase attenuation" :disabled="!anaglyphPanelActive" @pointerdown="onNudgePointerDown" @pointerup="onNudgeRelease" @pointerleave="onNudgeRelease" @pointercancel="onNudgeRelease" @keydown="onNudgeKey" style="padding-top: 3.5px">+</button>
                                 </div>
-                                <span class="settings-help" data-i18n-html="helpStrongAttenuation" v-html="t('helpStrongAttenuation')"></span>
+                                <SettingsHelp help-key="helpStrongAttenuation" />
                             </div>
                             <div class="settings-row" id="row-fusion-lock" data-visible-in="gabor" v-show="visibleInMode(mode, 'gabor')" style="flex-direction: column; align-items: flex-start; gap: 4px;">
                                 <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
@@ -246,7 +248,7 @@ onBeforeUnmount(() => {
                                         <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, gabor.fusionLock, 'false'))" :class="{ active: pillActive(hydrated, gabor.fusionLock, 'false') }" :disabled="!anaglyphPanelActive" @click="setGabor({ fusionLock: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                     </div>
                                 </div>
-                                <span class="settings-help" data-i18n-html="helpFusionLock" id="help-fusion-lock" v-html="t('helpFusionLock')"></span>
+                                <SettingsHelp help-key="helpFusionLock" id="help-fusion-lock" />
                             </div>
                             <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 8px;">
                                 <div style="display: flex; justify-content: space-between; width: 100%; align-items: center;">

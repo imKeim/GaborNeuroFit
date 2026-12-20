@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
 import { useSession } from '../../../app/useSession'
 import { visibleInMode } from '../../settings/pills'
+import EmojiLabel from '../common/EmojiLabel.vue'
 
 defineProps<{
   id: number
@@ -13,7 +13,6 @@ defineProps<{
 const emit = defineEmits<{ (e: 'toggle'): void }>()
 
 const { mode } = useSession()
-const { t } = useI18n()
 
 /**
  * W3C a11y bridge of the reference build: Enter and Space activate the header.
@@ -31,7 +30,7 @@ function onKey(event: KeyboardEvent): void {
 
 <template>
                     <div class="accordion-header" :id="'accordion-header-' + id" tabindex="0" :data-visible-in="visibleIn" v-show="visibleInMode(mode, visibleIn)" role="button" :aria-expanded="String(open)" :aria-controls="'accordion-content-' + id" @click="emit('toggle')" @keydown="onKey">
-                        <span :data-i18n="headerKey">{{ t(headerKey) }}</span>
+                        <EmojiLabel :i18n-key="headerKey" :data-i18n="headerKey" />
                         <span class="accordion-arrow" :class="{ active: open }" :id="'accordion-arrow-' + id" aria-hidden="true">›</span>
                     </div>
                     <div class="accordion-content" :class="{ open }" :id="'accordion-content-' + id" :data-visible-in="visibleIn" v-show="visibleInMode(mode, visibleIn)" role="region" :aria-labelledby="'accordion-header-' + id">

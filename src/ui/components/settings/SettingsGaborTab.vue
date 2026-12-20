@@ -7,6 +7,7 @@ import type { GaborPreset } from '../../../core/types/clinical'
 import { pillActive, presetActive, visibleInMode } from '../../settings/pills'
 import { useSettingsEditor } from '../../settings/useSettingsEditor'
 import SettingsAccordionSection from './SettingsAccordionSection.vue'
+import SettingsHelp from './SettingsHelp.vue'
 
 defineProps<{ hydrated: boolean; openAccordion: number | null }>()
 
@@ -138,7 +139,7 @@ function choosePreset(preset: GaborPreset): void {
                                     <button type="button" class="pill-btn" data-value="5" :aria-pressed="String(pillActive(hydrated, gabor.startLevel, '5'))" :class="{ active: pillActive(hydrated, gabor.startLevel, '5') }" @click="setGabor({ startLevel: 5 })">5</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpStartLevel" v-html="t('helpStartLevel')"></span>
+                            <SettingsHelp help-key="helpStartLevel" />
                         </div>
                         <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
@@ -148,7 +149,7 @@ function choosePreset(preset: GaborPreset): void {
                                     <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, gabor.autoAdvance, 'false'))" :class="{ active: pillActive(hydrated, gabor.autoAdvance, 'false') }" @click="setGabor({ autoAdvance: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpAutonext" v-html="t('helpAutonext')"></span>
+                            <SettingsHelp help-key="helpAutonext" />
                         </div>
                     </div>
 
@@ -164,7 +165,7 @@ function choosePreset(preset: GaborPreset): void {
                                     <button type="button" class="pill-btn" data-value="350" :aria-pressed="String(pillActive(hydrated, gabor.flashDuration, '350'))" :class="{ active: pillActive(hydrated, gabor.flashDuration, '350') }" @click="setGabor({ flashDuration: '350' })">350</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpFlashDuration" v-html="t('helpFlashDuration')"></span>
+                            <SettingsHelp help-key="helpFlashDuration" />
                         </div>
                         <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px;">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
@@ -174,7 +175,7 @@ function choosePreset(preset: GaborPreset): void {
                                     <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, gabor.stageAdvance, 'false'))" :class="{ active: pillActive(hydrated, gabor.stageAdvance, 'false') }" @click="setGabor({ stageAdvance: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpStageAdvance" v-html="t('helpStageAdvance')"></span>
+                            <SettingsHelp help-key="helpStageAdvance" />
                         </div>
                         <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px;">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
@@ -184,7 +185,7 @@ function choosePreset(preset: GaborPreset): void {
                                     <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, gabor.static, 'false'))" :class="{ active: pillActive(hydrated, gabor.static, 'false') }" @click="setGabor({ static: false }, 'static')" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpStatic" v-html="t('helpStatic')"></span>
+                            <SettingsHelp help-key="helpStatic" />
                         </div>
                         <div class="settings-row" id="row-flicker" style="flex-direction: column; align-items: flex-start; gap: 4px;" :style="{ opacity: flickerRowEnabled ? '1' : '0.5' }">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
@@ -194,7 +195,7 @@ function choosePreset(preset: GaborPreset): void {
                                     <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, gabor.flicker, 'false'))" :class="{ active: pillActive(hydrated, gabor.flicker, 'false') }" :disabled="!flickerRowEnabled" @click="setGabor({ flicker: false }, 'flicker')" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpFlicker" v-html="t('helpFlicker')"></span>
+                            <SettingsHelp help-key="helpFlicker" />
                         </div>
                     </SettingsAccordionSection>
 
@@ -208,7 +209,7 @@ function choosePreset(preset: GaborPreset): void {
                                     <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, gabor.permanentCross, 'false'))" :class="{ active: pillActive(hydrated, gabor.permanentCross, 'false') }" @click="setGabor({ permanentCross: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpPermanentCross" v-html="t('helpPermanentCross')"></span>
+                            <SettingsHelp help-key="helpPermanentCross" />
                         </div>
                         <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px;">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
@@ -218,7 +219,7 @@ function choosePreset(preset: GaborPreset): void {
                                     <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, gabor.lowContrast, 'false'))" :class="{ active: pillActive(hydrated, gabor.lowContrast, 'false') }" @click="setGabor({ lowContrast: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpLowContrast" v-html="t('helpLowContrast')"></span>
+                            <SettingsHelp help-key="helpLowContrast" />
                         </div>
                         <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px;">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
@@ -228,7 +229,7 @@ function choosePreset(preset: GaborPreset): void {
                                     <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, gabor.dynamicLevelDrift, 'false'))" :class="{ active: pillActive(hydrated, gabor.dynamicLevelDrift, 'false') }" @click="setGabor({ dynamicLevelDrift: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpDynamicLevelDrift" v-html="t('helpDynamicLevelDrift')"></span>
+                            <SettingsHelp help-key="helpDynamicLevelDrift" />
                         </div>
                         <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px;">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
@@ -238,7 +239,7 @@ function choosePreset(preset: GaborPreset): void {
                                     <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, gabor.densityVariance, 'false'))" :class="{ active: pillActive(hydrated, gabor.densityVariance, 'false') }" @click="setGabor({ densityVariance: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpDensityVariance" v-html="t('helpDensityVariance')"></span>
+                            <SettingsHelp help-key="helpDensityVariance" />
                         </div>
                         <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px;">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
@@ -248,7 +249,7 @@ function choosePreset(preset: GaborPreset): void {
                                     <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, gabor.shapeVariance, 'false'))" :class="{ active: pillActive(hydrated, gabor.shapeVariance, 'false') }" @click="setGabor({ shapeVariance: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpShapeVariance" v-html="t('helpShapeVariance')"></span>
+                            <SettingsHelp help-key="helpShapeVariance" />
                         </div>
                         <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px;">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
@@ -258,7 +259,7 @@ function choosePreset(preset: GaborPreset): void {
                                     <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, gabor.peripheral, 'false'))" :class="{ active: pillActive(hydrated, gabor.peripheral, 'false') }" @click="setGabor({ peripheral: false }, 'peripheral')" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpPeripheral" v-html="t('helpPeripheral')"></span>
+                            <SettingsHelp help-key="helpPeripheral" />
                         </div>
                         <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px;">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
@@ -268,7 +269,7 @@ function choosePreset(preset: GaborPreset): void {
                                     <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, gabor.crowding.enabled, 'false'))" :class="{ active: pillActive(hydrated, gabor.crowding.enabled, 'false') }" @click="setCrowding({ enabled: false }, 'crowding')" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpCrowding" v-html="t('helpCrowding')"></span>
+                            <SettingsHelp help-key="helpCrowding" />
                         </div>
                         <div class="settings-row" id="row-crowding-mode" style="flex-direction: column; align-items: flex-start; gap: 4px;" :style="{ opacity: gabor.crowding.enabled ? '1' : '0.5' }">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
@@ -279,7 +280,7 @@ function choosePreset(preset: GaborPreset): void {
                                     <button type="button" class="pill-btn" data-value="all" :aria-pressed="String(pillActive(hydrated, gabor.crowding.mode, 'all'))" :class="{ active: pillActive(hydrated, gabor.crowding.mode, 'all') }" :disabled="!gabor.crowding.enabled" @click="setCrowding({ mode: 'all' })" data-i18n="optCrowdingAll">{{ t('optCrowdingAll') }}</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpCrowdingMode" v-html="t('helpCrowdingMode')"></span>
+                            <SettingsHelp help-key="helpCrowdingMode" />
                         </div>
                         <div class="settings-row" id="row-flanker-distance" style="flex-direction: column; align-items: flex-start; gap: 4px;" :style="{ opacity: gabor.crowding.enabled ? '1' : '0.5' }">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
@@ -289,7 +290,7 @@ function choosePreset(preset: GaborPreset): void {
                                     <button type="button" class="pill-btn" data-value="4" :aria-pressed="String(pillActive(hydrated, gabor.crowding.flankerDistance, '4'))" :class="{ active: pillActive(hydrated, gabor.crowding.flankerDistance, '4') }" :disabled="!gabor.crowding.enabled" @click="setCrowding({ flankerDistance: 4 })" data-i18n="optFlankerDistanceFar">{{ t('optFlankerDistanceFar') }}</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpFlankerDistance" v-html="t('helpFlankerDistance')"></span>
+                            <SettingsHelp help-key="helpFlankerDistance" />
                         </div>
                         <div class="settings-row" id="row-orthogonal" style="flex-direction: column; align-items: flex-start; gap: 4px;" :style="{ opacity: gabor.crowding.enabled ? '1' : '0.5' }">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
@@ -299,7 +300,7 @@ function choosePreset(preset: GaborPreset): void {
                                     <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, gabor.crowding.orthogonal, 'false'))" :class="{ active: pillActive(hydrated, gabor.crowding.orthogonal, 'false') }" :disabled="!gabor.crowding.enabled" @click="setCrowding({ orthogonal: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpOrthogonal" v-html="t('helpOrthogonal')"></span>
+                            <SettingsHelp help-key="helpOrthogonal" />
                         </div>
                         <div class="settings-row" id="row-dynamic" style="flex-direction: column; align-items: flex-start; gap: 4px; border-bottom: none; padding-bottom: 0; margin-bottom: 0;" :style="{ opacity: gabor.crowding.enabled ? '1' : '0.5' }">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
@@ -309,7 +310,7 @@ function choosePreset(preset: GaborPreset): void {
                                     <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, gabor.crowding.dynamic, 'false'))" :class="{ active: pillActive(hydrated, gabor.crowding.dynamic, 'false') }" :disabled="!gabor.crowding.enabled" @click="setCrowding({ dynamic: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpDynamic" v-html="t('helpDynamic')"></span>
+                            <SettingsHelp help-key="helpDynamic" />
                         </div>
                     </SettingsAccordionSection>
 </template>

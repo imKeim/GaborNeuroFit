@@ -29,7 +29,7 @@ const CLINICAL_EMOJIS: string[] = [
   // Milestones & Trophies
   '🏆', '🥇', '🥈',
   // System Help & Tooltips
-  '🏥', '🎮', '🧭',
+  '🏥', '🧩', '🧭',
   // System Warnings & Validations
   '⚠️', '✔️', '❌', '⏱️',
   // Window Shields

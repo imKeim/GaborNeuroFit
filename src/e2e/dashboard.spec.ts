@@ -859,7 +859,9 @@ test.describe('reactive shell: legacy patient dashboard', () => {
         await expect(page.locator('#info-gabor-list li')).toHaveCount(4);
         await expect(page.locator('#info-synop-list li')).toHaveCount(3);
         await expect(page.locator('#info-rds-list li')).toHaveCount(5);
-        await expect(page.locator('#info-safety-list li')).toHaveCount(3);
+        await expect(page.locator('#info-safety-list > li')).toHaveCount(3);
+        await expect(page.locator('#info-safety-list ul.info-medals > li')).toHaveCount(2);
+        await expect(page.locator('#info-safety-list')).toContainText('Медали:');
         await expect(page.locator('#info-gabor-list')).toContainText('саккаду');
         await expect(page.locator('#info-synop-list')).toContainText('фузионные резервы');
         await expect(page.locator('#info-rds-list')).toContainText('микро-стереопсиса');

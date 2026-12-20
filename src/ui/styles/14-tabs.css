@@ -131,7 +131,15 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 4px;
+    gap: 7px;
+    min-height: 34px;
+}
+.preset-card-title img.emoji {
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    display: block;
+    vertical-align: middle;
 }
 
 .preset-card-desc {

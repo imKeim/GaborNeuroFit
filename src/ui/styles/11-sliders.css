@@ -90,5 +90,36 @@ input[type="range"]::-moz-range-thumb {
     pointer-events: none;
 }
 
-.settings-help { font-size: 11px; color: var(--color-ink-muted); line-height: 1.4; margin-top: 4px; display: block; }
+.settings-help {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin-top: 6px;
+    font-size: 12px;
+    color: var(--color-ink-muted);
+    line-height: 1.45;
+}
+.settings-help__row {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr);
+    column-gap: 8px;
+    align-items: center;
+    padding-block: 2px;
+}
+.settings-help__icon {
+    width: 20px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.settings-help__icon img.emoji {
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    display: block;
+    vertical-align: middle;
+}
+.settings-help__text { display: block; min-width: 0; }
+.settings-help__text strong { color: var(--color-ink-secondary); }
 

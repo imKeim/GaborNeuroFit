@@ -173,6 +173,61 @@
 
 .modal-content ul { padding-left: 20px; margin: 8px 0; }
 
+/* Clinical handbook: bare Twemoji in a 20 px rail, text hangs under itself. */
+#info-modal .modal-scroll-body ul { padding-left: 28px; }
+#info-modal h4 .emoji-label {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr);
+    column-gap: 8px;
+    align-items: center;
+}
+#info-modal h4 .emoji-label__icon {
+    width: 20px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+#info-modal h4 .emoji-label__icon img.emoji {
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    display: block;
+    vertical-align: middle;
+}
+#info-modal h4 .emoji-label__text {
+    display: block;
+    min-width: 0;
+    line-height: 1.35;
+}
+#info-modal .modal-scroll-body ul.info-medals {
+    list-style: none;
+    padding-left: 0;
+    margin: 4px 0 0;
+}
+.info-medal-row {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr);
+    column-gap: 8px;
+    align-items: center;
+    padding: 2px 0;
+}
+.info-medal-icon {
+    width: 20px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.info-medal-icon img.emoji {
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    display: block;
+    vertical-align: middle;
+}
+.info-medal-text { display: block; min-width: 0; }
+
 .close-btn {
     appearance: none;
     width: 100%;

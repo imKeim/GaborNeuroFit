@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useSession } from '../../../app/useSession'
 import { pillActive, visibleInMode } from '../../settings/pills'
 import { useSettingsEditor } from '../../settings/useSettingsEditor'
+import SettingsHelp from './SettingsHelp.vue'
 
 defineProps<{ hydrated: boolean }>()
 
@@ -25,7 +26,7 @@ const rds = computed(() => settings.value.rds)
                                     <button type="button" class="pill-btn" data-value="ru" :aria-pressed="String(pillActive(hydrated, settings.system.lang, 'ru'))" :class="{ active: pillActive(hydrated, settings.system.lang, 'ru') }" @click="setSystem({ lang: 'ru' })">🇷🇺 RU</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpLang" v-html="t('helpLang')"></span>
+                            <SettingsHelp help-key="helpLang" />
                         </div>
                         <div class="settings-row" data-visible-in="gabor" v-show="visibleInMode(mode, 'gabor')" style="flex-direction: column; align-items: flex-start; gap: 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.03); padding-bottom: 8px; margin-bottom: 8px;">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
@@ -37,7 +38,7 @@ const rds = computed(() => settings.value.rds)
                                     <button type="button" class="pill-btn" data-value="120" :aria-pressed="String(pillActive(hydrated, gabor.sessionLimit, '120'))" :class="{ active: pillActive(hydrated, gabor.sessionLimit, '120') }" @click="setGabor({ sessionLimit: 120 })">120</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpSessionLimit" v-html="t('helpSessionLimit')"></span>
+                            <SettingsHelp help-key="helpSessionLimit" />
                         </div>
                         <div class="settings-row" data-visible-in="rds" v-show="visibleInMode(mode, 'rds')" style="flex-direction: column; align-items: flex-start; gap: 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.03); padding-bottom: 8px; margin-bottom: 8px;">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
@@ -49,7 +50,7 @@ const rds = computed(() => settings.value.rds)
                                     <button type="button" class="pill-btn" data-value="45" :aria-pressed="String(pillActive(hydrated, rds.sessionLimit, '45'))" :class="{ active: pillActive(hydrated, rds.sessionLimit, '45') }" @click="setRds({ sessionLimit: 45 })">45</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpSessionLimit" v-html="t('helpSessionLimit')"></span>
+                            <SettingsHelp help-key="helpSessionLimit" />
                         </div>
                         <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); padding-bottom: 10px; margin-bottom: 14px;">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
@@ -60,7 +61,7 @@ const rds = computed(() => settings.value.rds)
                                     <button type="button" class="pill-btn" data-value="15" :aria-pressed="String(pillActive(hydrated, gabor.timerLimitMinutes, '15'))" :class="{ active: pillActive(hydrated, gabor.timerLimitMinutes, '15') }" @click="setGabor({ timerLimitMinutes: 15 })" data-i18n="optTimer15">{{ t('optTimer15') }}</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpTimerLimit" v-html="t('helpTimerLimit')"></span>
+                            <SettingsHelp help-key="helpTimerLimit" />
                         </div>
                         <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
@@ -70,7 +71,7 @@ const rds = computed(() => settings.value.rds)
                                     <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, settings.system.monoAudio, 'false'))" :class="{ active: pillActive(hydrated, settings.system.monoAudio, 'false') }" @click="setSystem({ monoAudio: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpSettingMonoAudio" v-html="t('helpSettingMonoAudio')"></span>
+                            <SettingsHelp help-key="helpSettingMonoAudio" />
                         </div>
                     </div>
 </template>

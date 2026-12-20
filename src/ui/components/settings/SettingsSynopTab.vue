@@ -4,6 +4,7 @@ import { useSession } from '../../../app/useSession'
 import { pillActive, visibleInMode } from '../../settings/pills'
 import { useSettingsEditor } from '../../settings/useSettingsEditor'
 import SettingsAccordionSection from './SettingsAccordionSection.vue'
+import SettingsHelp from './SettingsHelp.vue'
 
 defineProps<{ hydrated: boolean; openAccordion: number | null }>()
 
@@ -26,7 +27,7 @@ const { setSynop } = useSettingsEditor()
                                     <button type="button" class="pill-btn" data-value="4000" :aria-pressed="String(pillActive(hydrated, settings.synop.pullSpeed, '4000'))" :class="{ active: pillActive(hydrated, settings.synop.pullSpeed, '4000') }" @click="setSynop({ pullSpeed: 4000 })" data-i18n="optPullSpeed40">{{ t('optPullSpeed40') }}</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpSynopPullSpeed" v-html="t('helpSynopPullSpeed')"></span>
+                            <SettingsHelp help-key="helpSynopPullSpeed" />
                         </div>
                         <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.03); padding-bottom: 8px; margin-bottom: 8px;">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
@@ -36,7 +37,7 @@ const { setSynop } = useSettingsEditor()
                                     <button type="button" class="pill-btn" data-value="cross-square" :aria-pressed="String(pillActive(hydrated, settings.synop.targetType, 'cross-square'))" :class="{ active: pillActive(hydrated, settings.synop.targetType, 'cross-square') }" @click="setSynop({ targetType: 'cross-square' })" data-i18n="optTargetSquare">{{ t('optTargetSquare') }}</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpTargetType" v-html="t('helpTargetType')"></span>
+                            <SettingsHelp help-key="helpTargetType" />
                         </div>
                         <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
@@ -47,7 +48,7 @@ const { setSynop } = useSettingsEditor()
                                     <button type="button" class="pill-btn" data-value="30" :aria-pressed="String(pillActive(hydrated, settings.synop.targetSize, '30'))" :class="{ active: pillActive(hydrated, settings.synop.targetSize, '30') }" @click="setSynop({ targetSize: 30 })" data-i18n="optSizeFoveal">{{ t('optSizeFoveal') }}</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpTargetSize" v-html="t('helpTargetSize')"></span>
+                            <SettingsHelp help-key="helpTargetSize" />
                         </div>
                     </div>
 
@@ -61,7 +62,7 @@ const { setSynop } = useSettingsEditor()
                                     <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, settings.synop.lazyGrid, 'false'))" :class="{ active: pillActive(hydrated, settings.synop.lazyGrid, 'false') }" @click="setSynop({ lazyGrid: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpSynopLazyGrid" v-html="t('helpSynopLazyGrid')"></span>
+                            <SettingsHelp help-key="helpSynopLazyGrid" />
                         </div>
                         <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px;">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
@@ -71,7 +72,7 @@ const { setSynop } = useSettingsEditor()
                                     <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, settings.synop.strongGrid, 'false'))" :class="{ active: pillActive(hydrated, settings.synop.strongGrid, 'false') }" @click="setSynop({ strongGrid: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpSynopStrongGrid" v-html="t('helpSynopStrongGrid')"></span>
+                            <SettingsHelp help-key="helpSynopStrongGrid" />
                         </div>
                         <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px;">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
@@ -81,7 +82,7 @@ const { setSynop } = useSettingsEditor()
                                     <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, settings.synop.flicker, 'false'))" :class="{ active: pillActive(hydrated, settings.synop.flicker, 'false') }" @click="setSynop({ flicker: false })" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpSynopFlicker" v-html="t('helpSynopFlicker')"></span>
+                            <SettingsHelp help-key="helpSynopFlicker" />
                         </div>
                         <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px;">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
@@ -91,7 +92,7 @@ const { setSynop } = useSettingsEditor()
                                     <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, settings.synop.lockVertical, 'false'))" :class="{ active: pillActive(hydrated, settings.synop.lockVertical, 'false') }" @click="setSynop({ lockVertical: false }, 'synopLockY')" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpSynopLockY" v-html="t('helpSynopLockY')"></span>
+                            <SettingsHelp help-key="helpSynopLockY" />
                         </div>
                         <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 4px; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
                             <div class="pill-row" style="width: 100%; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
@@ -101,7 +102,7 @@ const { setSynop } = useSettingsEditor()
                                     <button type="button" class="pill-btn" data-value="false" :aria-pressed="String(pillActive(hydrated, settings.synop.lockHorizontal, 'false'))" :class="{ active: pillActive(hydrated, settings.synop.lockHorizontal, 'false') }" @click="setSynop({ lockHorizontal: false }, 'synopLockX')" data-i18n="optAutonextOff">{{ t('optAutonextOff') }}</button>
                                 </div>
                             </div>
-                            <span class="settings-help" data-i18n-html="helpSynopLockX" v-html="t('helpSynopLockX')"></span>
+                            <SettingsHelp help-key="helpSynopLockX" />
                         </div>
                     </SettingsAccordionSection>
 </template>

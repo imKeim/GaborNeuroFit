@@ -21,9 +21,19 @@
 }
 
 .tab-btn-icon {
-    font-size: clamp(14px, 3.8vw, 16px);
-    line-height: 1;
-    display: inline-block;
+    width: 34px;
+    height: 34px;
+    line-height: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.tab-btn-icon img.emoji {
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    display: block;
+    vertical-align: middle;
 }
 
 .tab-btn-text {
@@ -49,6 +59,33 @@
     user-select: none;
     transition: background 0.15s ease, border-color 0.15s ease;
     scroll-margin-top: 12px;
+}
+
+.accordion-header .emoji-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.accordion-header .emoji-label__icon {
+    width: 20px;
+    height: 34px;
+    flex: 0 0 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.accordion-header .emoji-label__icon img.emoji {
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    display: block;
+    vertical-align: middle;
+}
+.accordion-header .emoji-label__text {
+    display: block;
+    min-width: 0;
 }
 
 .accordion-arrow {
