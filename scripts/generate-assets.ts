@@ -21,7 +21,7 @@ const CLINICAL_EMOJIS: string[] = [
   // Brand & Neurological Core
   '🧿', '🧠', '📱',
   // Clinical Treatment Presets
-  '🩹', '🕶️', '⚡', '🌀', '🎯', '🧲', '⚙️', '🌫️',
+  '🩹', '🕶️', '😎', '⚡', '🌀', '🎯', '🧲', '⚙️', '🌫️',
   // System HUD Controls
   '🔊', '🔇', '⏸️', 'ℹ️', '📊', '📥', '🛠️', '🇬🇧', '🇷🇺', '◀', '▶', '🔄',
   // Patient Dashboard & Analytics

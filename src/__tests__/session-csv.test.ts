@@ -214,7 +214,7 @@ describe('clinical session CSV: date interpretation', () => {
 describe('clinical session CSV: Mode vocabulary', () => {
     const LABELS: Record<string, string> = {
         occlusion: '🩹 Повязка',
-        binocular: '🕶️ 3D Баланс',
+        binocular: '😎 3D Баланс',
         peripheral: '🎯 3D Перифер.',
         blitz: '⚡ Блиц',
         flicker: '🌀 3D Фликкер',
