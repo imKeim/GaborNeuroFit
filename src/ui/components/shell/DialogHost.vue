@@ -32,8 +32,8 @@ const confirmRoot = ref<HTMLElement | null>(null)
  * HTML (`Ann <b>Bold</b>` became bold, `<img onerror>` ran). Only the handbook and
  * the `help*` dictionary entries are trusted HTML.
  */
-const lastAlert = ref<{ title: string; text: string } | null>(null)
-const lastConfirm = ref<{ title: string; text: string; yes: string; no: string } | null>(null)
+const lastAlert = ref<{ title: string; text: string; color: string } | null>(null)
+const lastConfirm = ref<{ title: string; text: string; yes: string; no: string; color: string } | null>(null)
 
 /**
  * `main:src/ui/modal.ts → resolveHeaderColor`: the severity of the title decides the
@@ -57,10 +57,21 @@ const confirmTitle = (): string =>
 const confirmText = (): string =>
   dialog.value?.kind === 'confirm' ? dialog.value.text : lastConfirm.value?.text ?? ''
 
-/** The reference keeps the static markup colour while the dialog is empty. */
-const alertColor = (): string => (dialog.value?.kind === 'alert' ? resolveHeaderColor(dialog.value.title) : 'var(--color-warning)')
-const confirmColor = (): string =>
-  dialog.value?.kind === 'confirm' ? resolveHeaderColor(dialog.value.title) : 'var(--color-danger-text)'
+/**
+ * The colour is part of the retained dialog state: after `resolveDialog` clears
+ * `dialog`, the node stays in the DOM for the 300 ms fade-out, and deriving the
+ * colour from `null` used to flip it to the warning fallback (yellow) mid-fade.
+ * The static fallbacks only apply before the first dialog of a kind was ever shown,
+ * matching the reference markup.
+ */
+const alertColor = (): string => {
+  if (dialog.value?.kind === 'alert') return resolveHeaderColor(dialog.value.title)
+  return lastAlert.value?.color ?? 'var(--color-warning)'
+}
+const confirmColor = (): string => {
+  if (dialog.value?.kind === 'confirm') return resolveHeaderColor(dialog.value.title)
+  return lastConfirm.value?.color ?? 'var(--color-danger-text)'
+}
 
 const confirmYes = (): string =>
   dialog.value?.kind === 'confirm' && dialog.value.yes
@@ -85,8 +96,15 @@ watch(
   (next, previous) => {
     if (previous) closeDialog(rootFor(previous.kind))
     if (!next) return
-    if (next.kind === 'alert') lastAlert.value = { title: next.title, text: next.text }
-    else lastConfirm.value = { title: next.title, text: next.text, yes: next.yes, no: next.no }
+    if (next.kind === 'alert') lastAlert.value = { title: next.title, text: next.text, color: resolveHeaderColor(next.title) }
+    else
+      lastConfirm.value = {
+        title: next.title,
+        text: next.text,
+        yes: next.yes ?? '',
+        no: next.no ?? '',
+        color: resolveHeaderColor(next.title),
+      }
     const root = rootFor(next.kind)
     parseEmoji(root)
     openDialog(root)
