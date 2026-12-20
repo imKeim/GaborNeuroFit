@@ -132,6 +132,15 @@ RollingDigits переведён на `inline`/`inline-block` с `clip-path` (в
 После `76668b0` (удаление всех `!important`) эталон не переснимался: `audit:styles`
 зелёный без расхождений.
 
+20.12.2026 (`ADR-0022`, полировка UI): пересняты все 16 `*.styles.json` — у
+`#btn-export-csv`, `#btn-import-csv` и `#btn-clear-history` появились слоты
+`.icon-btn__icon` / `.icon-btn__label`, сетка `display: grid` с колонками
+`16px …` и вложенные Twemoji-иконки; подписи кнопок сокращены. В
+`mobile-portrait` и `mobile-landscape` дополнительно изменились ширина
+`#container` и ширина псевдоэлемента `#workspace::before` из-за нового отступа
+6 px под ореол. Остальные отличия — известное дрожание LayoutUnit на ширинах
+`.leaderboard-item` (1/64 px). `audit:styles` — 16/16.
+
 20.12.2026 (`ADR-0019`): переснят только `mobile-portrait.styles.json` (390×844) —
 12 строк после перевода круглых кнопок на ≤480 px с `4.6dvh` на `7.8vw`: ширина
 `#app-title` 68,2 → 76,2 px, ширина `#top-controls` 282,4 → 274,5 px, у пяти
