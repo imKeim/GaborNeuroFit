@@ -40,7 +40,7 @@
 ## 7. Карточка автора, подсказка и кольцо фокуса
 
 - **Подсказка.** `hintBrand` заменён с «Нажми на бусину — там автор» на «Автор, версия и лицензия» (EN «Author, version and license»); карточка по-прежнему содержит имя, версию `v2.0.0`, текст автора, пасхалку и ссылку на исходники.
-- **Ссылка.** URL `https://github.com/imKeim/GaborNeuroFit` был верным, но вёл на `main`, где GitHub показывает старую GPL-3.0; ссылка переведена на `https://github.com/imKeim/GaborNeuroFit/tree/dev`, чтобы открывался актуальный код с AGPL.
+- **Ссылка.** URL `https://github.com/imKeim/GaborNeuroFit` был верным, но вёл на `main`, где GitHub показывает старую GPL-3.0; ссылка была переведена на `https://github.com/imKeim/GaborNeuroFit/tree/dev`, чтобы открывался актуальный код с AGPL. **Обновлено 20.12.2026 (ADR-0020 §6):** `main` теперь актуален и содержит AGPL-3.0, ссылка возвращена на `https://github.com/imKeim/GaborNeuroFit/tree/main`.
 - **Уход карточки.** `#brand-about` обёрнут в `<Transition name="brand-about">`; при закрытии (клик мимо, `Esc`, повторный клик) играет зеркальная анимация `brand-about-out` 160 мс (сдвиг вверх 4 px + затухание), при `prefers-reduced-motion` — без анимации.
 - **Кольцо фокуса.** `#app-title` имел `overflow: hidden` и обрезал 3 px кольцо `#btn-brand` сверху, слева и снизу. Свойство убрано (`overflow: visible`); троеточие осталось на `.brand-name` с `min-width: 0; text-overflow: ellipsis`. E2E проверяет полное круглое кольцо 3 px через Tab и сохранение компактного заголовка на 320/360 px.
 

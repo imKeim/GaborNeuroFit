@@ -137,3 +137,12 @@ RollingDigits переведён на `inline`/`inline-block` с `clip-path` (в
 `#app-title` 68,2 → 76,2 px, ширина `#top-controls` 282,4 → 274,5 px, у пяти
 `.control-btn` ширина и высота 32 → 30,4 px. Остальные 15 состояний не изменились,
 `audit:styles` — 16/16.
+
+20.12.2026 (`ADR-0020`): пересняты 13 состояний — `alert`, `awaiting`, `completed`,
+`confirm`, `idle`, `info`, `mobile-landscape`, `mobile-portrait`, `paused`,
+`settings-bottom`, `settings-gabor`, `stats`, `stimulus`. В Gabor-состояниях с
+выключенным 3D у `#accordion-header-4` `opacity` 0.35 → 1 (заголовок больше не
+блокируется, потому что мастер-переключатель 3D внутри группы). В `completed` у
+закрытого `#custom-alert-title` и его `img` цвет `rgb(234, 179, 8)` → `rgb(90, 167, 255)`
+(9 строк): после закрытия сохраняется цвет серебряного заголовка, а не жёлтый fallback.
+`calibration`, `settings-rds`, `settings-synop` не изменились; `audit:styles` — 16/16.
