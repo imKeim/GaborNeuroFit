@@ -85,16 +85,9 @@ export function drawSynoptophoreTargets(
         ctx.setLineDash([2, 5]);
         ctx.lineWidth = 2.5;
 
-        if (state.synopShowLazyGrid) {
-            ctx.strokeStyle = lazyColor;
-            ctx.beginPath();
-            ctx.moveTo(8, 8); ctx.lineTo(lx, ly);
-            ctx.moveTo(248, 8); ctx.lineTo(lx, ly);
-            ctx.moveTo(8, 248); ctx.lineTo(lx, ly);
-            ctx.moveTo(248, 248); ctx.lineTo(lx, ly);
-            ctx.stroke();
-        }
-
+        // The weak eye's guide is drawn last so it stays on top of the strong
+        // eye's grid at the crossings: the strong channel is already attenuated
+        // and must never erase the spatial reference of the suppressed eye.
         if (state.synopShowStrongGrid) {
             ctx.strokeStyle = strongColor;
             ctx.beginPath();
@@ -102,6 +95,16 @@ export function drawSynoptophoreTargets(
             ctx.moveTo(248, 8); ctx.lineTo(cx, cy);
             ctx.moveTo(8, 248); ctx.lineTo(cx, cy);
             ctx.moveTo(248, 248); ctx.lineTo(cx, cy);
+            ctx.stroke();
+        }
+
+        if (state.synopShowLazyGrid) {
+            ctx.strokeStyle = lazyColor;
+            ctx.beginPath();
+            ctx.moveTo(8, 8); ctx.lineTo(lx, ly);
+            ctx.moveTo(248, 8); ctx.lineTo(lx, ly);
+            ctx.moveTo(8, 248); ctx.lineTo(lx, ly);
+            ctx.moveTo(248, 248); ctx.lineTo(lx, ly);
             ctx.stroke();
         }
 
