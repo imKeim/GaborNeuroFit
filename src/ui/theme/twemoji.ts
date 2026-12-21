@@ -20,8 +20,11 @@ import twemoji from 'twemoji';
 
 /** @description Assets are published from `public/emojis/<codepoints>.svg`. */
 const EMOJI_BASE = `${import.meta.env.BASE_URL}emojis/`;
+/** @description The Pomodoro alert uses the same Fluent tomato as the top-bar capsule. */
+const FLUENT_TOMATO = `${import.meta.env.BASE_URL}ui/fluent-tomato-color.svg`;
 
-const IMAGE_SRC = (icon: string): string => `${EMOJI_BASE}${icon}.svg`;
+const IMAGE_SRC = (icon: string): string =>
+    icon === '1f345' ? FLUENT_TOMATO : `${EMOJI_BASE}${icon}.svg`;
 
 let observer: MutationObserver | null = null;
 let frame = 0;

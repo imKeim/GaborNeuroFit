@@ -25,7 +25,7 @@ const CLINICAL_EMOJIS: string[] = [
   // System HUD Controls
   '🔊', '🔇', '⏸️', 'ℹ️', '📊', '📥', '🛠️', '🇬🇧', '🇷🇺', '◀', '▶', '🔄',
   // Patient Dashboard & Analytics
-  '👤', '📈', '🧹', '🍅', '🔥',
+  '👤', '📈', '🧹', '🔥',
   // Milestones & Trophies
   '🏆', '🥇', '🥈',
   // System Help & Tooltips

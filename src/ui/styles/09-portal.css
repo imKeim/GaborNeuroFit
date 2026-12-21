@@ -54,11 +54,44 @@
     padding: 16px;
 }
 
-.modal-title--compact {
-    margin-top: 0;
-    margin-bottom: 12px;
+.modal-content h2.modal-title--compact {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    margin: 0 0 12px;
     font-size: 16px;
     font-weight: 700;
+    line-height: 1.25;
+}
+
+.modal-title__icon {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+}
+
+.modal-title__icon img.emoji {
+    display: block;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    vertical-align: middle;
+}
+
+/* Fluent tomato ink sits a touch below its viewBox centre. */
+.modal-title__icon img.emoji[src$="ui/fluent-tomato-color.svg"] {
+    transform: translateY(-1px);
+}
+
+.modal-title__text {
+    display: block;
+    min-width: 0;
+    text-align: center;
+    text-wrap: balance;
 }
 
 .modal-scroll-body.modal-scroll-body--compact {

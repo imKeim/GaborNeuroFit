@@ -82,6 +82,42 @@ test.describe('Pomodoro timer close', () => {
         await expect(page.locator('#timer-capsule')).not.toHaveClass(/timer-capsule--active/);
     });
 
+    test('uses the Fluent tomato of the capsule in the Pomodoro alert title', async ({ page }) => {
+        await page.clock.install();
+        await page.addInitScript(() => {
+            localStorage.setItem(
+                'gnf.settings.v2',
+                JSON.stringify({ version: 2, system: { lang: 'en' }, gabor: { timerLimitMinutes: 1 } }),
+            );
+        });
+        await page.goto('/');
+        await page.click('#btn-timer-toggle');
+        await page.clock.fastForward(61_000);
+        await expect(page.locator('#custom-alert-modal')).toHaveClass(/modal-open/);
+
+        const tomatoes = await page.evaluate(() => {
+            const title = document.getElementById('custom-alert-title') as HTMLElement;
+            const modalImage = title.querySelector('img.emoji') as HTMLImageElement | null;
+            const capsuleImage = document.querySelector('.timer-capsule__tomato') as HTMLImageElement | null;
+            return {
+                titleSrc: modalImage?.getAttribute('src') ?? '',
+                titleAlt: modalImage?.alt ?? '',
+                titleWidth: modalImage?.getBoundingClientRect().width ?? 0,
+                titleLoaded: modalImage ? modalImage.complete && modalImage.naturalWidth > 0 : false,
+                capsuleSrc: capsuleImage?.getAttribute('src') ?? '',
+                modalImages: title.querySelectorAll('img').length,
+            };
+        });
+
+        expect(tomatoes.capsuleSrc).toMatch(/\/ui\/fluent-tomato-color\.svg$/);
+        expect(tomatoes.titleSrc).toBe(tomatoes.capsuleSrc);
+        expect(tomatoes.titleSrc).not.toMatch(/1f345\.svg$/);
+        expect(tomatoes.titleAlt).toBe('🍅');
+        expect(tomatoes.titleWidth).toBeGreaterThan(16);
+        expect(tomatoes.titleLoaded).toBe(true);
+        expect(tomatoes.modalImages).toBe(1);
+    });
+
     test('shows timer control captions in the status hint line instead of native tooltips', async ({ page }) => {
         await page.addInitScript(() => {
             localStorage.setItem(

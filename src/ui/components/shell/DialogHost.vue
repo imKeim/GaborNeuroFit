@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSession } from '../../../app/useSession'
 import { closeDialog, openDialog } from '../../portal'
+import { splitLeadingEmoji } from '../../theme/emoji-text'
 import { parseEmoji } from '../../theme/twemoji'
 
 /**
@@ -56,6 +57,8 @@ const confirmTitle = (): string =>
   dialog.value?.kind === 'confirm' ? dialog.value.title : lastConfirm.value?.title ?? ''
 const confirmText = (): string =>
   dialog.value?.kind === 'confirm' ? dialog.value.text : lastConfirm.value?.text ?? ''
+const alertTitleParts = computed(() => splitLeadingEmoji(alertTitle()))
+const confirmTitleParts = computed(() => splitLeadingEmoji(confirmTitle()))
 
 /**
  * The colour is part of the retained dialog state: after `resolveDialog` clears
@@ -127,7 +130,10 @@ watch(
     tabindex="-1"
   >
     <div class="modal-content modal-content--compact">
-      <h2 id="custom-alert-title" class="modal-title--compact" :style="{ color: alertColor() }">{{ alertTitle() }}</h2>
+      <h2 id="custom-alert-title" class="modal-title--compact" :style="{ color: alertColor() }">
+        <span v-if="alertTitleParts.emoji" :key="alertTitleParts.emoji" class="modal-title__icon" aria-hidden="true">{{ alertTitleParts.emoji }}</span>
+        <span class="modal-title__text">{{ alertTitleParts.text }}</span>
+      </h2>
       <div class="modal-scroll-body modal-scroll-body--compact">
         <p id="custom-alert-text" style="margin: 0;">{{ alertText() }}</p>
       </div>
@@ -148,7 +154,10 @@ watch(
     tabindex="-1"
   >
     <div class="modal-content modal-content--compact">
-      <h2 id="custom-confirm-title" class="modal-title--compact" :style="{ color: confirmColor() }">{{ confirmTitle() }}</h2>
+      <h2 id="custom-confirm-title" class="modal-title--compact" :style="{ color: confirmColor() }">
+        <span v-if="confirmTitleParts.emoji" :key="confirmTitleParts.emoji" class="modal-title__icon" aria-hidden="true">{{ confirmTitleParts.emoji }}</span>
+        <span class="modal-title__text">{{ confirmTitleParts.text }}</span>
+      </h2>
       <div class="modal-scroll-body modal-scroll-body--compact">
         <p id="custom-confirm-text" style="margin: 0;">{{ confirmText() }}</p>
       </div>
