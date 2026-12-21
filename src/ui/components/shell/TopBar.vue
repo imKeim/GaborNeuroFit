@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSession } from '../../../app/useSession'
 import { useHintAffordance } from '../../hint-affordance'
+import MorphEmoji from '../common/MorphEmoji.vue'
 import TimerCapsule from './TimerCapsule.vue'
 
 const session = useSession()
@@ -261,7 +262,7 @@ const settingsHints = useHintAffordance(hoverHints.settings)
         :disabled="hud.mute.disabled"
         v-on="muteHints"
         @click="session.toggleMute()"
-      >{{ muted ? '🔇' : '🔊' }}</button>
+      ><MorphEmoji :text="muted ? '🔇' : '🔊'" /></button>
       <button
         id="btn-pause"
         type="button"
@@ -271,7 +272,7 @@ const settingsHints = useHintAffordance(hoverHints.settings)
         :disabled="lockedByOverlay(hud.pause.disabled)"
         v-on="pauseHints"
         @click="session.togglePause()"
-      >{{ pauseGlyph }}</button>
+      ><MorphEmoji :text="pauseGlyph" /></button>
       <button
         id="btn-info"
         type="button"

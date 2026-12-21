@@ -19,6 +19,7 @@ import {
 } from '../../dashboard/leaderboard'
 import { closeDialog, openDialog } from '../../portal'
 import { parseEmoji } from '../../theme/twemoji'
+import MorphText from '../common/MorphText.vue'
 import OutcomeGlyph from './OutcomeGlyph.vue'
 
 const props = defineProps<{ open: boolean }>()
@@ -375,11 +376,18 @@ async function onFile(event: Event): Promise<void> {
         <div class="db-actions-group">
           <button type="button" id="btn-export-csv" class="dash-btn btn-ghost-green icon-btn" @click="exportCsv">
             <span class="icon-btn__icon" aria-hidden="true">
-              <OutcomeGlyph v-if="exportSaved" kind="check" />
-              <template v-else>📊</template>
+              <span class="morph-icon" :class="{ 'is-saved': exportSaved }">
+                <span class="morph-icon__layer morph-icon__layer--from">📊</span>
+                <span class="morph-icon__layer morph-icon__layer--to"><OutcomeGlyph kind="check" /></span>
+              </span>
             </span>
-            <span v-if="exportSaved" class="icon-btn__label export-status" role="status" aria-live="polite">{{ t('exportSaved') }}</span>
-            <span v-else class="icon-btn__label">{{ t('btnExportCSV') }}</span>
+            <MorphText
+              :text="exportSaved ? t('exportSaved') : t('btnExportCSV')"
+              class="icon-btn__label"
+              :label-class="exportSaved ? 'export-status' : undefined"
+              :label-role="exportSaved ? 'status' : undefined"
+              :label-aria-live="exportSaved ? 'polite' : undefined"
+            />
           </button>
           <button type="button" id="btn-import-csv" class="dash-btn btn-ghost-blue icon-btn" @click="pickFile">
             <span class="icon-btn__icon" aria-hidden="true">📥</span>

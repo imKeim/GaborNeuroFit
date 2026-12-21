@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import ModeStatusBar from './ModeStatusBar.vue'
 import { useSession } from '../../../app/useSession'
 import { startHeld } from '../../halo-hold'
+import MorphText from '../common/MorphText.vue'
 
 const session = useSession()
 const { snapshot, hud } = session
@@ -91,7 +92,7 @@ const startClasses = computed(() => ({
       :disabled="hud.primary.disabled"
       @pointerdown="onStartPointerDown"
       @click="session.primary()"
-    >{{ t(hud.primary.labelKey) }}</button>
+    ><MorphText :text="t(hud.primary.labelKey)" /></button>
 
     <!-- Logic: Motor/Sensory Switcharoos -->
     <div id="action-buttons">

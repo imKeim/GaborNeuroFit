@@ -120,6 +120,50 @@
     height: 16px;
 }
 
+/* The export icon swaps emoji -> confirmation check in place, no layout shift. */
+.icon-btn__icon .morph-icon {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+}
+
+.morph-icon__layer {
+    position: absolute;
+    inset: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition:
+        opacity 0.18s ease,
+        transform 0.28s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+.morph-icon__layer img.emoji,
+.morph-icon__layer .outcome-state__icon {
+    flex: none;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+}
+
+.morph-icon__layer--to {
+    opacity: 0;
+    transform: translateX(5px) scale(0.86);
+}
+
+.morph-icon.is-saved .morph-icon__layer--from {
+    opacity: 0;
+    transform: translateX(-5px) scale(0.86);
+}
+
+.morph-icon.is-saved .morph-icon__layer--to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+}
+
 .icon-btn__label {
     display: block;
     min-width: 0;
