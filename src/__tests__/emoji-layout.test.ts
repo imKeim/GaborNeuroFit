@@ -59,17 +59,21 @@ describe('puzzle replaces the dark gamepad in help copy', () => {
 });
 
 describe('handbook safety list', () => {
-    it('keeps two nested medal rows under the Medals lead-in with a colon', () => {
+    it('keeps two nested medal rows under the Medals lead-in and lists gold before silver', () => {
         expect(ru.infoSafetyText).toContain('<strong>Медали:</strong>');
         expect(ru.infoSafetyText).toContain('<ul class="info-medals">');
         expect(ru.infoSafetyText.match(/class="info-medal-row"/g)).toHaveLength(2);
         expect(ru.infoSafetyText).toContain('🥈');
         expect(ru.infoSafetyText).toContain('🥇');
+        expect(ru.infoSafetyText.indexOf('🥇')).toBeLessThan(ru.infoSafetyText.indexOf('🥈'));
+        expect(ru.infoSafetyText.indexOf('Золотая медаль')).toBeLessThan(ru.infoSafetyText.indexOf('Серебряная медаль'));
 
         expect(en.infoSafetyText).toContain('<strong>Medals:</strong>');
         expect(en.infoSafetyText).toContain('<ul class="info-medals">');
         expect(en.infoSafetyText.match(/class="info-medal-row"/g)).toHaveLength(2);
         expect(en.infoSafetyText).toContain('🥈');
         expect(en.infoSafetyText).toContain('🥇');
+        expect(en.infoSafetyText.indexOf('🥇')).toBeLessThan(en.infoSafetyText.indexOf('🥈'));
+        expect(en.infoSafetyText.indexOf('Gold Medal')).toBeLessThan(en.infoSafetyText.indexOf('Silver Medal'));
     });
 });

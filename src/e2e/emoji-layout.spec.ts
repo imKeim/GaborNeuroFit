@@ -120,7 +120,9 @@ test.describe('emoji rails without plates', () => {
             expect(Math.abs(medal.gap - RAIL_GAP)).toBeLessThanOrEqual(0.5);
             expect(medal.imgWidth).toBe(20);
         }
-        expect(medals[0].src).toMatch(/\/emojis\/1f948\.svg$/);
-        expect(medals[1].src).toMatch(/\/emojis\/1f947\.svg$/);
+        expect(medals[0].src).toMatch(/\/emojis\/1f947\.svg$/);
+        expect(medals[1].src).toMatch(/\/emojis\/1f948\.svg$/);
+        await expect(safety.locator('ul.info-medals .info-medal-text').first()).toContainText(/Gold Medal|Золотая медаль/);
+        await expect(safety.locator('ul.info-medals .info-medal-text').nth(1)).toContainText(/Silver Medal|Серебряная медаль/);
     });
 });
