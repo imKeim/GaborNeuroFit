@@ -116,11 +116,12 @@
     visibility: visible;
 }
 
-/* Base pointer cursors for idle and active phases across all clinical modes */
+/* Base pointer cursors for clickable idle, active and completed phases across all clinical modes */
 #container[data-app-mode="gabor"],
 #container[data-app-mode="rds"],
 #container[data-app-mode="synoptophore"][data-synop-state="idle"],
-#container[data-app-mode="synoptophore"][data-synop-state="pulling"] {
+#container[data-app-mode="synoptophore"][data-synop-state="pulling"],
+#container[data-app-mode="synoptophore"][data-synop-state="completed"] {
     cursor: pointer;
 }
 

@@ -58,6 +58,7 @@ test.describe('feedback wave: dialogs and finished arena', () => {
         await page.click('#btn-left');
         await page.clock.runFor(400);
         await expect(container(page)).toHaveAttribute('data-session-completed', 'true');
+        await expect(container(page)).toHaveCSS('cursor', 'pointer');
         await page.clock.runFor(1000);
         await expect(page.locator('#custom-alert-modal')).toHaveClass(/modal-open/);
         await page.click('#btn-close-custom-alert');
@@ -94,6 +95,7 @@ test.describe('feedback wave: dialogs and finished arena', () => {
         await page.click('#btn-left');
         await page.clock.runFor(400);
         await expect(container(page)).toHaveAttribute('data-session-completed', 'true');
+        await expect(container(page)).toHaveCSS('cursor', 'pointer');
         await page.clock.runFor(1000);
         await expect(page.locator('#custom-alert-modal')).toHaveClass(/modal-open/);
         await page.click('#btn-close-custom-alert');
@@ -134,6 +136,7 @@ test.describe('feedback wave: dialogs and finished arena', () => {
         await page.click('#btn-start', { force: true });
         await page.clock.runFor(3100);
         await expect(container(page)).toHaveAttribute('data-session-completed', 'true');
+        await expect(container(page)).toHaveCSS('cursor', 'pointer');
 
         await page.locator('#container').click({ position: { x: 20, y: 20 } });
         await expect(container(page)).toHaveAttribute('data-session-completed', 'false');
