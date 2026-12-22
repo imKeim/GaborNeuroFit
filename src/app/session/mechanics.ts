@@ -114,12 +114,11 @@ export interface SessionMechanics {
     evaluateGaborMilestone(): void;
     evaluateRdsMilestone(): void;
     answer(direction: 'left' | 'right'): void;
-    primary(): void;
     /**
-     * Post-completion continuation of the arena click: clears the finished block
-     * and immediately starts the first trial of the new one in the same mode.
+     * The single primary action of the Start button, the arena field and Space/Enter.
+     * A completed block only resets to idle here; the next call starts the next trial.
      */
-    continueAfterCompletion(): void;
+    primary(): void;
     moveTarget(dx: number, dy: number): void;
     moveTargetTo(x: number, y: number): void;
     stepTarget(): void;
@@ -396,9 +395,11 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
     }
 
     /**
-     * Clears a finished block (limit, mastery or fatigue timer). The timer closes
-     * mid-phase by pausing the runtime, so ABORT (accepted in every state) is used
-     * instead of RESET; resetSessionState clears the refs and resumes the runtime.
+     * Clears a finished block (limit, mastery or fatigue timer) to the idle start
+     * screen. The timer closes mid-phase by pausing the runtime, so ABORT (accepted
+     * in every state) is used instead of RESET; resetSessionState clears the refs and
+     * resumes the runtime. This is the only completion action: the Start button, the
+     * arena field and Space/Enter all reset here, and only the next primary() starts.
      */
     function resetCompleted(): void {
         deps.driver()?.abort();
@@ -462,17 +463,6 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
             hints.showHint('hintBtnStart');
             deps.driver()?.dispatch('START');
         }
-    }
-
-    function continueAfterCompletion(): void {
-        if (gate() !== 'completed') {
-            primary();
-            return;
-        }
-        resetCompleted();
-        // The block is now running and idle: primary() starts the first trial of the
-        // fresh block, exactly as a second click on the arena would have done.
-        primary();
     }
 
     function moveTarget(dx: number, dy: number): void {
@@ -557,7 +547,6 @@ export function createSessionMechanics(deps: MechanicsDeps): SessionMechanics {
         evaluateRdsMilestone,
         answer,
         primary,
-        continueAfterCompletion,
         moveTarget,
         moveTargetTo,
         stepTarget,

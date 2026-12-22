@@ -71,15 +71,20 @@ test.describe('Pomodoro timer close', () => {
         await page.waitForTimeout(300);
         expect(await paintedPixels(page)).toBe(0);
 
-        // The field stays a button on a finished block: a real click clears the
-        // completed session and starts the next alignment at once.
+        // The field stays a button on a finished block: the first click clears the
+        // completed session to its idle start screen (nothing runs yet); the second
+        // click starts the next alignment at once.
         await page.locator('#container').click({ position: { x: 20, y: 20 }, force: true });
         await expect(container(page)).toHaveAttribute('data-session-completed', 'false');
-        await expect(container(page)).toHaveAttribute('data-synop-state', 'align');
-        await expect(start(page)).toHaveText(/Lock Fusion/);
+        await expect(container(page)).toHaveAttribute('data-synop-state', 'idle');
+        await expect(start(page)).toHaveText(/Start Alignment/);
         await expect(container(page)).toHaveAttribute('data-paused', 'false');
         await expect(page.locator('#timer-capsule')).toContainText('00:00');
         await expect(page.locator('#timer-capsule')).not.toHaveClass(/timer-capsule--active/);
+
+        await page.locator('#container').click({ position: { x: 20, y: 20 }, force: true });
+        await expect(container(page)).toHaveAttribute('data-synop-state', 'align');
+        await expect(start(page)).toHaveText(/Lock Fusion/);
     });
 
     test('uses the Fluent tomato of the capsule in the Pomodoro alert title', async ({ page }) => {

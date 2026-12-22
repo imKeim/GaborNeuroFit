@@ -98,8 +98,6 @@ export interface SessionFacade {
     detachArena(): void;
     setMode(mode: AppMode): void;
     primary(): void;
-    /** Arena click on a finished block: reset it and start the next trial at once. */
-    continueAfterCompletion(): void;
     answer(direction: 'left' | 'right'): void;
     moveTarget(dx: number, dy: number): void;
     beginDrag(): void;
@@ -700,14 +698,13 @@ function createFacade(): SessionFacade {
 
     /**
      * The mechanics are forwarded member by member so the facade keeps its flat
-     * 37-key shape. `toggleMute` is the one action that takes the root's write path
-     * as an argument; everything else is called as is.
+     * shape. `toggleMute` is the one action that takes the root's write path as an
+     * argument; everything else is called as is.
      */
     const {
         timerRemaining,
         timerActive,
         primary,
-        continueAfterCompletion,
         answer,
         moveTarget,
         beginDrag,
@@ -762,7 +759,6 @@ function createFacade(): SessionFacade {
         },
         setMode,
         primary,
-        continueAfterCompletion,
         answer,
         moveTarget,
         beginDrag,

@@ -3,7 +3,8 @@ import { test, expect, type Page } from '@playwright/test';
 /**
  * Acceptance for the 20.12.2026 feedback wave:
  * - alert titles keep their semantic colour while the modal fades out;
- * - a click on the finished arena field resets the block and starts the next trial.
+ * - a click on the finished arena field resets the block to its idle start screen,
+ *   and the next click starts the first trial (ADR-0027).
  * The synoptophore flicker phase is pinned deterministically in the unit tests
  * `synop-machine.test.ts` and `synop-loop.test.ts`.
  */
@@ -38,7 +39,7 @@ test.describe('feedback wave: dialogs and finished arena', () => {
         expect(await title.evaluate((element) => getComputedStyle(element).color)).toBe(openColor);
     });
 
-    test('Gabor: a click on the finished field clears the block and starts a flash', async ({ page }) => {
+    test('Gabor: the first field click resets the block, the second starts a flash', async ({ page }) => {
         await page.clock.install();
         await page.addInitScript(() => {
             localStorage.setItem(
@@ -64,12 +65,17 @@ test.describe('feedback wave: dialogs and finished arena', () => {
 
         await page.locator('#container').click({ position: { x: 20, y: 20 } });
         await expect(container(page)).toHaveAttribute('data-session-completed', 'false');
+        await expect(start(page)).toHaveText(/Start Flash/);
+        await expect(page.locator('#score-text')).toContainText('Total: 0');
+        await page.clock.runFor(1500);
+        await expect(start(page)).toHaveText(/Start Flash/);
+
+        await page.locator('#container').click({ position: { x: 20, y: 20 } });
         await page.clock.runFor(1500);
         await expect(start(page)).toHaveText(/Re-Flash/);
-        await expect(page.locator('#score-text')).toContainText('Total: 0');
     });
 
-    test('RDS: a click on the finished field clears the block and starts a stereogram', async ({ page }) => {
+    test('RDS: the first field click resets the block, the second starts a stereogram', async ({ page }) => {
         await page.clock.install();
         await page.addInitScript(() => {
             localStorage.setItem(
@@ -95,12 +101,19 @@ test.describe('feedback wave: dialogs and finished arena', () => {
 
         await page.locator('#container').click({ position: { x: 20, y: 20 } });
         await expect(container(page)).toHaveAttribute('data-session-completed', 'false');
+        await expect(start(page)).toHaveText(/Start Stereogram/);
+        await expect(container(page)).toHaveAttribute('data-curtain-active', 'true');
         await page.clock.runFor(300);
-        await expect(page.locator('#btn-left')).toBeEnabled();
+        await expect(start(page)).toHaveText(/Start Stereogram/);
+
+        await page.locator('#container').click({ position: { x: 20, y: 20 } });
+        await page.clock.runFor(300);
+        await expect(container(page)).toHaveAttribute('data-curtain-active', 'false');
+        await expect(start(page)).toHaveText(/Stereogram in Progress/);
         await expect(page.locator('#score-text')).toContainText('Total: 0');
     });
 
-    test('synoptophore: a click on the won field clears the block and starts alignment', async ({ page }) => {
+    test('synoptophore: the first field click resets the won block, the second starts alignment', async ({ page }) => {
         await page.clock.install();
         await page.addInitScript(() => {
             localStorage.setItem(
@@ -124,6 +137,10 @@ test.describe('feedback wave: dialogs and finished arena', () => {
 
         await page.locator('#container').click({ position: { x: 20, y: 20 } });
         await expect(container(page)).toHaveAttribute('data-session-completed', 'false');
+        await expect(container(page)).toHaveAttribute('data-synop-state', 'idle');
+        await expect(start(page)).toHaveText(/Start Alignment/);
+
+        await page.locator('#container').click({ position: { x: 20, y: 20 } });
         await expect(container(page)).toHaveAttribute('data-synop-state', 'align');
         await expect(start(page)).toHaveText(/Lock Fusion/);
     });

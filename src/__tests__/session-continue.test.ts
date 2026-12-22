@@ -1,8 +1,10 @@
 /**
  * @file session-continue.test.ts
- * @description Arena click on a finished block clears it and starts the next trial
- * at once in every mode, including a block the fatigue timer closed mid-phase.
- * The Start button keeps its simple reset semantics and is covered elsewhere.
+ * @description A finished block returns to its idle start screen on the first
+ * primary action, exactly like the Start button; the next primary action starts
+ * the first trial of a fresh block. Covered for every mode, including a block the
+ * fatigue timer closed mid-phase. The arena field and Space/Enter share this same
+ * `primary()` path.
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
@@ -58,7 +60,7 @@ async function boot(overrides: Overrides = {}) {
     return useSession();
 }
 
-describe('arena click on a completed block continues the session', () => {
+describe('completed block: first click resets to idle, second starts the next trial', () => {
     beforeEach(() => {
         vi.useFakeTimers();
         vi.stubGlobal('localStorage', localStorageMock);
@@ -71,7 +73,7 @@ describe('arena click on a completed block continues the session', () => {
         vi.restoreAllMocks();
     });
 
-    it('Gabor: resets the block and starts the first flash immediately', async () => {
+    it('Gabor: the first click clears the block, the second starts the first flash', async () => {
         const session = await boot({ gabor: { sessionLimit: 1 } });
         session.primary();
         vi.advanceTimersByTime(500);
@@ -79,19 +81,24 @@ describe('arena click on a completed block continues the session', () => {
         vi.advanceTimersByTime(300);
         expect(session.snapshot.value.gate).toBe('completed');
 
-        session.continueAfterCompletion();
-
+        session.primary();
         expect(session.snapshot.value.gate).toBe('running');
-        expect(session.snapshot.value.phase).toBe('cueing');
+        expect(session.snapshot.value.phase).toBe('idle');
         expect(session.completionReason.value).toBeNull();
-        const snapshot = session.snapshot.value;
-        if (snapshot.mode !== 'gabor') throw new Error('expected gabor');
-        expect(snapshot.total).toBe(0);
+        const reset = session.snapshot.value;
+        if (reset.mode !== 'gabor') throw new Error('expected gabor');
+        expect(reset.total).toBe(0);
+        expect(reset.score).toBe(0);
+        vi.advanceTimersByTime(600);
+        expect(session.snapshot.value.phase).toBe('idle');
+
+        session.primary();
+        expect(session.snapshot.value.phase).toBe('cueing');
         vi.advanceTimersByTime(600);
         expect(session.snapshot.value.phase).toBe('awaiting');
     });
 
-    it('RDS: resets the block and starts the first stereogram immediately', async () => {
+    it('RDS: the first click clears the block, the second starts the first stereogram', async () => {
         const session = await boot({ mode: 'rds', rds: { sessionLimit: 1 } });
         session.primary();
         vi.advanceTimersByTime(200);
@@ -99,18 +106,24 @@ describe('arena click on a completed block continues the session', () => {
         vi.advanceTimersByTime(300);
         expect(session.snapshot.value.gate).toBe('completed');
 
-        session.continueAfterCompletion();
-
+        session.primary();
         expect(session.snapshot.value.gate).toBe('running');
+        expect(session.snapshot.value.phase).toBe('idle');
+        expect(session.completionReason.value).toBeNull();
+        const reset = session.snapshot.value;
+        if (reset.mode !== 'rds') throw new Error('expected rds');
+        expect(reset.total).toBe(0);
+        expect(reset.score).toBe(0);
+        vi.advanceTimersByTime(300);
+        expect(session.snapshot.value.phase).toBe('idle');
+
+        session.primary();
         expect(session.snapshot.value.phase).toBe('cueing');
-        const snapshot = session.snapshot.value;
-        if (snapshot.mode !== 'rds') throw new Error('expected rds');
-        expect(snapshot.total).toBe(0);
         vi.advanceTimersByTime(200);
         expect(session.snapshot.value.phase).toBe('awaiting');
     });
 
-    it('synoptophore: resets a won pull and starts alignment again', async () => {
+    it('synoptophore: the first click clears a won pull, the second starts alignment', async () => {
         const session = await boot({ mode: 'synoptophore' });
         session.primary();
         session.moveTarget(3, 0);
@@ -118,17 +131,19 @@ describe('arena click on a completed block continues the session', () => {
         vi.advanceTimersByTime(3100);
         expect(session.snapshot.value.gate).toBe('completed');
 
-        session.continueAfterCompletion();
-
+        session.primary();
         expect(session.snapshot.value.gate).toBe('running');
+        expect(session.snapshot.value.phase).toBe('idle');
+        const reset = session.snapshot.value;
+        if (reset.mode !== 'synoptophore') throw new Error('expected synoptophore');
+        expect(reset.targetX).toBe(0);
+        expect(reset.targetY).toBe(0);
+
+        session.primary();
         expect(session.snapshot.value.phase).toBe('aligning');
-        const snapshot = session.snapshot.value;
-        if (snapshot.mode !== 'synoptophore') throw new Error('expected synoptophore');
-        expect(snapshot.targetX).toBe(0);
-        expect(snapshot.targetY).toBe(0);
     });
 
-    it('synoptophore: a block closed by the fatigue timer mid-alignment starts again', async () => {
+    it('synoptophore: a block closed by the fatigue timer mid-alignment resets first, then starts', async () => {
         const session = await boot({ mode: 'synoptophore', gabor: { timerLimitMinutes: 1 } });
         session.toggleTimer();
         session.primary();
@@ -139,20 +154,22 @@ describe('arena click on a completed block continues the session', () => {
         expect(session.snapshot.value.paused).toBe(false);
         expect(session.timerActive.value).toBe(false);
 
-        session.continueAfterCompletion();
-
+        session.primary();
         expect(session.snapshot.value.gate).toBe('running');
         expect(session.snapshot.value.paused).toBe(false);
-        expect(session.snapshot.value.phase).toBe('aligning');
+        expect(session.snapshot.value.phase).toBe('idle');
         expect(session.completionReason.value).toBeNull();
         expect(session.timerActive.value).toBe(false);
+
+        session.primary();
+        expect(session.snapshot.value.phase).toBe('aligning');
         // A second trial can be locked after the reset, so the runtime is not stuck.
         session.moveTarget(3, 0);
         session.primary();
         expect(session.snapshot.value.phase).toBe('pulling');
     });
 
-    it('Start button reset stays a plain reset to the idle start screen', async () => {
+    it('the Start button reset resolves to the same idle start screen', async () => {
         const session = await boot({ mode: 'synoptophore', gabor: { timerLimitMinutes: 1 } });
         session.toggleTimer();
         session.primary();

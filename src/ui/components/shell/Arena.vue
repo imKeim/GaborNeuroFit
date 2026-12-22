@@ -137,8 +137,9 @@ const pointerTime = (): number => (typeof performance !== 'undefined' ? performa
 /**
  * The click gate of the synoptophore surface: a tap on the running alignment arena
  * is a no-op because the surface belongs to the target drag. Paused and completed
- * blocks are not alignment manipulation: the field stays a button there (paused
- * resumes through `primary()`, completed continues through `continueAfterCompletion()`).
+ * blocks are not alignment manipulation: the field stays a button there and goes
+ * through the same `primary()` path as the Start button (paused resumes, completed
+ * resets to the idle start screen and needs a second click to start).
  */
 const arenaGesture = computed(
   () =>
@@ -261,10 +262,8 @@ function onArenaClick(): void {
     return
   }
   if (arenaGesture.value) return
-  if (snapshot.value.gate === 'completed') {
-    session.continueAfterCompletion()
-    return
-  }
+  // One entry for the field, the Start button and Space/Enter: `primary()` already
+  // resets a completed block to idle; the next click starts the first trial.
   session.primary()
 }
 
