@@ -8,14 +8,24 @@
  * @license GNU AGPL v3
  */
 
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { configDefaults } from 'vitest/config';
 import vue from '@vitejs/plugin-vue';
 
+/** The package version is the single source for the author card. */
+const packageVersion = (
+  JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }
+).version;
+
 export default defineConfig({
   /** @description Force relative base paths to enable standalone local deployments. */
   base: './',
+
+  define: {
+    __APP_VERSION__: JSON.stringify(packageVersion),
+  },
 
   plugins: [
     vue(),

@@ -1,4 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
+
+const APP_VERSION = (
+    JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string }
+).version;
 
 /**
  * The header nazar is an Easter egg: it sits in a lighter circular backing like the
@@ -53,7 +58,7 @@ test.describe('header nazar and author card', () => {
         await expect(card).toBeVisible();
         await expect(trigger).toHaveAttribute('aria-expanded', 'true');
         await expect(card).toContainText('GaborNeuroFit');
-        await expect(card).toContainText('v2.0.0');
+        await expect(card).toContainText(`v${APP_VERSION}`);
         await expect(card).toContainText('Pavel Korotkov');
         await expect(card.locator('a')).toHaveAttribute('href', 'https://github.com/imKeim/GaborNeuroFit/tree/main');
 

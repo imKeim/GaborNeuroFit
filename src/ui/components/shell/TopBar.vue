@@ -19,7 +19,7 @@ const { t } = useI18n()
  * an ellipsis or a clipped state, and transitions arm only after fonts settle so
  * initial boot does not animate.
  */
-const APP_VERSION = '2.0.0'
+const APP_VERSION = __APP_VERSION__
 const BRAND_GAP = 16
 /** Air before the compact initials; below this the nazar mark stands alone. */
 const COMPACT_GAP = 4
