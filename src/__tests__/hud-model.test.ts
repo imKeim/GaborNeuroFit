@@ -184,6 +184,23 @@ describe('HUD system buttons', () => {
         expect(buildHudModel({ ...base, phase: 'advancing' }).pause.disabled).toBe(false);
     });
 
+    it('holds the RDS onset lock through the first part of awaiting', () => {
+        const held = buildHudModel({ ...base, mode: 'rds', phase: 'awaiting', rdsOnsetLocked: true });
+        expect([held.pause.disabled, held.settings.disabled, held.stats.disabled, held.info.disabled]).toEqual([
+            true,
+            true,
+            true,
+            true,
+        ]);
+        const released = buildHudModel({ ...base, mode: 'rds', phase: 'awaiting', rdsOnsetLocked: false });
+        expect([
+            released.pause.disabled,
+            released.settings.disabled,
+            released.stats.disabled,
+            released.info.disabled,
+        ]).toEqual([false, false, false, false]);
+    });
+
     it('refuses pause while the vergence pull is active', () => {
         expect(buildHudModel({ ...base, mode: 'synoptophore', phase: 'pulling' }).pause.disabled).toBe(true);
     });

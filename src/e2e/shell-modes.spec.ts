@@ -70,6 +70,27 @@ test.describe('reactive shell: stereopsis and vergence', () => {
         expect(errors).toEqual([]);
     });
 
+    test('holds the top-bar lock past the cue while the new stereogram settles', async ({ page }) => {
+        await page.clock.install();
+        await page.addInitScript(() => {
+            localStorage.setItem('gnf.settings.v2', JSON.stringify({ version: 2, rds: { autoAdvance: false } }));
+        });
+        await page.goto('/?mode=rds');
+        await page.clock.runFor(600);
+
+        await clickStart(page);
+        await expect(page.locator('#btn-pause')).toBeDisabled();
+        // The cue ends at 180 ms and the new dot field is already on screen; the
+        // 300 ms gray fade must still be allowed to finish (Gabor level-1 lock = 420 ms).
+        await page.clock.runFor(190);
+        await expect(container(page)).toHaveAttribute('data-cross-state', 'white-halo');
+        await expect(page.locator('#btn-pause')).toBeDisabled();
+        await expect(page.locator('#btn-settings')).toBeDisabled();
+        await page.clock.runFor(300);
+        await expect(page.locator('#btn-pause')).toBeEnabled();
+        await expect(page.locator('#btn-settings')).toBeEnabled();
+    });
+
     test('keeps the resting stereogram visible between manual trials', async ({ page }) => {
         const errors: string[] = [];
         page.on('pageerror', (error) => errors.push(error.message));

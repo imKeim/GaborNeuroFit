@@ -30,6 +30,8 @@ export interface HudInput {
     readonly staticStimulus: boolean;
     /** A modal or calibration overlay owns the screen. */
     readonly overlayOpen: boolean;
+    /** RDS onset hold: the cue lock stays down while the new patch settles. */
+    readonly rdsOnsetLocked?: boolean;
 }
 
 export interface HudButton {
@@ -69,7 +71,11 @@ function pauseBlockedByPhase(input: HudInput): boolean {
         return input.phase === 'cueing' || input.phase === 'exposing' || input.phase === 'feedback';
     }
     if (input.mode === 'rds') {
-        return input.phase === 'cueing' || input.phase === 'feedback';
+        return (
+            input.phase === 'cueing' ||
+            input.phase === 'feedback' ||
+            (input.phase === 'awaiting' && input.rdsOnsetLocked === true)
+        );
     }
     return input.phase === 'pulling';
 }

@@ -11,7 +11,7 @@
  * @license GNU AGPL v3
  */
 
-import { computed, ref, type ComputedRef, type Ref } from 'vue';
+import { computed, ref, watch, type ComputedRef, type Ref } from 'vue';
 import { useShellUi } from '../ui/stores/ui.store';
 import { SettingsRepository, resolveLanguage } from '../core/settings/settings-repository';
 import { createLocalStorageAdapter } from '../adapters/storage.local.adapter';
@@ -117,6 +117,13 @@ export interface SessionFacade {
     closeOverlay(): void;
     resize(): void;
 }
+
+/**
+ * The RDS cue ends at 180 ms when the new stereogram appears, but the HUD lock
+ * fades over 300 ms. Hold the lock for the combined Gabor level-1 cue + exposure
+ * (180 + 240 = 420 ms) so the top-bar buttons finish graying before they unlock.
+ */
+const RDS_ONSET_LOCK_MS = 420;
 
 let facade: SessionFacade | null = null;
 
@@ -358,6 +365,46 @@ function createFacade(): SessionFacade {
      */
     const containerLevel = computed(() => (mode.value === 'rds' ? rdsLevel.value : gaborLevel.value));
 
+    /**
+     * Holds the RDS system-control lock past the 180 ms cue, into the first part
+     * of `awaiting`, until the 300 ms gray fade has completed and settled. The
+     * timer starts with `cueing` and is dropped as soon as the trial leaves the
+     * onset window (answer, reset, mode swap, pause or completion).
+     */
+    const rdsOnsetLocked = ref(false);
+    let rdsOnsetLockTimer = 0;
+
+    function clearRdsOnsetLock(): void {
+        if (rdsOnsetLockTimer !== 0) {
+            browserClock.clearTimeout(rdsOnsetLockTimer);
+            rdsOnsetLockTimer = 0;
+        }
+        rdsOnsetLocked.value = false;
+    }
+
+    watch(
+        [mode, rdsPhase, gate],
+        ([currentMode, phase, currentGate]) => {
+            if (currentMode !== 'rds' || currentGate !== 'running') {
+                clearRdsOnsetLock();
+                return;
+            }
+            if (phase === 'cueing') {
+                if (!rdsOnsetLocked.value) {
+                    rdsOnsetLocked.value = true;
+                    rdsOnsetLockTimer = browserClock.setTimeout(() => {
+                        rdsOnsetLockTimer = 0;
+                        rdsOnsetLocked.value = false;
+                    }, RDS_ONSET_LOCK_MS);
+                }
+                return;
+            }
+            if (phase === 'awaiting' && rdsOnsetLocked.value) return;
+            clearRdsOnsetLock();
+        },
+        { flush: 'sync' }
+    );
+
     const hud = computed<HudModel>(() => {
         const sessionScore = mode.value === 'rds' ? rdsScore.value : mode.value === 'gabor' ? gaborScore.value : 0;
         const sessionTotal = mode.value === 'rds' ? rdsTotal.value : mode.value === 'gabor' ? gaborTotal.value : 0;
@@ -372,6 +419,7 @@ function createFacade(): SessionFacade {
             },
             staticStimulus: mode.value === 'gabor' ? isStatic.value : false,
             overlayOpen: ui.overlay !== null,
+            rdsOnsetLocked: rdsOnsetLocked.value,
         });
     });
 
